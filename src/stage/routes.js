@@ -90,3 +90,16 @@ export function frameRoute(a, b) {
   if (!am && bm) return [...down(a), ...sliceRoute(edgeRoute(bm.from, bm.to), 0, bm.t)]
   return [...down(a), ...up(b)]
 }
+
+// 걷는 속도: 평지 160px/분, 계단(대각선)은 1.6배 더 걸린다. 연결 하나의 걷는 시간 = 이 값으로 계산한 분 (최소 1)
+export const WALK_PX_PER_MIN = 160
+export const STAIR_COST = 1.6
+export function walkMinutes(from, to) {
+  const r = edgeRoute(from, to)
+  let cost = 0
+  for (let i = 1; i < r.length; i++) {
+    const l = dist(r[i - 1], r[i])
+    cost += Math.abs(r[i].y - r[i - 1].y) > 0.5 ? l * STAIR_COST : l
+  }
+  return Math.max(1, Math.round(cost / WALK_PX_PER_MIN))
+}

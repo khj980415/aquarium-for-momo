@@ -85,8 +85,9 @@ export function validateData(data) {
   }
   const nodes = new Set(rooms.keys())
   for (const [i, l] of (data.places.links ?? []).entries()) {
-    if (!Array.isArray(l) || l.length !== 2) { err(`places.json links[${i}]: [A, B] 형태여야 합니다`); continue }
-    l.forEach((n) => nodes.add(n))
+    if (!Array.isArray(l) || (l.length !== 2 && l.length !== 3)) { err(`places.json links[${i}]: [A, B] 또는 [A, B, 걷는 분] 형태여야 합니다`); continue }
+    if (l.length === 3 && !(Number.isInteger(l[2]) && l[2] > 0)) err(`places.json links[${i}]: 걷는 분(세 번째 값)은 1 이상의 정수여야 합니다`)
+    nodes.add(l[0]); nodes.add(l[1])
   }
   for (const r of rooms.keys()) {
     if (!(data.places.links ?? []).some((l) => l.includes(r))) err(`places.json: 방 "${r}"이(가) 어디와도 연결되어 있지 않습니다`)

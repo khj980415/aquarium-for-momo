@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { edgeRoute, pointOnRoute, frameRoute, FLIGHTS } from '../src/stage/routes.js'
+import { edgeRoute, pointOnRoute, frameRoute, FLIGHTS, walkMinutes } from '../src/stage/routes.js'
 import { computeTargets } from '../src/stage/positions.js'
 import { STAIR } from '../src/stage/layout.js'
-import { data } from './helpers.js'
+import { data, world } from './helpers.js'
 
 const FLOORS = [60, 240, 420, 600]
 const inStair = (p) => p.x >= STAIR.x && p.x <= STAIR.x + STAIR.w
@@ -51,4 +51,30 @@ test('틱 사이 보간: 소파에서 내려와 걸을 때 비스듬히 가로�
   const b = { x: 200, y: 420, baseY: 420 }
   const r = frameRoute(a, b)
   for (let i = 1; i < r.length; i++) assert.ok(r[i].x === r[i - 1].x || r[i].y === r[i - 1].y, '가로·세로로만 움직임')
+})
+
+test('걷는 시간: places.json 의 값이 무대 거리로 계산한 값과 같다 (다르면 npm run walk-minutes)', () => {
+  for (const [a, b, m] of data().places.links) assert.equal(m, walkMinutes(a, b), `${a}↔${b}`)
+})
+
+test('걷는 시간: 긴 연결일수록 오래 걸리고, 엔진도 그만큼 걸려 도착한다', () => {
+  assert.ok(walkMinutes('hall', 'meeting') > walkMinutes('hall', 'entrance'))
+  const w = world()
+  let cur = null // 지금 건너는 칸 { from, to, start }
+  let checked = 0
+  for (let i = 0; i < 3000 && checked < 15; i++) {
+    w.tick(1)
+    const m = w.snapshot().chars.find((x) => x.id === 'khice').moving
+    if (!m) { cur = null; continue }
+    if (cur && (cur.from !== m.from || cur.to !== m.to)) {
+      // 멈추지 않고 다음 칸으로 넘어간 순간: 앞 칸에 걸린 시간 = 그 연결의 걷는 시간
+      if (m.from === cur.to && m.progress === 0 && cur.fromStart) {
+        assert.equal(w.time - cur.start, walkMinutes(cur.from, cur.to), `${cur.from}→${cur.to}`)
+        checked++
+      }
+      cur = null
+    }
+    if (!cur) cur = { from: m.from, to: m.to, start: w.time, fromStart: m.progress === 0 }
+  }
+  assert.ok(checked >= 3, `확인한 칸 ${checked}개`)
 })

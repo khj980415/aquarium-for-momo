@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { world, data, clone } from './helpers.js'
+import { world, data, clone, REF_SEED } from './helpers.js'
 import { createWorld } from '../src/engine/engine.js'
 import { fillTokens } from '../src/engine/lines.js'
 import { validateData } from '../src/engine/validate.js'
@@ -94,4 +94,20 @@ test('키체가 자러 갈 때 테이도 졸리면 무조건 같이 눕는다', 
   assert.equal(k.activity?.kind, 'sleep')
   assert.equal(t.activity?.kind, 'sleep')
   assert.equal(t.activity.partner, 'khice')
+})
+
+test('걷는 시간이 생기기 전 세이브도 이동 중 상태를 이어서 불러온다', () => {
+  const w = world()
+  let s
+  for (let i = 0; i < 3000; i++) {
+    w.tick(1)
+    s = w.exportState()
+    if (s.chars.some((c) => c.path.length > 0)) break
+  }
+  const old = clone(s)
+  for (const c of old.chars) delete c.hopTotal
+  const w2 = createWorld({ data: data(), seed: REF_SEED })
+  w2.importState(old)
+  for (const c of w2.snapshot().chars) if (c.moving) assert.ok(c.moving.progress >= 0 && c.moving.progress < 1, `${c.id} ${c.moving.progress}`)
+  w2.tick(60)
 })

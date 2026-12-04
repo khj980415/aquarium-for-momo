@@ -11,9 +11,16 @@
     { "id": "entrance", "label": "출입구", "floor": 1, "objects": ["door"] }
   ],
   "links": [
-    ["attic", "stairs_attic"], ["stairs_attic", "stairs_up"],
-    ["room_couple", "stairs_up"], ["room_thancred", "stairs_up"],
-    ["stairs_up", "hall"], ["hall", "meeting"], ["hall", "kitchen"], ["hall", "entrance"],
-    ["hall", "stairs_down"], ["stairs_down", "storage"], ["stairs_down", "training"]
+    ["attic", "stairs_attic", 1],
+    ["stairs_attic", "stairs_up", 2],
+    ["room_couple", "stairs_up", 3],
+    ["room_thancred", "stairs_up", 2],
+    ["stairs_up", "hall", 2],
+    ["hall", "meeting", 4],
+    ["hall", "kitchen", 2],
+    ["hall", "entrance", 1],
+    ["hall", "stairs_down", 2],
+    ["stairs_down", "storage", 2],
+    ["stairs_down", "training", 3]
   ]
 }

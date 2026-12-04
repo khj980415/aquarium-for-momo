@@ -2,7 +2,7 @@
 import { createRng } from './rng.js'
 import { timeInfo, initWeather, stepWeather, MIN_PER_DAY } from './clock.js'
 import { NEEDS, baseDecay, addNeeds, moodOf, clamp } from './needs.js'
-import { buildGraph, findPath, HOP_MINUTES, OUTSIDE, ENTRANCE } from './movement.js'
+import { buildGraph, buildHopMinutes, findPath, HOP_MINUTES, OUTSIDE, ENTRANCE } from './movement.js'
 import { chooseNext, isNightFor, restoredNeeds, resolveDest, OVERWORK_ENERGY } from './brain.js'
 import * as social from './social.js'
 import { maybeEvent, eventList, eventsPerDay } from './events.js'
@@ -41,6 +41,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     interactions: new Map(data.interactions.map((i) => [i.id, i])),
     rooms: new Map(data.places.rooms.map((r) => [r.id, r])),
     graph: buildGraph(data.places),
+    hopMinutes: buildHopMinutes(data.places),
     eventList: eventList(data),
     eventsPerDay: eventsPerDay(data),
     stats: { chars: {}, events: {} },
@@ -141,7 +142,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const c = {
       id: def.id, def, short: def.short ?? def.name,
       needs: { 기력: 70 + rng.int(0, 25), 배부름: 55 + rng.int(0, 30), 즐거움: 55 + rng.int(0, 30), 교류: 55 + rng.int(0, 30) },
-      node: def.room, prevNode: def.room, path: [], hopLeft: 0,
+      node: def.room, prevNode: def.room, path: [], hopLeft: 0, hopTotal: 0,
       activity: null, history: [], lastTags: [], memories: [], tried: [], obsession: null,
       carrying: null, outfit: 0, progress: {}, flags: {}, cooldowns: {}, bubble: null, listening: false, lastWake: null,
     }
@@ -153,11 +154,18 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   w.weather = initWeather(rng, w.time)
 
   // ─── 이동 ───
+  // 한 칸 걷는 시간: 화면 거리에 맞춰 연결마다 다르다 (places.json links 세 번째 값)
+  const hopOf = (a, b) => (b ? w.hopMinutes.get(`${a}>${b}`) ?? HOP_MINUTES : HOP_MINUTES)
+  function startHop(c) {
+    c.hopTotal = hopOf(c.node, c.path[0])
+    c.hopLeft = c.hopTotal
+  }
+
   function walkTo(c, dest) {
     const path = findPath(w.graph, c.node, dest)
     c.path = path ?? []
     c.prevNode = c.node
-    c.hopLeft = HOP_MINUTES
+    startHop(c)
     return path != null
   }
 
@@ -166,7 +174,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (c.hopLeft > 0) return false
     c.prevNode = c.node
     c.node = c.path.shift()
-    c.hopLeft = HOP_MINUTES
+    startHop(c)
     return c.path.length === 0
   }
 
@@ -702,7 +710,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
         return {
           id: c.id, name: c.def.name, short: c.short,
           node: c.node,
-          moving: c.path.length ? { from: c.node, to: c.path[0], progress: 1 - c.hopLeft / HOP_MINUTES } : null,
+          moving: c.path.length ? { from: c.node, to: c.path[0], progress: 1 - c.hopLeft / (c.hopTotal || HOP_MINUTES) } : null,
           object: a?.phase === 'do' ? a.object : null,
           activity: a ? { id: a.id, kind: a.kind, label: a.label, icon: a.icon, phase: a.phase, partner: a.partner ?? null } : null,
           asleep: w.isAsleep(c),
@@ -725,7 +733,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     version: SAVE_VERSION, seed: w.seed, time: w.time, rng: rng.getState(), seq: w.seq, rarity: w.rarity,
     weather: w.weather, relations: w.relations, logs: w.logs.slice(-500), diary: w.diary, stats: w.stats,
     chars: w.list.map((c) => ({
-      id: c.id, needs: c.needs, node: c.node, prevNode: c.prevNode, path: c.path, hopLeft: c.hopLeft, activity: c.activity,
+      id: c.id, needs: c.needs, node: c.node, prevNode: c.prevNode, path: c.path, hopLeft: c.hopLeft, hopTotal: c.hopTotal, activity: c.activity,
       history: c.history, lastTags: c.lastTags, memories: c.memories, tried: c.tried, obsession: c.obsession, carrying: c.carrying,
       outfit: c.outfit, progress: c.progress, flags: c.flags, cooldowns: c.cooldowns, lastWake: c.lastWake,
     })),
@@ -745,6 +753,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       if (!c) continue
       const { id, ...rest } = cs
       Object.assign(c, rest)
+      // 걷는 시간이 거리별로 바뀌기 전 세이브: 지금 칸의 전체 시간을 채운다
+      if (!c.hopTotal) c.hopTotal = Math.max(c.hopLeft, hopOf(c.node, c.path[0]))
     }
     return w
   }
