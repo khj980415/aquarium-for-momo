@@ -1,4 +1,4 @@
-# GitHub Pages 배포: 테스트 → 빌드 → dist/ 를 Pages 로 올린다.
+# GitHub Pages 배포: 검증 → 테스트 → 빌드 → dist/ 를 Pages 로 올린다.
 # 저장소 Settings → Pages → Source 를 "GitHub Actions" 로 두어야 한다.
 name: Pages 배포
 
@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       - name: 데이터 검증
         run: npm run validate
+      - name: 스프라이트 검사
+        run: npm run sprites:check
       - name: 테스트
         run: npm test
       - name: 빌드
