@@ -110,5 +110,22 @@
   { "id": "scout_outing", "label": "주변 정찰", "place": "outside", "object": null, "duration": [60, 120],
     "effects": { "즐거움": 12, "기력": -8 }, "traits": { "성실함": 0.6 }, "tags": ["외출", "경계"],
     "time": ["아침", "낮", "저녁"], "weight": 0.6, "returnLines": "return_news",
-    "interruptible": true, "owner": "thancred", "lines": "scout_outing", "icon": "door", "log": "{name}이(가) 주변을 둘러보러 나간다" }
+    "interruptible": true, "owner": "thancred", "lines": "scout_outing", "icon": "door", "log": "{name}이(가) 주변을 둘러보러 나간다" },
+  { "id": "draw_picture", "label": "그림 그리기", "place": "attic", "object": "easel", "duration": [30, 70],
+    "effects": { "즐거움": 18, "기력": -3 }, "traits": { "호기심": 0.3 }, "tags": ["그림", "손 쓰기"], "weight": 1.6,
+    "time": ["아침", "낮", "저녁", "밤"], "interruptible": true, "owner": "momo", "lines": "draw_picture", "icon": "brush",
+    "log": "{name}이(가) 이젤 앞에서 그림을 그린다" },
+  { "id": "magic_practice", "label": "흑마법 연습", "place": "training", "object": "dummy", "duration": [20, 40],
+    "effects": { "즐거움": 16, "기력": -10 }, "traits": { "활력": 0.5, "장난기": 0.3 }, "tags": ["마법"], "weight": 1.4,
+    "time": ["아침", "낮", "저녁"], "interruptible": true, "owner": "momo", "lines": "magic_practice", "icon": "magic",
+    "log": "{name}이(가) 허수아비에게 흑마법을 쏘아 본다" },
+  { "id": "waterside_outing", "label": "물가 다녀오기", "place": "outside", "object": null, "duration": [60, 150],
+    "effects": { "즐거움": 26, "교류": 4, "기력": -8 }, "traits": { "호기심": 0.4, "활력": 0.3 }, "tags": ["외출", "물가"],
+    "time": ["아침", "낮", "저녁"], "mods": { "weather": { "비": 0.3, "눈": 0.5 } }, "cooldown": 600, "weight": 2.2,
+    "interruptible": true, "owner": "momo", "lines": "waterside_outing", "returnLines": "return_waterside", "icon": "wave",
+    "log": "{name}이(가) 물가에 놀러 나간다" },
+  { "id": "wait_thancred", "label": "창가에서 산크레드 기다리기", "place": "hall", "object": "window", "duration": [10, 30],
+    "effects": { "교류": 4, "즐거움": 2 }, "traits": {}, "tags": ["산크레드"], "whenTargetOut": "thancred",
+    "interruptible": true, "owner": "momo", "lines": "wait_thancred", "icon": "window",
+    "log": "{name}이(가) 창가에 매달려 산크레드가 오나 내다본다" }
 ]

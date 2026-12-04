@@ -1,0 +1,68 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { world, data, clone } from './helpers.js'
+import { createWorld } from '../src/engine/engine.js'
+import { fillTokens } from '../src/engine/lines.js'
+import { validateData } from '../src/engine/validate.js'
+
+test('{nickname} 토큰을 채운다', () => {
+  assert.equal(fillTokens('{nickname}아(야) 놀자', { nickname: '끼끼' }), '끼끼야 놀자')
+})
+
+test('모모는 별명으로 부르고, 별명이 없는 상대는 이름으로 부른다', () => {
+  const w = world()
+  const m = w.chars.momo
+  const names = new Set()
+  for (let i = 0; i < 200; i++) names.add(w.callName(m, w.chars.khice))
+  assert.ok(names.has('끼끼') && names.has('끼 사부'))
+  assert.equal(w.callName(m, w.chars.tei), '테이')
+  // 별명 특성이 없는 사람은 늘 이름
+  assert.equal(w.callName(w.chars.thancred, m), '모모')
+})
+
+test('모모는 다락방에서 하루를 시작하고, 다락방은 계단으로 이어진다', () => {
+  const w = world()
+  assert.equal(w.chars.momo.node, 'attic')
+  w.tick(1440)
+  assert.ok(w.stats.chars.momo.roomMinutes.attic > 0)
+})
+
+test('산크레드는 모모가 건 상호작용을 거절하지 않는다', () => {
+  const w = world().tick(1440 * 7)
+  assert.equal(w.stats.chars.momo.initiated.thancred?.refused ?? 0, 0)
+  assert.equal(w.stats.chars.thancred.initiated.momo?.fight ?? 0, 0)
+})
+
+test('흉내 내기: 같은 방 사람이 말하면 모모가 따라 한다', () => {
+  const d = clone(data())
+  const momo = d.characters.characters.find((c) => c.id === 'momo')
+  momo.quirks.find((q) => q.id === 'mimic').params.chance = 1
+  d.lines.chat_start = { khice: ['안녕'] }
+  const w = createWorld({ data: d, seed: 'mimic', startTime: 12 * 60 })
+  const k = w.chars.khice, m = w.chars.momo
+  for (const c of [k, m]) { w.cancel(c, true); c.path = []; c.node = 'hall' }
+  w.say(k, 'chat_start', {}, 1)
+  assert.equal(w.stats.chars.momo.mimics, 1)
+  assert.ok(w.logs.some((e) => e.kind === 'mimic'))
+  // 쿨다운 동안은 다시 흉내 내지 않는다
+  w.say(k, 'chat_start', {}, 1)
+  assert.equal(w.stats.chars.momo.mimics, 1)
+})
+
+test('모모가 없던 시절 저장 데이터도 불러와 이어서 돌릴 수 있다', () => {
+  const old = world().tick(300).exportState()
+  old.chars = old.chars.filter((c) => c.id !== 'momo')
+  delete old.stats.chars.momo
+  for (const tos of Object.values(old.relations)) delete tos.momo
+  delete old.relations.momo
+  const w = world().importState(clone(old))
+  assert.doesNotThrow(() => w.tick(600))
+  assert.equal(w.snapshot().chars.length, 4)
+})
+
+test('검증기: 별명 대상이 없는 캐릭터면 오류', () => {
+  const d = clone(data())
+  d.characters.characters.find((c) => c.id === 'momo').nicknames.nobody = ['누구']
+  const { errors } = validateData(d)
+  assert.ok(errors.some((e) => e.includes('nicknames') && e.includes('nobody')), errors.join('\n'))
+})

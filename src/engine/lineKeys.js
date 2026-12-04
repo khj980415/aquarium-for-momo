@@ -38,6 +38,8 @@ export function collectLineKeys(data) {
       if (q.id === 'obsession') add(map, 'obsession_start', [c.id], '무언가에 꽂힘')
       if (q.id === 'old_flirt') add(map, 'old_flirt', [c.id], '옛 버릇 칭찬')
       if (q.id === 'scout_outing') add(map, 'return_news', [c.id], '외출 귀가 (바깥 소식)')
+      if (q.id === 'mimic') add(map, 'mimic', [c.id], '같은 방 사람 말투 흉내 ({item}=원래 대사, {target}=말한 사람)')
+      if (q.id === 'surprise_mage') add(map, 'surprise_mage', ids.filter((x) => x !== c.id), `${c.short ?? c.name}의 흑마법을 처음 보고 놀람`)
     }
   }
   add(map, 'return_default', ids, '외출 귀가 (기본)')

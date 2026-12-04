@@ -15,6 +15,7 @@
 | 4 | 로그 피드 · 캐릭터 카드 · 일기 | ✅ |
 | 5 | 저장 · 부재 중 요약 | ✅ |
 | 6 | 그림 · 대사 교체, 밸런스 | ⏳ |
+| C | 모모 추가 (다락방 · 특성 7개 · 페어 상호작용) | ✅ |
 
 ## 명령
 
@@ -22,7 +23,7 @@
 npm install                        # 처음 한 번
 npm run dev                        # 개발 서버 (브라우저에서 보기)
 npm run build                      # dist/ 에 배포용 빌드
-node sim.js [seed] [days]          # 텍스트 로그 + 통계 + 완료 기준 점검 (기본: momo 7)
+node sim.js [seed] [days]          # 텍스트 로그 + 통계 + 완료 기준 점검 (기본: momo 7, 테스트 기준 시드는 b)
 node sim.js momo 7 --quiet         # 통계만
 node sim.js momo 1 --min-importance=2   # 중요한 로그만
 npm test                           # node:test
@@ -54,7 +55,7 @@ data/            characters / actions / interactions / places / events / lines .
 나중에 바꾸기 쉬운 것들이다. 바꾸고 싶으면 알려 주세요.
 
 - **데이터 필드 추가**
-  - 캐릭터: `short`(로그용 짧은 이름), `gender`(산크레드 `old_flirt` 대상 판정용)
+  - 캐릭터: `short`(로그용 짧은 이름), `gender`(산크레드 `old_flirt` 대상 판정용), `nicknames`(상대 id → 별명 목록, 대사 토큰 `{nickname}`)
   - 행동: `log`(로그 서술 문장, 대사가 아님), `icon`, `mods`(상황 보정: time/weather/company), `effectsPerMin`(잠), `listenerEffects`(노래 듣는 사람), `returnLines`/`returnItem`(외출 귀가), `roomOwnersOnly`(세면대는 키체·테이 방 사람만), `requiresFlag`(린 편지), `whenTargetOut`(테이 창가 대기), `weight`, `cooldown`
   - 상호작용: `pairMode`(`ordered`=pair[0]만 시작 / `either`), `replaces`(산크레드→테이는 `chat` 대신 `one_way_talk`), `fixedOutcome`, `requires`, `sleep`/`outside`, `triggerOnly`
   - events.json 은 `{ perDay, events: [...] }` (하루 평균 사건 수 3)
@@ -70,14 +71,14 @@ data/            characters / actions / interactions / places / events / lines .
 - **낮에 지쳐 잠들면** 1.5~3시간만 잔다. 밤잠은 루틴의 기상 시각까지
 - **부재 중 따라잡기**: 1x 기준 실제 8시간 = 28,800틱(게임 20일)까지 돌린다 (스펙 그대로)
 
-## 1단계 완료 기준 (시드 `momo`, 7일)
+## 1단계 완료 기준 (시드 `b`, 7일)
 
-`node sim.js momo 7 --quiet` 끝부분에서 15개 항목 점검 → 현재 15/15 통과.
+`node sim.js b 7 --quiet` 끝부분에서 19개 항목 점검 (모모 4개 포함) → 현재 19/19 통과.
 확률 항목(린 편지 하루 40%, 낙상 확률)이라 시드에 따라 한두 개가 빠질 수 있다.
 
 ## 화면 메모
 
-- 무대: viewBox 1000×640 SVG. 방·가구 좌표는 `src/stage/layout.js`.
+- 무대: viewBox `0 -150 1000 790` SVG (다락방 때문에 위로 150 늘림). 방·가구 좌표는 `src/stage/layout.js`.
 - 캐릭터는 그림이 생기기 전까지 색 사각형 + 이름표. 서기/걷기 2프레임/앉기/눕기, 숨쉬기·눈 깜박임 (키체는 꼼지락 특성으로 2배 빠름).
 - 아이콘 풍선은 지금 짧은 글자(`src/stage/icons.js`). 그림 아이콘이 생기면 교체.
 - 말풍선 최대 2개, 약 3초. 나머지는 로그로만.

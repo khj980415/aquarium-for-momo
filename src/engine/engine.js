@@ -17,6 +17,7 @@ const emptyStats = () => ({
   actionMinutes: {}, actionCount: {}, tagMinutes: {}, roomMinutes: {}, awakeHomeMinutes: 0, aloneMinutes: 0, withMinutes: 0,
   sameRoomWith: {}, outings: 0, initiated: {}, received: {}, wakeTimes: [], falls: { alone: 0, withPartner: 0 },
   lines: { spoken: 0, silent: 0, gesture: 0 }, obsessions: 0, firstReacts: 0, eventReacts: 0, letters: 0,
+  initiatedKinds: {}, outingsBy: {}, mimics: 0, magicSurprises: 0,
 })
 
 function durationOf(rng, d) {
@@ -107,9 +108,13 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     return e
   }
   /** 말풍선. chance 확률로만 말한다. 로그 마지막 줄에 붙인다 */
+  /** 말하는 사람이 상대를 부르는 이름 (별명 특성이 있으면 별명) */
+  w.callName = (c, other) => w.quirkChain(c, 'callName', other.short, other)
   w.say = (c, key, tokens = {}, chance = 0.4) => {
     if (!key || !w.rng.chance(chance)) return null
-    const text = pickLine(w.data.lines, w.rng, key, c.id, { name: c.short, ...tokens })
+    const to = tokens._to ? w.chars[tokens._to] : null
+    const nickname = to ? w.callName(c, to) : tokens.target
+    const text = pickLine(w.data.lines, w.rng, key, c.id, { name: c.short, nickname, ...tokens })
     if (text == null) return null
     let speech = { speaker: c.id, text, style: 'say' }
     speech = { speaker: c.id, ...w.quirkChain(c, 'lineFilter', speech) }
@@ -119,6 +124,12 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const last = w.logs[w.logs.length - 1]
     if (last && last.tick === w.time && last.actors.includes(c.id) && !last.speech) last.speech = speech
     else w.log({ kind: 'speech', importance: 1, actors: [c.id], text: '{name}', tokens: { name: c.short }, speech })
+    // 같은 방 사람들이 듣는다 (흉내 내기 등). 들은 말에 대한 반응이 다시 반응을 부르지 않게 한 번만
+    if (!w.hearing && c.node !== OUTSIDE) {
+      w.hearing = true
+      for (const o of w.occupants(c.node, c)) w.quirk(o, 'onHeard', c, speech)
+      w.hearing = false
+    }
     return speech
   }
 
@@ -242,6 +253,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       const def = w.actions.get(a.id) ?? w.interactions.get(a.id)
       a.perMin = perMinOf(effectiveEffects(def, a.outcome), a.endTick - w.time)
       w.stat(c, 'outings')
+      const ob = (w.stats.chars[c.id].outingsBy ??= {})
+      ob[a.id] = (ob[a.id] ?? 0) + 1
       if (!a.partner || a.role === 'initiator') {
         const who = a.partner ? `{name}이(가) ${w.chars[a.partner].short}와(과) 함께` : '{name}이(가)'
         w.log({ kind: 'outing', importance: 2, actors: [c.id, ...(a.partner ? [a.partner] : [])], intensity: 1,
@@ -321,7 +334,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       const lk = idef.lines?.refuse
       w.log({ kind: 'refuse', importance: 2, actors: [c.id, t.id], intensity: 1.5, key: lk, rareKey: `${c.id}>${t.id}:refuse`,
         text: idef.log?.refuse ?? `{target}이(가) {name}의 '${idef.label}'을(를) 거절했다`, tokens: { name: c.short, target: t.short } })
-      w.say(t, lk, { target: c.short }, 0.7)
+      w.say(t, lk, { target: c.short, _to: c.id }, 0.7)
       c.cooldowns[idef.id] = w.time + 60
       c.activity = null
       return
@@ -342,15 +355,17 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     social.applyOutcome(w, c, t, idef, outcome)
     bump(c, t, outcome)
     if (half) bump(c, t, 'half')
+    const kinds = w.stats.chars[c.id].initiatedKinds
+    kinds[idef.id] = (kinds[idef.id] ?? 0) + 1
     if (idef.cooldown) c.cooldowns[idef.id] = w.time + idef.cooldown
     const intensity = { great: 2.5, good: 1.5, awkward: 1, fight: 3 }[outcome]
     const resultText = idef.log?.[outcome] ?? `{name}이(가) {target}와(과) ${idef.label} — ${social.RESULT_LABEL[outcome]}${half ? ' (건성으로)' : ''}`
     w.log({ kind: 'interaction', importance: outcome === 'fight' || outcome === 'great' ? 3 : 2, actors: [c.id, t.id], intensity,
       key: idef.id, rareKey: `${c.id}>${t.id}:${idef.id}`, text: resultText, tokens: { name: c.short, target: t.short } })
     const lk = idef.lines ?? {}
-    w.say(c, lk.start, { target: t.short }, 0.6)
+    w.say(c, lk.start, { target: t.short, _to: t.id }, 0.6)
     const resKey = outcome === 'great' ? lk.good : lk[outcome]
-    w.say(t, resKey, { target: c.short }, 0.5)
+    w.say(t, resKey, { target: c.short, _to: c.id }, 0.5)
     w.quirk(c, 'onInteraction', { other: t, role: 'initiator', interaction: idef, outcome })
     w.quirk(t, 'onInteraction', { other: c, role: 'target', interaction: idef, outcome })
     if (idef.consumesCarrying) c.carrying = null
@@ -671,6 +686,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (!s || s.version !== SAVE_VERSION) throw new Error(`저장 데이터 버전이 맞지 않습니다 (기대: ${SAVE_VERSION}, 받음: ${s?.version})`)
     w.time = s.time; rng.setState(s.rng); w.seq = s.seq; w.rarity = s.rarity
     w.weather = s.weather; w.logs = s.logs; w.diary = s.diary; w.stats = s.stats
+    // 저장 뒤에 새로 들어온 캐릭터·통계 항목은 빈 값으로 채운다
+    for (const c of w.list) w.stats.chars[c.id] = { ...emptyStats(), ...(w.stats.chars[c.id] ?? {}) }
     for (const [from, tos] of Object.entries(s.relations)) {
       for (const [to, r] of Object.entries(tos)) if (w.relations[from]?.[to]) Object.assign(w.relations[from][to], r)
     }

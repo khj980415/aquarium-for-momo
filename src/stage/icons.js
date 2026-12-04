@@ -4,4 +4,5 @@ export const ICON_TEXT = {
   drop: '씻기', sword: '훈련', stretch: '쭉', map: '지도', door: '외출', needle: '바느질', note: '♪', lute: '♫',
   bag: '장보기', bath: '온천', heart: '♥', lance: '창', shirt: '옷', sparkle: '✦', dots: '…', gunblade: '손질',
   eye: '경계', letter: '편지', hand: '거듦', speech: '수다', gift: '선물', exclaim: '!',
+  brush: '그림', magic: '마법', wave: '물가',
 }

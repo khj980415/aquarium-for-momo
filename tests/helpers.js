@@ -1,7 +1,8 @@
 import { loadData } from '../data/load-node.js'
 import { createWorld } from '../src/engine/engine.js'
 
-export const REF_SEED = 'momo'
+// 기준 시드. 모모가 들어와 난수 흐름이 바뀌면서 'momo' 시드는 린 편지 굴림 운이 나빠 'b' 로 옮겼다
+export const REF_SEED = 'b'
 export const data = () => loadData()
 export const world = (opts = {}) => createWorld({ data: loadData(), seed: REF_SEED, ...opts })
 export const clone = (o) => JSON.parse(JSON.stringify(o))

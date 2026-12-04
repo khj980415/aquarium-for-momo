@@ -165,7 +165,7 @@ button { font: inherit; color: inherit; }
     .peek { max-width: 100%; font-size: 14px; color: $ink-dim; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   }
   .stage-wrap { display: block; overflow-x: auto; overflow-y: hidden; padding: 4px 0 8px; scrollbar-width: thin; }
-  .stage-wrap .stage { height: 100%; width: auto; aspect-ratio: 1000 / 640; max-height: none; min-height: 360px; margin: 0; }
+  .stage-wrap .stage { height: 100%; width: auto; aspect-ratio: 1000 / 790; max-height: none; min-height: 360px; margin: 0; }
   .outside-note { position: sticky; left: 12px; bottom: auto; display: inline-block; margin: 6px 12px 0; }
   .paused-note { position: fixed; top: auto; bottom: 76px; right: 12px; }
 }

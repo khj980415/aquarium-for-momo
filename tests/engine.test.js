@@ -31,11 +31,11 @@ test('exportState → importState 후 이어서 돌려도 결과가 같다', () 
 test('snapshot 은 화면에 필요한 정보를 담는다', () => {
   const s = world().tick(120).snapshot()
   assert.match(s.time.hhmm, /^\d\d:\d\d$/)
-  assert.equal(s.chars.length, 3)
+  assert.equal(s.chars.length, 4)
   for (const c of s.chars) {
     assert.ok(c.mood)
     assert.equal(Object.keys(c.needs).length, 4)
-    assert.equal(c.relations.length, 2)
+    assert.equal(c.relations.length, 3)
   }
   const tei = s.chars.find((c) => c.id === 'tei')
   assert.equal(tei.relations.find((r) => r.to === 'khice').label, '부부')

@@ -66,9 +66,35 @@
         { "id": "scout_outing", "params": { "returnWith": "news" } },
         { "id": "thinks_of_ryne", "params": { "letterChancePerDay": 0.4 } },
         { "id": "vigilant", "params": { "firstToReactToEvents": true, "ignoresCuriosity": true } },
-        { "id": "old_flirt", "params": { "chance": 0.03, "excludeTargets": ["khice"] } }
+        { "id": "old_flirt", "params": { "chance": 0.03, "excludeTargets": ["khice", "momo"] } },
+        { "id": "soft_spot", "params": { "target": "momo", "energyBelow": 30, "checkMul": 4, "helpMul": 2 } }
       ],
       "signature": ["polish_gunblade", "solo_training", "watch_window", "write_letter_ryne", "stop_overworking_then_help"],
+      "neverDo": []
+    },
+    {
+      "id": "momo",
+      "name": "모모",
+      "short": "모모",
+      "nameEn": "Aura Ren",
+      "gender": "여",
+      "room": "attic",
+      "traits": { "활력": 85, "사교성": 80, "다정함": 60, "장난기": 95, "성실함": 25, "예민함": 40, "호기심": 80 },
+      "needRates": { "기력": 0.6, "배부름": 1.0, "즐거움": 1.4, "교류": 1.3 },
+      "likes": ["장난", "그림", "물가", "산크레드", "키체"],
+      "dislikes": ["가만히 있기", "손 놓고 있기"],
+      "routine": { "wake": [8, 10], "sleep": [0, 2] },
+      "nicknames": { "khice": ["끼끼", "끼 사부"], "thancred": ["산크"], "tei": [] },
+      "quirks": [
+        { "id": "prankster", "params": { "teaseMul": 2, "fightBonus": 0.04, "welcomedBy": ["khice", "tei"] } },
+        { "id": "nicknamer", "params": { "chance": 0.85 } },
+        { "id": "mimic", "params": { "chance": 0.12, "cooldownMinutes": 90 } },
+        { "id": "crush", "params": { "target": "thancred", "initiateMul": 1.4, "awkwardBonus": 0.15, "socialDecayMulWhenTargetOut": 1.4, "waitMul": 3 } },
+        { "id": "fear_of_abandonment", "params": { "refusedMemoryMul": 2, "funDecayMulWhenAlone": 1.6 } },
+        { "id": "restless", "params": { "durationMul": 0.7, "stillMul": 0.35, "idleMotionMul": 2.2 } },
+        { "id": "surprise_mage", "params": { "action": "magic_practice" } }
+      ],
+      "signature": ["draw_picture", "magic_practice", "waterside_outing", "wait_thancred"],
       "neverDo": []
     }
   ],
@@ -78,7 +104,13 @@
     { "from": "thancred", "to": "khice", "affection": 60, "familiarity": 70 },
     { "from": "khice", "to": "thancred", "affection": 60, "familiarity": 70 },
     { "from": "thancred", "to": "tei", "affection": 50, "familiarity": 60 },
-    { "from": "tei", "to": "thancred", "affection": 30, "familiarity": 60, "initiateMul": 0.3 }
+    { "from": "tei", "to": "thancred", "affection": 30, "familiarity": 60, "initiateMul": 0.3 },
+    { "from": "momo", "to": "khice", "affection": 85, "familiarity": 85, "label": "언니 동생" },
+    { "from": "khice", "to": "momo", "affection": 80, "familiarity": 85, "label": "언니 동생" },
+    { "from": "momo", "to": "tei", "affection": 55, "familiarity": 60 },
+    { "from": "tei", "to": "momo", "affection": 40, "familiarity": 60 },
+    { "from": "momo", "to": "thancred", "affection": 80, "familiarity": 75, "label": "짝사랑" },
+    { "from": "thancred", "to": "momo", "affection": 70, "familiarity": 75, "label": "아픈 손가락" }
   ],
   "pairOverrides": []
 }

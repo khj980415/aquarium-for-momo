@@ -8,7 +8,7 @@ import { collectLineKeys } from './lineKeys.js'
 import { fixJosa } from './lines.js'
 
 const KEYS = {
-  character: ['id', 'name', 'short', 'nameEn', 'realName', 'gender', 'room', 'traits', 'needRates', 'likes', 'dislikes', 'routine', 'quirks', 'signature', 'neverDo'],
+  character: ['id', 'name', 'short', 'nameEn', 'realName', 'gender', 'room', 'traits', 'needRates', 'likes', 'dislikes', 'routine', 'quirks', 'signature', 'neverDo', 'nicknames'],
   routine: ['wake', 'sleep', 'wash'],
   relation: ['from', 'to', 'affection', 'familiarity', 'label', 'initiateMul'],
   pairOverride: ['pair', 'compat'],
@@ -132,6 +132,13 @@ export function validateData(data) {
       }
     }
     for (const nd of c.neverDo ?? []) if (nd.target && !charIds.has(nd.target)) err(`characters.json (${c.id}).neverDo: 없는 캐릭터 "${nd.target}"`)
+    if (c.nicknames != null) {
+      if (!isObj(c.nicknames)) err(`characters.json (${c.id}).nicknames: { 캐릭터id: [별명...] } 형태여야 합니다`)
+      else for (const [to, arr] of Object.entries(c.nicknames)) {
+        if (!charIds.has(to) || to === c.id) err(`characters.json (${c.id}).nicknames: "${to}"은(는) 다른 캐릭터 id 여야 합니다`)
+        if (!Array.isArray(arr) || arr.some((x) => typeof x !== 'string' || !x)) err(`characters.json (${c.id}).nicknames.${to}: 별명 문자열 배열이어야 합니다`)
+      }
+    }
   }
   for (const [i, r] of (data.characters.relations ?? []).entries()) {
     const where = `characters.json relations[${i}]`
@@ -254,8 +261,8 @@ export function validateData(data) {
         if (who !== 'default' && !charIds.has(who)) err(`lines.json "${key}": 없는 캐릭터 "${who}"`)
         if (!Array.isArray(arr) || arr.some((s) => typeof s !== 'string')) err(`lines.json "${key}".${who}: 문장 배열이어야 합니다`)
         for (const s of arr ?? []) {
-          const bad = String(s).match(/\{(?!name\}|target\}|item\})[^}]*\}/)
-          if (bad) err(`lines.json "${key}".${who}: 알 수 없는 토큰 ${bad[0]} (가능: {name}, {target}, {item})`)
+          const bad = String(s).match(/\{(?!name\}|target\}|item\}|nickname\})[^}]*\}/)
+          if (bad) err(`lines.json "${key}".${who}: 알 수 없는 토큰 ${bad[0]} (가능: {name}, {target}, {item}, {nickname})`)
         }
       }
     }

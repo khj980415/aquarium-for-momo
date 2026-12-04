@@ -17,6 +17,8 @@
 //   returnLines(w, self, p, activity, key)  → 귀가 대사 키를 바꿔서 돌려준다
 //   lineFilter(w, self, p, speech)          → 말풍선을 바꿔서 돌려준다
 //   initRelation(w, self, p, other, relation)
+//   onHeard(w, self, p, speaker, speech)    → 같은 방 사람이 말했을 때
+//   callName(w, self, p, other, name)       → 상대를 부르는 이름({nickname})을 바꿔서 돌려준다
 //   snapshot(w, self, p)                    → 화면용 추가 정보
 
 const GESTURES = ['엄지척', '팔 벌리기', '고개 끄덕', '가슴 탕탕', '손 흔들기']
@@ -227,6 +229,117 @@ export const QUIRKS = {
       w.say(self, 'old_flirt', { target: other.short }, 1)
     },
   },
+
+  soft_spot: {
+    // 아픈 손가락: 대상이 지쳤거나 풀 죽었을 때 더 잘 챙기고, 대상이 건 상호작용은 거절하지 않는다
+    scoreMul(w, self, p, cand) {
+      const t = cand.target
+      if (!t || t.id !== p.target) return
+      if (cand.def.id === 'check_on_momo') return needsCare(w, t, p) ? p.checkMul : 0.1
+      if (cand.def.requiresOverworker || cand.def.requires?.targetOverworking) return p.helpMul
+    },
+    acceptMin: (w, self, p, { initiator }) => (initiator.id === p.target ? 1 : null),
+    outcomeWeights(w, self, p, ctx) {
+      if (ctx.other.id !== p.target) return
+      ctx.weights.fight = 0
+    },
+  },
+
+  // ─── 모모 ───
+  prankster: {
+    scoreMul(w, self, p, cand) {
+      if (cand.kind === 'interaction' && (cand.def.tags ?? []).includes('장난')) return p.teaseMul
+    },
+    outcomeWeights(w, self, p, ctx) {
+      if (ctx.role !== 'initiator' || !(ctx.interaction.tags ?? []).includes('장난')) return
+      if ((p.welcomedBy ?? []).includes(ctx.other.id)) {
+        ctx.weights.fight *= 0.4
+        ctx.weights.good += 0.15
+      } else ctx.weights.fight += p.fightBonus
+    },
+  },
+
+  nicknamer: {
+    // 대사 {nickname}: 첫 번째 별명을 주로, 나머지는 가끔
+    callName(w, self, p, other, name) {
+      const list = self.def.nicknames?.[other.id] ?? []
+      if (!list.length || !w.rng.chance(p.chance)) return name
+      return list.length === 1 || w.rng.chance(0.75) ? list[0] : w.rng.pick(list.slice(1))
+    },
+  },
+
+  mimic: {
+    onHeard(w, self, p, speaker, speech) {
+      if (speech.style !== 'say' || w.isAsleep(self)) return
+      if ((self.flags.mimicUntil ?? 0) > w.time || !w.rng.chance(p.chance)) return
+      self.flags.mimicUntil = w.time + p.cooldownMinutes
+      w.stat(self, 'mimics')
+      w.log({ kind: 'mimic', importance: 2, actors: [self.id, speaker.id], intensity: 1.5, key: 'mimic',
+        text: '{name}이(가) {target}의 말투를 흉내 낸다', tokens: { name: self.short, target: speaker.short } })
+      w.say(self, 'mimic', { target: speaker.short, item: speech.text, _to: speaker.id }, 1)
+    },
+  },
+
+  crush: {
+    scoreMul(w, self, p, cand) {
+      if (cand.kind === 'interaction' && cand.target?.id === p.target) return p.initiateMul
+      if (cand.def.whenTargetOut === p.target) return p.waitMul
+    },
+    outcomeWeights(w, self, p, ctx) {
+      if (ctx.other.id === p.target) ctx.weights.awkward += p.awkwardBonus // 괜히 당황
+    },
+    needDecayMul(w, self, p, need) {
+      if (need === '교류' && !w.isHome(w.chars[p.target])) return p.socialDecayMulWhenTargetOut
+    },
+  },
+
+  fear_of_abandonment: {
+    memoryDurationMul: (w, self, p, mem) => (mem.kind === 'refused' ? p.refusedMemoryMul : 1),
+    // 집에 깨어 있는 사람이 자기뿐이면 즐거움이 빨리 준다
+    needDecayMul(w, self, p, need) {
+      if (need !== '즐거움' || !w.isHome(self) || w.isAsleep(self)) return
+      if (!w.list.some((o) => o !== self && w.isHome(o) && !w.isAsleep(o))) return p.funDecayMulWhenAlone
+    },
+  },
+
+  restless: {
+    onActionStart(w, self, p, act) {
+      if (act.kind !== 'action' || !act.duration) return
+      const d = Math.max(3, Math.round(act.duration * p.durationMul))
+      act.endTick = act.startTick + d
+    },
+    scoreMul(w, self, p, cand) {
+      if ((cand.def.tags ?? []).includes('가만히 있기')) return p.stillMul
+    },
+    snapshot: (w, self, p) => ({ idleMotionMul: p.idleMotionMul }),
+  },
+
+  surprise_mage: {
+    // 흑마법 연습을 처음 본 사람은 한 번 깜짝 놀란다
+    onTick(w, self, p) {
+      const a = self.activity
+      if (!a || a.phase !== 'do' || a.id !== p.action && !(a.tags ?? []).includes('마법')) return
+      const seen = (self.flags.magicSeen ??= [])
+      for (const o of w.occupants(self.node, self)) {
+        if (seen.includes(o.id) || w.isAsleep(o)) continue
+        seen.push(o.id)
+        w.stat(self, 'magicSurprises')
+        w.log({ kind: 'surprise', importance: 3, actors: [o.id, self.id], intensity: 2.5, key: 'surprise_mage',
+          text: '{name}이(가) {target}의 흑마법을 처음 보고 눈이 휘둥그레진다', tokens: { name: o.short, target: self.short } })
+        w.say(o, 'surprise_mage', { target: self.short, _to: self.id }, 1)
+        return
+      }
+    },
+  },
+}
+
+/** 아픈 손가락이 챙길 만한 상태인가: 지침 · 언짢음 · 최근 거절당함 */
+function needsCare(w, t, p) {
+  if (!w.isHome(t) || w.isAsleep(t)) return false
+  if (t.needs.기력 < p.energyBelow) return true
+  const mood = w.mood(t).label
+  if (mood === '언짢음' || mood === '외로움') return true
+  return t.memories.some((m) => m.kind === 'refused' && m.until > w.time)
 }
 
 export const QUIRK_IDS = Object.keys(QUIRKS)

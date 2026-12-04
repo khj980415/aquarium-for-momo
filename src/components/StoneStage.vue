@@ -1,5 +1,5 @@
 <template>
-  <svg class="stage" :viewBox="`0 0 ${STAGE.w} ${STAGE.h}`" preserveAspectRatio="xMidYMid meet" role="img"
+  <svg class="stage" :viewBox="`0 ${STAGE.top} ${STAGE.w} ${STAGE.h}`" preserveAspectRatio="xMidYMid meet" role="img"
        :aria-label="`돌의 집 단면. ${time.slot}, ${time.weather}`">
     <defs>
       <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
@@ -14,37 +14,43 @@
       <pattern id="brick" width="40" height="20" patternUnits="userSpaceOnUse">
         <path d="M0 0H40M0 10H40M0 20H40M20 0V10M0 10V20M40 10V20" stroke="#000" stroke-opacity="0.13" stroke-width="1" fill="none" />
       </pattern>
-      <clipPath id="house"><rect x="40" y="70" width="920" height="530" /></clipPath>
+      <clipPath id="house"><rect x="40" y="70" width="920" height="530" /><polygon :points="atticPoints" /></clipPath>
     </defs>
 
     <!-- 하늘 · 땅 -->
-    <rect x="0" y="0" :width="STAGE.w" :height="GROUND_Y" fill="url(#sky)" />
+    <rect x="0" :y="STAGE.top" :width="STAGE.w" :height="GROUND_Y - STAGE.top" fill="url(#sky)" />
     <g v-if="weatherDrops.length" class="weather" :class="time.weather === '눈' ? 'snow' : 'rain'">
       <template v-for="d in weatherDrops" :key="d.i">
         <line v-if="time.weather === '비'" :x1="d.x" :y1="d.y" :x2="d.x - 4" :y2="d.y + 14" :style="{ animationDelay: d.delay }" />
         <circle v-else :cx="d.x" :cy="d.y" r="2.2" :style="{ animationDelay: d.delay }" />
       </template>
     </g>
-    <rect x="0" :y="GROUND_Y" :width="STAGE.w" :height="STAGE.h - GROUND_Y" fill="#2b2622" />
+    <rect x="0" :y="GROUND_Y" :width="STAGE.w" :height="STAGE.top + STAGE.h - GROUND_Y" fill="#2b2622" />
     <path :d="`M0 ${GROUND_Y}H${STAGE.w}`" stroke="#4a3f35" stroke-width="3" />
 
     <!-- 지붕 -->
-    <polygon points="20,74 500,8 980,74" fill="#3b3733" />
-    <polygon points="20,74 500,8 500,20 44,74" fill="#4b4640" />
+    <polygon :points="`20,74 500,${ROOF_PEAK} 980,74`" fill="#3b3733" />
+    <polygon :points="`20,74 500,${ROOF_PEAK} 500,${ROOF_PEAK + 14} 44,74`" fill="#4b4640" />
+    <!-- 다락방 (지붕 밑 공간) -->
+    <polygon :points="atticPoints" :fill="roomFill('attic')" />
+    <polygon :points="atticPoints" fill="url(#brick)" />
+    <text :x="ROOMS.attic.x + 10" :y="ROOMS.attic.y + 20" class="room-label" :style="{ fontSize: `${15 * uiScale}px` }">{{ roomLabels.attic }}</text>
 
     <!-- 벽 · 방 -->
     <rect x="40" y="70" width="920" height="530" fill="#47433e" />
-    <g v-for="(r, id) in ROOMS" :key="id">
+    <g v-for="(r, id) in boxRooms" :key="id">
       <rect :x="r.x" :y="r.y" :width="r.w" :height="r.h" :fill="roomFill(id)" />
       <rect :x="r.x" :y="r.y" :width="r.w" :height="r.h" fill="url(#brick)" />
       <text :x="r.x + 10" :y="r.y + 20" class="room-label" :style="{ fontSize: `${15 * uiScale}px` }">{{ roomLabels[id] }}</text>
     </g>
     <!-- 계단실 -->
     <rect :x="STAIR.x" y="70" :width="STAIR.w" height="530" fill="#3f3b37" />
+    <path :d="stairPath(60, 240, 6)" class="stairs ladder" />
     <path :d="stairPath(240, 420)" class="stairs" />
     <path :d="stairPath(420, 600)" class="stairs" />
     <!-- 층 슬래브 -->
     <rect v-for="y in [240, 420, 600]" :key="y" x="34" :y="y" width="932" height="10" fill="#2f2c29" />
+    <rect :x="ROOMS.attic.x - 6" y="60" :width="ROOMS.attic.w + 12" height="10" fill="#2f2c29" />
 
     <!-- 장식 창문 -->
     <g v-for="dw in DECOR_WINDOWS" :key="dw.room">
@@ -77,6 +83,16 @@
         <rect :x="-o.w / 2 - 5" y="-148" :width="o.w + 10" height="78" rx="28" fill="#2a2724" />
         <rect :x="-o.w / 2" y="-143" :width="o.w" height="68" rx="25" :fill="windowFill" />
         <path :d="`M0 -143V-75M${-o.w / 2} -108H${o.w / 2}`" stroke="#2a2724" stroke-width="3" />
+      </template>
+      <template v-else-if="o.kind === 'easel'">
+        <path :d="`M-16 0L-4 ${-o.h}M16 0L4 ${-o.h}M0 ${-o.h + 6}V0`" stroke="#7a5f45" stroke-width="4" stroke-linecap="round" />
+        <rect x="-20" :y="-o.h + 4" width="40" height="34" fill="#efe7d6" stroke="#5a4633" stroke-width="3" />
+        <circle cx="-6" :cy="-o.h + 18" r="6" fill="#9b6bff" opacity="0.8" /><circle cx="7" :cy="-o.h + 26" r="5" fill="#ff8a3d" opacity="0.8" />
+      </template>
+      <template v-else-if="o.kind === 'roundwin'">
+        <circle cx="0" cy="-70" :r="o.w / 2 + 5" fill="#2a2724" />
+        <circle cx="0" cy="-70" :r="o.w / 2" :fill="windowFill" />
+        <path :d="`M0 ${-70 - o.w / 2}V${-70 + o.w / 2}M${-o.w / 2} -70H${o.w / 2}`" stroke="#2a2724" stroke-width="3" />
       </template>
       <template v-else-if="o.kind === 'stove'">
         <rect :x="-o.w / 2" :y="-o.h" :width="o.w" :height="o.h" rx="3" fill="#3a3633" />
@@ -119,6 +135,7 @@
 
     <!-- 시간대 빛 (집 안) -->
     <rect x="40" y="70" width="920" height="350" :fill="timeOverlay" class="overlay" />
+    <polygon :points="atticPoints" :fill="timeOverlay" class="overlay" />
     <rect x="40" y="430" width="920" height="170" :fill="basementOverlay" class="overlay" />
     <!-- 램프: 사람이 있는 방만 따뜻하게 -->
     <g clip-path="url(#house)">
@@ -176,7 +193,7 @@
 </template>
 
 <script>
-import { STAGE, STAIR, GROUND_Y, ROOMS, OBJECTS, DECOR_WINDOWS, BASEMENT, floorY } from '../stage/layout.js'
+import { STAGE, STAIR, GROUND_Y, ROOMS, OBJECTS, DECOR_WINDOWS, BASEMENT, ROOF_PEAK, floorY } from '../stage/layout.js'
 import { ICON_TEXT } from '../stage/icons.js'
 import { CHAR_COLORS, spriteFor } from '../sprites.js'
 
@@ -192,7 +209,7 @@ const OVERLAY = {
   저녁: 'rgba(255,170,110,0.22)',
   밤: 'rgba(20,25,50,0.55)',
 }
-const ROOM_FILL = { room_couple: '#5e5852', room_thancred: '#58534e', hall: '#5b5650', kitchen: '#5f5953', meeting: '#56524d', entrance: '#535049', storage: '#4d4945', training: '#4f4b46' }
+const ROOM_FILL = { attic: '#615a52', room_couple: '#5e5852', room_thancred: '#58534e', hall: '#5b5650', kitchen: '#5f5953', meeting: '#56524d', entrance: '#535049', storage: '#4d4945', training: '#4f4b46' }
 
 function mix(hex, toward, t) {
   const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
@@ -224,10 +241,17 @@ export default {
   },
   emits: ['select'],
   data() {
-    return { STAGE, STAIR, GROUND_Y, ROOMS, DECOR_WINDOWS }
+    return { STAGE, STAIR, GROUND_Y, ROOMS, DECOR_WINDOWS, ROOF_PEAK }
   },
   computed: {
     time() { return this.snapshot.time },
+    // 다락방은 지붕 모양을 따른 오각형으로 그린다 (지붕선에서 12px 안쪽)
+    atticPoints() {
+      const a = ROOMS.attic
+      const roofY = (x) => 74 + ((ROOF_PEAK - 74) * (500 - Math.abs(x - 500))) / 480 + 12
+      return `${a.x},60 ${a.x},${roofY(a.x)} 500,${roofY(500)} ${a.x + a.w},${roofY(a.x + a.w)} ${a.x + a.w},60`
+    },
+    boxRooms() { return Object.fromEntries(Object.entries(ROOMS).filter(([id]) => id !== 'attic')) },
     sky() {
       const [a, b] = SKY[this.time.slot]
       const w = this.time.weather
@@ -245,7 +269,7 @@ export default {
       const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647)
       for (let i = 0; i < 70; i++) {
         let x = rnd() * STAGE.w
-        let y = rnd() * (GROUND_Y - 20)
+        let y = STAGE.top + rnd() * (GROUND_Y - 20 - STAGE.top)
         out.push({ i, x, y, delay: `${(-rnd() * 2).toFixed(2)}s` })
       }
       return out
@@ -306,8 +330,7 @@ export default {
   },
   methods: {
     roomFill(id) { return ROOM_FILL[id] ?? '#5b5650' },
-    stairPath(top, bottom) {
-      const steps = 8
+    stairPath(top, bottom, steps = 8) {
       const x0 = STAIR.x + 6, x1 = STAIR.x + STAIR.w - 6
       const dx = (x1 - x0) / steps, dy = (bottom - top) / steps
       let d = `M${x0} ${bottom}`
@@ -322,6 +345,7 @@ export default {
 .stage { display: block; width: 100%; height: 100%; }
 .room-label { font: 15px 'Gowun Dodum', sans-serif; fill: #e9e1d4; opacity: 0.55; }
 .stairs { fill: none; stroke: #6e675f; stroke-width: 4; }
+.ladder { stroke-dasharray: 6 3; }
 .overlay { pointer-events: none; transition: fill 4s ease; }
 .lamp { opacity: 0; transition: opacity 1.2s ease; pointer-events: none; mix-blend-mode: screen; }
 .lamp.on { opacity: 1; }

@@ -32,7 +32,7 @@ export function fixJosa(text) {
 }
 
 export function fillTokens(text, tokens = {}) {
-  const out = text.replace(/\{(name|target|item)\}/g, (m, k) => (tokens[k] != null ? tokens[k] : m))
+  const out = text.replace(/\{(name|target|item|nickname)\}/g, (m, k) => (tokens[k] != null ? tokens[k] : m))
   return fixJosa(out)
 }
 
