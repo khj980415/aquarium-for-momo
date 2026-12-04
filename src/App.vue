@@ -200,15 +200,29 @@ export default {
       this.positions = pos
       const now = performance.now()
       if (this.bubbles.some((b) => b.until <= now)) this.bubbles = this.bubbles.filter((b) => b.until > now)
-      this.onResize = () => { this.uiScale = window.innerWidth < 760 ? 1.15 : 1 }
-    this.onResize()
-    window.addEventListener('resize', this.onResize)
-    // 모바일: 무대를 가로로 넓게 두고 가운데부터 보여 준다
-    this.$nextTick(() => {
+      this.follow(ts)
+      this.raf = requestAnimationFrame(this.frame)
+    },
+    userPanned() { this.lastPan = performance.now(); this.camX = null },
+    // 모바일: 손을 떼고 6초가 지나면 깨어 있는 캐릭터들 쪽으로 천천히 따라간다
+    follow(ts) {
       const el = this.$refs.stageWrap
-      if (el && el.scrollWidth > el.clientWidth) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
-    })
-    this.raf = requestAnimationFrame(this.frame)
+      if (!el || el.scrollWidth <= el.clientWidth + 4) return
+      if (ts - (this.lastPan ?? -1e9) < 6000) return
+      const all = Object.values(this.positions).filter((p) => !p.hidden)
+      const awake = all.filter((p) => p.pose !== 'lie')
+      const sel = this.selected && this.positions[this.selectedId] && !this.positions[this.selectedId].hidden
+        ? [this.positions[this.selectedId]] : awake.length ? awake : all
+      if (!sel.length) return
+      const cx = sel.reduce((a, p) => a + p.x, 0) / sel.length
+      const max = el.scrollWidth - el.clientWidth
+      const target = Math.max(0, Math.min(max, (cx / 1000) * el.scrollWidth - el.clientWidth / 2))
+      // scrollLeft 는 정수로 반올림되므로 소수 위치를 따로 들고 간다
+      this.camX = this.camX ?? el.scrollLeft
+      const d = target - this.camX
+      if (Math.abs(d) < 1) return
+      this.camX += d * 0.05
+      el.scrollLeft = Math.round(this.camX)
     },
     setSpeed(v) {
       this.speed = v

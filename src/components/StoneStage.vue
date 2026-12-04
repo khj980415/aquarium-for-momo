@@ -139,7 +139,7 @@
       <rect class="hit" x="-30" :y="-c.h - 34" width="60" :height="c.h + 54" fill="transparent" />
       <ellipse cx="0" cy="1" :rx="c.pose === 'lie' ? 28 : 16" ry="4" fill="#000" opacity="0.28" />
       <g :class="c.pose === 'walk' ? `step${c.frame}` : 'breathe'" :style="{ animationDuration: c.breath }">
-        <image v-if="c.sprite" :href="c.sprite" :x="-24" :y="-72" width="48" height="72" :transform="c.facing < 0 ? 'scale(-1,1)' : ''" />
+        <image v-if="c.sprite" :href="c.sprite" style="image-rendering: pixelated" :x="-32" :y="-96" width="64" height="96" :transform="c.facing < 0 && (c.pose === 'walk' || c.pose === 'lie') ? 'scale(-1,1)' : ''" />
         <template v-else>
           <rect :x="c.box.x" :y="c.box.y" :width="c.box.w" :height="c.box.h" :rx="c.pose === 'lie' ? 8 : 9" :fill="c.color" />
           <rect :x="c.box.x" :y="c.box.y" :width="c.box.w" :height="Math.min(10, c.box.h / 3)" :rx="c.pose === 'lie' ? 8 : 9" fill="#fff" opacity="0.22" />
@@ -274,7 +274,9 @@ export default {
           const p = this.positions[c.id] ?? { x: 0, y: 0, pose: 'stand', frame: 0, facing: 1 }
           const pose = p.pose
           const box = pose === 'lie' ? { x: -24, y: -20, w: 48, h: 20 } : pose === 'sit' ? { x: -13, y: -34, w: 26, h: 34 } : { x: -13, y: -46, w: 26, h: 46 }
-          const h = -box.y
+          const sprite = spriteFor(c.id, pose, p.frame ?? 0)
+          // 그림이 있으면 그림 속 머리 높이에 맞춘다 (64×96 캔버스, 발은 맨 아래)
+          const h = sprite ? { stand: 58, walk: 58, sit: 52, lie: 38 }[pose] : -box.y
           const facing = p.facing ?? 1
           const eye = pose === 'lie' ? { x: 14, y: -11 } : { x: facing * 3, y: box.y + 13 }
           const a = c.activity
@@ -292,7 +294,7 @@ export default {
           return {
             id: c.id, short: c.short, pose, x: p.x, y: p.y, frame: p.frame ?? 0, facing,
             box, h, eye, color: CHAR_COLORS[c.id] ?? '#e8e2d8',
-            sprite: spriteFor(c.id, pose, p.frame ?? 0),
+            sprite,
             label: c.asleep ? '자는 중' : a?.label ?? '쉬는 중',
             icon, iconW: icon ? Math.max(28, icon.length * 14 + 14) : 0,
             tagW: c.short.length * 14 + 18,

@@ -2,8 +2,13 @@
 // 그림이 생기면 public/sprites/{id}/{pose}.png 에 넣고, 아래에 그 캐릭터의 포즈 이름을 적는다.
 // 포즈: stand / walk1 / walk2 / sit / lie  (캔버스 64×96)
 // 적혀 있지 않은 캐릭터는 색 사각형 + 이름표로 그린다.
+const POSES = ['stand', 'walk1', 'walk2', 'sit', 'lie']
+// stand·sit 은 정면, walk·lie 는 오른쪽을 본 그림 (왼쪽은 무대에서 좌우 반전)
 export const SPRITES = {
-  // khice: ['stand', 'walk1', 'walk2', 'sit', 'lie'],
+  khice: POSES,
+  tei: POSES,
+  thancred: POSES,
+  momo: POSES,
 }
 
 export const spritePath = (id, pose) => `sprites/${id}/${pose}.png`
@@ -20,4 +25,5 @@ export const CHAR_COLORS = {
   khice: '#ff8a3d',
   tei: '#3d7bff',
   thancred: '#e0457b',
+  momo: '#9b6bff',
 }
