@@ -7,7 +7,8 @@
         <span class="hhmm">{{ snapshot.time.hhmm }}</span>
         <span class="meta">{{ snapshot.time.slot }} · {{ snapshot.time.weather }}</span>
       </p>
-      <div class="speed" role="group" aria-label="시간 속도">
+      <p v-if="realClock" class="speed real-clock" title="설정에서 바꿀 수 있어요">현실 시각</p>
+      <div v-else class="speed" role="group" aria-label="시간 속도">
         <button v-for="s in speeds" :key="s.v" type="button" :aria-pressed="speed === s.v" :class="{ on: speed === s.v }"
                 @click="setSpeed(s.v)">{{ s.label }}</button>
       </div>
@@ -21,7 +22,7 @@
                   :room-labels="roomLabels" :theme="settings.theme" :name-tags="settings.nameTags" :selected-id="selectedId"
                   @select="selectedId = $event" />
       <p v-if="outsideNames" class="outside-note">밖에 나간 사람: {{ outsideNames }}</p>
-      <p v-if="speed === 0" class="paused-note">일시정지</p>
+      <p v-if="speed === 0 && !realClock" class="paused-note">일시정지</p>
     </main>
 
     <LogPanel :entries="feed" :diary="diary" :open="sheetOpen" :min-importance="settings.logDetail === 'important' ? 2 : 1"
@@ -39,6 +40,7 @@
 import data from '../data/index.js'
 import { createWorld } from './engine/engine.js'
 import { computeTargets } from './stage/positions.js'
+import { frameRoute, pointOnRoute, routeLength } from './stage/routes.js'
 import { loadSave, writeSave, clearSave, exportSave, parseSave, storeSave } from './game/save.js'
 import { loadSettings, writeSettings, BUBBLE_PRESETS } from './game/settings.js'
 import StoneStage from './components/StoneStage.vue'
@@ -76,6 +78,7 @@ export default {
   },
   computed: {
     // 움직임 줄이기: '기기 설정대로'면 브라우저 설정을 따른다
+    realClock() { return this.settings.clock === 'real' },
     calm() { return this.settings.motion === 'auto' ? this.reducedMotion : this.settings.motion === 'reduce' },
     selected() { return this.snapshot?.chars.find((c) => c.id === this.selectedId) ?? null },
     outsideNames() {
@@ -137,10 +140,13 @@ export default {
         if (this.settings.startSpeed !== 'last') this.speed = Number(this.settings.startSpeed)
       }
       this.attach(world)
-      if (away > 60 * 1000) this.runCatchUp(away)
+      // 현실 시각 모드: 지금 시각까지 맞춘다. 아니면 자리를 비운 만큼 따라잡는다
+      if (this.realClock) this.syncReal()
+      else if (away > 60 * 1000) this.runCatchUp(away)
     },
     attach(world) {
       this.world = world
+      this.realSynced = false
       this.feed = world.logs.slice(-120)
       this.diary = [...world.diary]
       this.bubbles = []
@@ -194,8 +200,14 @@ export default {
     frame(ts) {
       const dt = this.lastTs ? ts - this.lastTs : 0
       this.lastTs = ts
-      // 탭이 오래 숨겨져 있었다면 부재 따라잡기
-      if (dt > 60 * 1000 && this.speed > 0) {
+      let alpha
+      if (this.realClock) {
+        // 현실 시각 모드: 1분에 1틱. 틱 사이 움직임은 초 단위로 보간한다
+        if (ts - (this.lastSync ?? -1e9) > 500) { this.lastSync = ts; this.syncReal() }
+        const now = new Date()
+        alpha = (now.getSeconds() * 1000 + now.getMilliseconds()) / 60000
+      } else if (dt > 60 * 1000 && this.speed > 0) {
+        // 탭이 오래 숨겨져 있었다면 부재 따라잡기
         this.runCatchUp(dt * this.speed)
       } else if (this.speed > 0) {
         this.acc += Math.min(dt, 1000) * this.speed
@@ -203,17 +215,23 @@ export default {
         while (this.acc >= TICK_MS && n < 10) { this.acc -= TICK_MS; this.step(); n++ }
         if (this.acc > TICK_MS) this.acc = 0
       }
-      const alpha = this.speed > 0 ? Math.min(1, this.acc / TICK_MS) : 1
+      if (alpha == null) alpha = this.speed > 0 ? Math.min(1, this.acc / TICK_MS) : 1
       this.walkFrame = Math.floor(ts / 260) % 2
       const pos = {}
       for (const id of Object.keys(this.cur)) {
         const a = this.prev[id] ?? this.cur[id]
         const b = this.cur[id]
-        const far = Math.abs(a.x - b.x) > 300 || a.hidden !== b.hidden
+        // 직전 틱 → 이번 틱 사이도 바닥·계단을 따라 잇는다 (부재 따라잡기처럼 멀리 뛰면 바로 옮김)
+        const route = a.hidden !== b.hidden ? [b] : frameRoute(a, b)
+        const far = routeLength(route) > 700
+        const p = far ? b : pointOnRoute(route, alpha)
+        const old = this.positions[id]
+        const dx = old ? p.x - old.x : 0
         pos[id] = {
           ...b,
-          x: far ? b.x : a.x + (b.x - a.x) * alpha,
-          y: far ? b.y : a.y + (b.y - a.y) * alpha,
+          x: p.x,
+          y: p.y,
+          facing: Math.abs(dx) > 0.2 ? Math.sign(dx) : old?.facing ?? b.facing,
           frame: b.pose === 'walk' ? this.walkFrame : 0,
         }
       }
@@ -256,6 +274,24 @@ export default {
       this.settings = { ...this.settings, [key]: v }
       writeSettings(this.settings)
       if (key === 'bubbles' && v === 'off') this.bubbles = []
+      if (key === 'clock') {
+        this.acc = 0
+        if (v === 'real') { this.realSynced = false; this.syncReal() }
+        else if (this.speed === 0) this.speed = 1
+        this.save()
+      }
+    },
+    // 집 안 시각을 이 기기의 지금 시각까지 앞으로 돌린다 (뒤로는 못 가므로, 집 시계가 앞서 있으면 기다린다)
+    syncReal() {
+      const now = new Date()
+      const target = now.getHours() * 60 + now.getMinutes()
+      const cur = ((this.world.time % 1440) + 1440) % 1440
+      const diff = (target - cur + 1440) % 1440
+      if (diff === 0) return
+      if (this.realSynced && diff > 720) return // 시계를 되돌린 경우 등: 집 시계가 따라올 때까지 기다림
+      this.realSynced = true
+      if (diff <= 3) { for (let i = 0; i < diff; i++) this.step(); return }
+      this.runCatchUp(diff * 1000)
     },
     makeExport() { return exportSave(this.world, this.speed) },
     // 붙여 넣은 세이브를 불러온다. 실패하면 오류 문장을 돌려준다

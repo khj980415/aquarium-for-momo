@@ -21,6 +21,18 @@
 
         <h3>시간</h3>
         <fieldset class="opt">
+          <legend>시계</legend>
+          <div class="seg">
+            <label v-for="o in clockOptions" :key="o.v" :class="{ on: settings.clock === o.v }">
+              <input type="radio" name="clock" :value="o.v" :checked="settings.clock === o.v" @change="set('clock', o.v)">
+              {{ o.label }}
+            </label>
+          </div>
+          <p class="hint">{{ settings.clock === 'real'
+            ? '집 안 시계가 이 기기의 지금 시각과 같이 가요. 켜는 순간 지금 시각까지 시간이 빨리 흐르고, 속도 버튼은 숨겨져요.'
+            : '현실 1초가 집 안의 1분이에요. 하루가 24분 만에 지나가요.' }}</p>
+        </fieldset>
+        <fieldset v-if="settings.clock !== 'real'" class="opt">
           <legend>켰을 때 속도</legend>
           <div class="seg">
             <label v-for="o in speedOptions" :key="o.v" :class="{ on: settings.startSpeed === o.v }">
@@ -94,6 +106,7 @@ export default {
         { key: 'nameTags', label: '이름표', options: [{ v: 'always', label: '항상' }, { v: 'select', label: '누른 사람만' }] },
         { key: 'motion', label: '움직임', options: [{ v: 'auto', label: '기기 설정대로' }, { v: 'reduce', label: '줄이기' }, { v: 'full', label: '전부' }] },
       ],
+      clockOptions: [{ v: 'game', label: '게임 시간' }, { v: 'real', label: '현실 시각에 맞추기' }],
       speedOptions: [{ v: 'last', label: '마지막 속도' }, { v: '0', label: '일시정지' }, { v: '1', label: '1x' }, { v: '3', label: '3x' }],
     }
   },

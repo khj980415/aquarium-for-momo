@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS = {
   nameTags: 'always', // always | select
   motion: 'auto', // auto | reduce | full
   startSpeed: 'last', // last | 0 | 1 | 3
+  clock: 'game', // game (1초 = 게임 1분) | real (현실 시각과 같이 흐름)
 }
 
 export const CHOICES = {
@@ -19,6 +20,7 @@ export const CHOICES = {
   nameTags: ['always', 'select'],
   motion: ['auto', 'reduce', 'full'],
   startSpeed: ['last', '0', '1', '3'],
+  clock: ['game', 'real'],
 }
 
 // 말풍선 양 → 동시에 뜨는 개수, 떠 있는 시간 배율, 몸짓·침묵 표시 여부

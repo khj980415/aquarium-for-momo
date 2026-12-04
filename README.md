@@ -38,7 +38,7 @@ node scripts/gen-lines-skeleton.js # 새 상황 키를 lines.json 에 "(임시)"
 src/App.vue      게임 루프(1x=1초 1틱, 3x), 저장, 부재 따라잡기
 src/components/  StoneStage(무대) · LogPanel(로그·일기) · CharacterCard · CatchUpModal · SettingsPanel(설정)
 src/game/        save.js(세이브·내보내기/가져오기) · settings.js(화면 설정, 세이브와 따로 저장)
-src/stage/       무대 좌표(layout.js) · 스냅샷→좌표·포즈(positions.js) · 아이콘 글자
+src/stage/       무대 좌표(layout.js) · 스냅샷→좌표·포즈(positions.js) · 바닥·계단 이동 경로(routes.js) · 아이콘 글자
 src/sprites.js   캐릭터 그림 설정 — 그림이 생기면 public/sprites/{id}/{pose}.png 에 넣고 여기 등록
 src/engine/      순수 JS (DOM·Vue·window 참조 없음)
   engine.js      createWorld — tick / snapshot / logs / exportState / importState / catchUp

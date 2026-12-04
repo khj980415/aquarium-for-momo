@@ -1,10 +1,9 @@
 // 엔진 스냅샷 → 무대 위 목표 좌표·포즈. 순수 함수.
 import { nodeAnchor, objectAnchor, SIT_OBJECTS, OBJECTS } from './layout.js'
+import { edgeRoute, pointOnRoute } from './routes.js'
 
 // 가구 위에 올라가는 높이 (눕기·앉기)
 const LIFT = { bed: { lie: 30 }, sofa: { lie: 22, sit: 14 } }
-
-const lerp = (a, b, t) => a + (b - a) * t
 
 export function poseOf(c) {
   if (c.asleep || (c.activity?.id === 'nap' && c.activity.phase === 'do')) return 'lie'
@@ -19,10 +18,11 @@ export function computeTargets(snapshot) {
   for (const c of snapshot.chars) {
     const pose = poseOf(c)
     let p
+    let move = null
     if (c.moving) {
-      const a = nodeAnchor(c.moving.from)
-      const b = nodeAnchor(c.moving.to)
-      p = { x: lerp(a.x, b.x, c.moving.progress), y: lerp(a.y, b.y, c.moving.progress) }
+      // 바닥과 계단을 따라 걷는다 (직선으로 벽을 뚫지 않게)
+      move = { from: c.moving.from, to: c.moving.to, t: c.moving.progress }
+      p = pointOnRoute(edgeRoute(move.from, move.to), move.t)
     } else if (c.node === 'outside') {
       p = nodeAnchor('outside')
     } else {
@@ -32,7 +32,7 @@ export function computeTargets(snapshot) {
     }
     const kind = c.object && !c.moving ? OBJECTS[`${c.node}:${c.object}`]?.kind : null
     const lift = (kind && LIFT[kind]?.[pose]) ?? 0
-    out[c.id] = { ...p, y: p.y - lift, pose, hidden: c.node === 'outside' }
+    out[c.id] = { ...p, y: p.y - lift, baseY: p.y, pose, hidden: c.node === 'outside', move }
   }
   // 같은 자리에 겹치면 옆으로 벌린다
   for (const ids of Object.values(groups)) {
