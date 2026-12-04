@@ -88,6 +88,8 @@ export function frameRoute(a, b) {
   const up = (p) => [{ x: p.x, y: p.baseY ?? p.y }, { x: p.x, y: p.y }]
   if (am && !bm) return [...sliceRoute(edgeRoute(am.from, am.to), am.t, 1), ...up(b)]
   if (!am && bm) return [...down(a), ...sliceRoute(edgeRoute(bm.from, bm.to), 0, bm.t)]
+  // 제자리(같은 가구 위에서 자거나 앉아 있음)면 바닥까지 내려갔다 오지 않는다
+  if (Math.abs(a.x - b.x) < 0.5) return [{ x: a.x, y: a.y }, { x: b.x, y: b.y }]
   return [...down(a), ...up(b)]
 }
 

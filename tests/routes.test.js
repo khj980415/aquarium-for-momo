@@ -88,3 +88,12 @@ test('남은 길: 이번 칸 나머지 + 남은 칸들이 끊기지 않고 목�
   assert.deepEqual(r[r.length - 1], edgeRoute('hall', 'kitchen').at(-1))
   for (let t = 0; t <= 1; t += 0.02) assert.ok(onWalkable(pointOnRoute(r, t)))
 })
+
+test('틱 사이 보간: 침대 위에서 가만히 자는 동안 위아래로 움직이지 않는다', () => {
+  const bed = { x: 640, y: 30, baseY: 60 }
+  const r = frameRoute(bed, { ...bed })
+  for (let t = 0; t <= 1; t += 0.05) assert.deepEqual(pointOnRoute(r, t), { x: 640, y: 30 })
+  // 침대 위에서 자세만 바뀌어 높이가 달라져도 바닥까지 내려가지 않는다
+  const r2 = frameRoute({ x: 290, y: 406, baseY: 420 }, { x: 290, y: 398, baseY: 420 })
+  for (let t = 0; t <= 1; t += 0.05) assert.ok(pointOnRoute(r2, t).y <= 406)
+})
