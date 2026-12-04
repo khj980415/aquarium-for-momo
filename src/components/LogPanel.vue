@@ -18,7 +18,7 @@
           <p v-if="e.speech" class="say" :class="e.speech.style">{{ speechText(e.speech) }}</p>
         </div>
       </li>
-      <li v-if="!bundled.length" class="empty">아직 조용하다.</li>
+      <li v-if="!bundled.length" class="empty">{{ minImportance > 1 ? '아직 눈에 띄는 일은 없다.' : '아직 조용하다.' }}</li>
     </ol>
 
     <div v-show="tab === 'diary'" class="diary">
@@ -27,9 +27,6 @@
         <ul><li v-for="(it, i) in d.items" :key="i"><time>{{ it.hhmm }}</time> {{ it.text }}</li></ul>
       </article>
       <p v-if="!diary.length" class="empty">하루가 끝나면 그날의 하이라이트 세 가지가 여기 적힌다.</p>
-      <div class="reset">
-        <button type="button" class="ghost" @click="askReset">{{ confirmReset ? '정말 처음부터? 한 번 더 누르기' : '처음부터 다시 시작' }}</button>
-      </div>
     </div>
 
     <p class="sr-only" aria-live="polite">{{ announce }}</p>
@@ -45,21 +42,22 @@ export default {
     entries: { type: Array, required: true },
     diary: { type: Array, required: true },
     open: { type: Boolean, default: false },
+    minImportance: { type: Number, default: 1 },
   },
-  emits: ['toggle', 'reset'],
+  emits: ['toggle'],
   data() {
     return {
       tab: 'log',
       tabs: [{ id: 'log', label: '로그' }, { id: 'diary', label: '일기' }],
       stick: true,
-      confirmReset: false,
       announce: '',
       lastAnnounced: 0,
     }
   },
   computed: {
     bundled() {
-      return bundleEntries(this.entries.filter((e) => e.kind !== 'speech' || e.speech))
+      const min = this.minImportance
+      return bundleEntries(this.entries.filter((e) => (e.kind !== 'speech' || e.speech) && (e.importance ?? 1) >= min))
     },
     diaryDesc() { return [...this.diary].reverse() },
     peekText() {
@@ -89,11 +87,6 @@ export default {
     },
     speechText(s) {
       return s.style === 'gesture' ? `(${s.text})` : `「${s.text}」`
-    },
-    askReset() {
-      if (this.confirmReset) { this.confirmReset = false; this.$emit('reset'); return }
-      this.confirmReset = true
-      setTimeout(() => { this.confirmReset = false }, 4000)
     },
   },
 }

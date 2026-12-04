@@ -1,5 +1,5 @@
 <template>
-  <div class="app" :class="{ 'sheet-open': sheetOpen }">
+  <div class="app" :class="[{ 'sheet-open': sheetOpen }, `ui-${settings.ui}`]">
     <header class="topbar">
       <h1>돌의 집</h1>
       <p class="clock" aria-label="게임 시각">
@@ -11,20 +11,27 @@
         <button v-for="s in speeds" :key="s.v" type="button" :aria-pressed="speed === s.v" :class="{ on: speed === s.v }"
                 @click="setSpeed(s.v)">{{ s.label }}</button>
       </div>
+      <button type="button" class="gear" aria-label="설정 열기" :aria-expanded="settingsOpen" @click="settingsOpen = true">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>
+      </button>
     </header>
 
     <main ref="stageWrap" class="stage-wrap" @pointerdown="userPanned" @wheel.passive="userPanned" @touchstart.passive="userPanned">
-      <StoneStage :ui-scale="uiScale" :snapshot="snapshot" :positions="positions" :bubbles="bubbles" :reduced-motion="reducedMotion"
-                  :room-labels="roomLabels" @select="selectedId = $event" />
+      <StoneStage :ui-scale="uiScale" :snapshot="snapshot" :positions="positions" :bubbles="bubbles" :reduced-motion="calm"
+                  :room-labels="roomLabels" :theme="settings.theme" :name-tags="settings.nameTags" :selected-id="selectedId"
+                  @select="selectedId = $event" />
       <p v-if="outsideNames" class="outside-note">밖에 나간 사람: {{ outsideNames }}</p>
       <p v-if="speed === 0" class="paused-note">일시정지</p>
     </main>
 
-    <LogPanel :entries="feed" :diary="diary" :open="sheetOpen" @toggle="sheetOpen = !sheetOpen" @reset="resetWorld" />
+    <LogPanel :entries="feed" :diary="diary" :open="sheetOpen" :min-importance="settings.logDetail === 'important' ? 2 : 1"
+              @toggle="sheetOpen = !sheetOpen" />
 
     <CharacterCard v-if="selected" :c="selected" @close="selectedId = null" />
     <CatchUpModal v-if="catchup" :highlights="catchup.highlights" :ticks="catchup.ticks" :capped="catchup.capped"
                   @close="catchup = null" />
+    <SettingsPanel v-if="settingsOpen" :settings="settings" :make-export="makeExport" :import-save="importSaveText"
+                   @update="setSetting" @reset="resetWorld(); settingsOpen = false" @close="settingsOpen = false" />
   </div>
 </template>
 
@@ -32,21 +39,22 @@
 import data from '../data/index.js'
 import { createWorld } from './engine/engine.js'
 import { computeTargets } from './stage/positions.js'
-import { loadSave, writeSave, clearSave } from './game/save.js'
+import { loadSave, writeSave, clearSave, exportSave, parseSave, storeSave } from './game/save.js'
+import { loadSettings, writeSettings, BUBBLE_PRESETS } from './game/settings.js'
 import StoneStage from './components/StoneStage.vue'
 import LogPanel from './components/LogPanel.vue'
 import CharacterCard from './components/CharacterCard.vue'
 import CatchUpModal from './components/CatchUpModal.vue'
+import SettingsPanel from './components/SettingsPanel.vue'
 
 const TICK_MS = 1000
 const BUBBLE_MS = 3200
-const MAX_BUBBLES = 2
 const FEED_MAX = 400
 const SAVE_EVERY_MS = 60 * 1000
 
 export default {
   name: 'App',
-  components: { StoneStage, LogPanel, CharacterCard, CatchUpModal },
+  components: { StoneStage, LogPanel, CharacterCard, CatchUpModal, SettingsPanel },
   data() {
     return {
       snapshot: null,
@@ -60,11 +68,15 @@ export default {
       catchup: null,
       sheetOpen: false,
       reducedMotion: false,
+      settings: loadSettings(),
+      settingsOpen: false,
       uiScale: 1,
       roomLabels: Object.fromEntries(data.places.rooms.map((r) => [r.id, r.label])),
     }
   },
   computed: {
+    // 움직임 줄이기: '기기 설정대로'면 브라우저 설정을 따른다
+    calm() { return this.settings.motion === 'auto' ? this.reducedMotion : this.settings.motion === 'reduce' },
     selected() { return this.snapshot?.chars.find((c) => c.id === this.selectedId) ?? null },
     outsideNames() {
       return this.snapshot.chars.filter((c) => c.node === 'outside').map((c) => `${c.short}(${c.activity?.label ?? '외출'})`).join(', ')
@@ -114,12 +126,16 @@ export default {
           world = createWorld({ data, seed: saved.seed })
           world.importState(saved.state)
           away = Date.now() - saved.savedAt
-          this.speed = saved.speed ?? 1
+          const start = this.settings.startSpeed
+          this.speed = start === 'last' ? saved.speed ?? 1 : Number(start)
         } catch {
           world = null
         }
       }
-      if (!world) world = createWorld({ data, seed: `momo-${Date.now()}` })
+      if (!world) {
+        world = createWorld({ data, seed: `momo-${Date.now()}` })
+        if (this.settings.startSpeed !== 'last') this.speed = Number(this.settings.startSpeed)
+      }
       this.attach(world)
       if (away > 60 * 1000) this.runCatchUp(away)
     },
@@ -152,10 +168,11 @@ export default {
         this.feed.push(e)
         if (this.feed.length > FEED_MAX) this.feed.splice(0, this.feed.length - FEED_MAX)
       }
-      if (e.speech) {
+      const bp = BUBBLE_PRESETS[this.settings.bubbles]
+      if (e.speech && bp.max > 0 && (bp.quiet || e.speech.style === 'say' || !e.speech.style)) {
         const now = performance.now()
         this.bubbles = this.bubbles.filter((b) => b.until > now && b.speaker !== e.speech.speaker)
-        if (this.bubbles.length < MAX_BUBBLES) this.bubbles.push({ ...e.speech, until: now + BUBBLE_MS * (this.speed === 3 ? 0.7 : 1) })
+        if (this.bubbles.length < bp.max) this.bubbles.push({ ...e.speech, until: now + BUBBLE_MS * bp.time * (this.speed === 3 ? 0.7 : 1) })
       }
     },
     targets(snap) {
@@ -234,6 +251,29 @@ export default {
     },
     save() {
       if (this.world) writeSave(this.world, this.speed)
+    },
+    setSetting(key, v) {
+      this.settings = { ...this.settings, [key]: v }
+      writeSettings(this.settings)
+      if (key === 'bubbles' && v === 'off') this.bubbles = []
+    },
+    makeExport() { return exportSave(this.world, this.speed) },
+    // 붙여 넣은 세이브를 불러온다. 실패하면 오류 문장을 돌려준다
+    importSaveText(text) {
+      let payload
+      try {
+        payload = parseSave(text)
+        const test = createWorld({ data, seed: payload.seed })
+        test.importState(payload.state)
+      } catch (err) {
+        return err?.message?.includes('세이브') ? err.message : '이 세이브는 지금 버전의 집에서 열 수 없어요.'
+      }
+      payload.savedAt = Date.now()
+      if (!storeSave(payload)) return '브라우저 저장소에 쓰지 못했어요.'
+      this.selectedId = null
+      this.catchup = null
+      this.boot()
+      return null
     },
     resetWorld() {
       clearSave()

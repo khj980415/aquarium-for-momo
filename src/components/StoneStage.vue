@@ -14,6 +14,10 @@
       <pattern id="brick" width="40" height="20" patternUnits="userSpaceOnUse">
         <path d="M0 0H40M0 10H40M0 20H40M20 0V10M0 10V20M40 10V20" stroke="#000" stroke-opacity="0.13" stroke-width="1" fill="none" />
       </pattern>
+      <pattern id="plank" width="120" height="18" patternUnits="userSpaceOnUse">
+        <path d="M0 0H120M0 18H120M70 0V18" stroke="#2a1608" stroke-opacity="0.22" stroke-width="1.2" fill="none" />
+        <path d="M14 7q10 -3 22 0" stroke="#2a1608" stroke-opacity="0.1" fill="none" />
+      </pattern>
       <clipPath id="house"><rect x="40" y="70" width="920" height="530" /><polygon :points="atticPoints" /></clipPath>
     </defs>
 
@@ -26,31 +30,31 @@
       </template>
     </g>
     <rect x="0" :y="GROUND_Y" :width="STAGE.w" :height="STAGE.top + STAGE.h - GROUND_Y" fill="#2b2622" />
-    <path :d="`M0 ${GROUND_Y}H${STAGE.w}`" stroke="#4a3f35" stroke-width="3" />
+    <path :d="`M0 ${GROUND_Y}H${STAGE.w}`" :stroke="pal.groundLine" stroke-width="3" />
 
     <!-- 지붕 -->
-    <polygon :points="`20,74 500,${ROOF_PEAK} 980,74`" fill="#3b3733" />
-    <polygon :points="`20,74 500,${ROOF_PEAK} 500,${ROOF_PEAK + 14} 44,74`" fill="#4b4640" />
+    <polygon :points="`20,74 500,${ROOF_PEAK} 980,74`" :fill="pal.roof" />
+    <polygon :points="`20,74 500,${ROOF_PEAK} 500,${ROOF_PEAK + 14} 44,74`" :fill="pal.roofEdge" />
     <!-- 다락방 (지붕 밑 공간) -->
     <polygon :points="atticPoints" :fill="roomFill('attic')" />
-    <polygon :points="atticPoints" fill="url(#brick)" />
+    <polygon :points="atticPoints" :fill="pal.texture" />
     <text :x="ROOMS.attic.x + 10" :y="ROOMS.attic.y + 20" class="room-label" :style="{ fontSize: `${15 * uiScale}px` }">{{ roomLabels.attic }}</text>
 
     <!-- 벽 · 방 -->
-    <rect x="40" y="70" width="920" height="530" fill="#47433e" />
+    <rect x="40" y="70" width="920" height="530" :fill="pal.wall" />
     <g v-for="(r, id) in boxRooms" :key="id">
       <rect :x="r.x" :y="r.y" :width="r.w" :height="r.h" :fill="roomFill(id)" />
-      <rect :x="r.x" :y="r.y" :width="r.w" :height="r.h" fill="url(#brick)" />
+      <rect :x="r.x" :y="r.y" :width="r.w" :height="r.h" :fill="pal.texture" />
       <text :x="r.x + 10" :y="r.y + 20" class="room-label" :style="{ fontSize: `${15 * uiScale}px` }">{{ roomLabels[id] }}</text>
     </g>
     <!-- 계단실 -->
-    <rect :x="STAIR.x" y="70" :width="STAIR.w" height="530" fill="#3f3b37" />
+    <rect :x="STAIR.x" y="70" :width="STAIR.w" height="530" :fill="pal.stair" />
     <path :d="stairPath(60, 240, 6)" class="stairs ladder" />
     <path :d="stairPath(240, 420)" class="stairs" />
     <path :d="stairPath(420, 600)" class="stairs" />
     <!-- 층 슬래브 -->
-    <rect v-for="y in [240, 420, 600]" :key="y" x="34" :y="y" width="932" height="10" fill="#2f2c29" />
-    <rect :x="ROOMS.attic.x - 6" y="60" :width="ROOMS.attic.w + 12" height="10" fill="#2f2c29" />
+    <rect v-for="y in [240, 420, 600]" :key="y" x="34" :y="y" width="932" height="10" :fill="pal.slab" />
+    <rect :x="ROOMS.attic.x - 6" y="60" :width="ROOMS.attic.w + 12" height="10" :fill="pal.slab" />
 
     <!-- 장식 창문 -->
     <g v-for="dw in DECOR_WINDOWS" :key="dw.room">
@@ -171,7 +175,7 @@
         </template>
       </g>
       <!-- 이름표 -->
-      <g :transform="`translate(0,${(c.pose === 'lie' ? 16 : 18) * uiScale}) scale(${uiScale})`">
+      <g v-if="nameTags === 'always' || c.id === selectedId" :transform="`translate(0,${(c.pose === 'lie' ? 16 : 18) * uiScale}) scale(${uiScale})`">
         <rect :x="-c.tagW / 2" y="-12" :width="c.tagW" height="18" rx="9" fill="#14110f" opacity="0.78" />
         <text x="0" y="2" class="tag" text-anchor="middle">{{ c.short }}</text>
       </g>
@@ -209,6 +213,15 @@ const OVERLAY = {
   저녁: 'rgba(255,170,110,0.22)',
   밤: 'rgba(20,25,50,0.55)',
 }
+// 집 모양 테마: 돌집(기본) · 나무집
+const THEMES = {
+  stone: { roof: '#3b3733', roofEdge: '#4b4640', wall: '#47433e', stair: '#3f3b37', slab: '#2f2c29', groundLine: '#4a3f35', texture: 'url(#brick)', rooms: null },
+  wood: {
+    roof: '#5a3524', roofEdge: '#74462f', wall: '#4a3121', stair: '#432c1e', slab: '#2e1d12', groundLine: '#5b4630', texture: 'url(#plank)',
+    rooms: { attic: '#8a6446', room_couple: '#86613f', room_thancred: '#7a5a3e', hall: '#7f5d40', kitchen: '#8b6745', meeting: '#76573b', entrance: '#715339', storage: '#664b34', training: '#6b4f36' },
+    base: '#7f5d40',
+  },
+}
 const ROOM_FILL = { attic: '#615a52', room_couple: '#5e5852', room_thancred: '#58534e', hall: '#5b5650', kitchen: '#5f5953', meeting: '#56524d', entrance: '#535049', storage: '#4d4945', training: '#4f4b46' }
 
 function mix(hex, toward, t) {
@@ -238,6 +251,9 @@ export default {
     reducedMotion: { type: Boolean, default: false },
     roomLabels: { type: Object, default: () => ({}) },
     uiScale: { type: Number, default: 1 },
+    theme: { type: String, default: 'stone' },
+    nameTags: { type: String, default: 'always' },
+    selectedId: { type: String, default: null },
   },
   emits: ['select'],
   data() {
@@ -245,6 +261,7 @@ export default {
   },
   computed: {
     time() { return this.snapshot.time },
+    pal() { return THEMES[this.theme] ?? THEMES.stone },
     // 다락방은 지붕 모양을 따른 오각형으로 그린다 (지붕선에서 12px 안쪽)
     atticPoints() {
       const a = ROOMS.attic
@@ -329,7 +346,10 @@ export default {
     },
   },
   methods: {
-    roomFill(id) { return ROOM_FILL[id] ?? '#5b5650' },
+    roomFill(id) {
+      const t = this.pal
+      return t.rooms ? t.rooms[id] ?? t.base : ROOM_FILL[id] ?? '#5b5650'
+    },
     stairPath(top, bottom, steps = 8) {
       const x0 = STAIR.x + 6, x1 = STAIR.x + STAIR.w - 6
       const dx = (x1 - x0) / steps, dy = (bottom - top) / steps
