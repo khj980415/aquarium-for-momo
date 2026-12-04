@@ -1,0 +1,268 @@
+// 데이터 검증기. 잘못된 키, 없는 장소 참조, 범위를 벗어난 수치를 한국어로 알려준다.
+// validateData(data) → { errors: string[], warnings: string[] }
+import { NEEDS, TRAITS, MOODS } from './needs.js'
+import { SLOTS, WEATHERS } from './clock.js'
+import { QUIRK_IDS } from './quirks/index.js'
+import { eventList } from './events.js'
+import { collectLineKeys } from './lineKeys.js'
+import { fixJosa } from './lines.js'
+
+const KEYS = {
+  character: ['id', 'name', 'short', 'nameEn', 'realName', 'gender', 'room', 'traits', 'needRates', 'likes', 'dislikes', 'routine', 'quirks', 'signature', 'neverDo'],
+  routine: ['wake', 'sleep', 'wash'],
+  relation: ['from', 'to', 'affection', 'familiarity', 'label', 'initiateMul'],
+  pairOverride: ['pair', 'compat'],
+  action: ['id', 'label', 'place', 'object', 'duration', 'effects', 'effectsPerMin', 'traits', 'tags', 'time', 'mods', 'interruptible', 'owner',
+    'lines', 'log', 'icon', 'sleep', 'multiDay', 'progressGoal', 'roomOwnersOnly', 'returnLines', 'returnItem', 'virtual', 'requiresFlag',
+    'requiresOverworker', 'whenTargetOut', 'listenerEffects', 'weight', 'cooldown', 'triggerOnly'],
+  interaction: ['id', 'label', 'duration', 'base', 'effects', 'traits', 'tags', 'pair', 'pairMode', 'lines', 'log', 'icon', 'place', 'object',
+    'time', 'requires', 'consumesCarrying', 'weight', 'cooldown', 'sleep', 'outside', 'fixedOutcome', 'replaces', 'triggerOnly', 'note', 'listenerEffects', 'forceAccept'],
+  event: ['id', 'label', 'weight', 'time', 'weather', 'place', 'object', 'react', 'lines', 'log', 'icon'],
+  react: ['traits', 'max', 'effects', 'duration', 'tags', 'lines'],
+  room: ['id', 'label', 'floor', 'objects'],
+  mods: ['time', 'weather', 'company'],
+  requires: ['initiatorCarrying', 'targetOverworking', 'targetBusyTag'],
+}
+const OUTCOMES = ['good', 'great', 'awkward', 'fight']
+const LINE_SLOTS = ['start', 'good', 'awkward', 'fight', 'refuse', 'return']
+
+export function validateData(data) {
+  const errors = []
+  const warnings = []
+  const err = (m) => errors.push(fixJosa(m))
+  const warn = (m) => warnings.push(fixJosa(m))
+  const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
+
+  const checkKeys = (obj, allowed, where) => {
+    if (!isObj(obj)) return err(`${where}: 객체여야 합니다`)
+    for (const k of Object.keys(obj)) if (!allowed.includes(k)) err(`${where}: 알 수 없는 키 "${k}" (허용: ${allowed.join(', ')})`)
+  }
+  const checkNum = (v, lo, hi, where) => {
+    if (typeof v !== 'number' || Number.isNaN(v)) return err(`${where}: 숫자여야 합니다 (받은 값: ${JSON.stringify(v)})`)
+    if (v < lo || v > hi) err(`${where}: ${lo}~${hi} 범위를 벗어났습니다 (값: ${v})`)
+  }
+  const checkRange = (v, lo, hi, where) => {
+    if (!Array.isArray(v) || v.length !== 2) return err(`${where}: [최소, 최대] 두 숫자 배열이어야 합니다`)
+    checkNum(v[0], lo, hi, `${where}[0]`)
+    checkNum(v[1], lo, hi, `${where}[1]`)
+    if (v[0] > v[1]) err(`${where}: 최소(${v[0]})가 최대(${v[1]})보다 큽니다`)
+  }
+  const checkNeedMap = (m, where, lo = -100, hi = 100) => {
+    if (m == null) return
+    if (!isObj(m)) return err(`${where}: 객체여야 합니다`)
+    for (const [k, v] of Object.entries(m)) {
+      if (!NEEDS.includes(k)) err(`${where}: 없는 욕구 "${k}" (가능: ${NEEDS.join(', ')})`)
+      checkNum(v, lo, hi, `${where}.${k}`)
+    }
+  }
+  const checkTraitWeights = (m, where) => {
+    if (m == null) return
+    if (!isObj(m)) return err(`${where}: 객체여야 합니다`)
+    for (const [k, v] of Object.entries(m)) {
+      if (!TRAITS.includes(k)) err(`${where}: 없는 성격 축 "${k}" (가능: ${TRAITS.join(', ')})`)
+      checkNum(v, -2, 2, `${where}.${k}`)
+    }
+  }
+  const checkSlots = (arr, where) => {
+    if (arr == null) return
+    if (!Array.isArray(arr)) return err(`${where}: 배열이어야 합니다`)
+    for (const s of arr) if (!SLOTS.includes(s)) err(`${where}: 없는 시간대 "${s}" (가능: ${SLOTS.join(', ')})`)
+  }
+
+  for (const name of ['characters', 'actions', 'interactions', 'places', 'events', 'lines']) {
+    if (data?.[name] == null) err(`${name}.json 이 없습니다`)
+  }
+  if (errors.length) return { errors, warnings }
+
+  // ── places ──
+  const rooms = new Map()
+  for (const [i, r] of (data.places.rooms ?? []).entries()) {
+    const where = `places.json rooms[${i}]${r?.id ? ` (${r.id})` : ''}`
+    checkKeys(r, KEYS.room, where)
+    if (rooms.has(r.id)) err(`${where}: id 중복`)
+    rooms.set(r.id, r)
+    if (!Array.isArray(r.objects)) err(`${where}: objects 는 배열이어야 합니다`)
+  }
+  const nodes = new Set(rooms.keys())
+  for (const [i, l] of (data.places.links ?? []).entries()) {
+    if (!Array.isArray(l) || l.length !== 2) { err(`places.json links[${i}]: [A, B] 형태여야 합니다`); continue }
+    l.forEach((n) => nodes.add(n))
+  }
+  for (const r of rooms.keys()) {
+    if (!(data.places.links ?? []).some((l) => l.includes(r))) err(`places.json: 방 "${r}"이(가) 어디와도 연결되어 있지 않습니다`)
+  }
+  if (!rooms.has('entrance')) err('places.json: 외출에 필요한 "entrance" 방이 없습니다')
+  const roomHasObject = (room, obj) => (rooms.get(room)?.objects ?? []).some((o) => o === obj || o.startsWith(obj))
+
+  // ── characters ──
+  const chars = data.characters.characters ?? []
+  const charIds = new Set()
+  const allTags = new Set()
+  data.actions.forEach((a) => (a.tags ?? []).forEach((t) => allTags.add(t)))
+  data.interactions.forEach((a) => (a.tags ?? []).forEach((t) => allTags.add(t)))
+  for (const [i, c] of chars.entries()) {
+    const where = `characters.json characters[${i}]${c?.id ? ` (${c.id})` : ''}`
+    checkKeys(c, KEYS.character, where)
+    if (charIds.has(c.id)) err(`${where}: id 중복`)
+    charIds.add(c.id)
+    if (!rooms.has(c.room)) err(`${where}: room "${c.room}"이(가) places.json 에 없습니다`)
+    if (!isObj(c.traits)) err(`${where}: traits 가 없습니다`)
+    else for (const t of TRAITS) {
+      if (!(t in c.traits)) err(`${where}: 성격 축 "${t}"이(가) 빠졌습니다`)
+      else checkNum(c.traits[t], 0, 100, `${where}.traits.${t}`)
+    }
+    for (const k of Object.keys(c.traits ?? {})) if (!TRAITS.includes(k)) err(`${where}: 없는 성격 축 "${k}"`)
+    checkNeedMap(c.needRates, `${where}.needRates`, 0, 5)
+    if (c.routine) {
+      checkKeys(c.routine, KEYS.routine, `${where}.routine`)
+      if (c.routine.wake) checkRange(c.routine.wake, 0, 23, `${where}.routine.wake`)
+      if (c.routine.sleep && (!Array.isArray(c.routine.sleep) || c.routine.sleep.length !== 2)) err(`${where}.routine.sleep: [시작, 끝] 두 숫자여야 합니다`)
+      for (const v of c.routine.sleep ?? []) checkNum(v, 0, 23, `${where}.routine.sleep`)
+      for (const v of c.routine.wash ?? []) if (!SLOTS.includes(v) && v !== '훈련 후') err(`${where}.routine.wash: "${v}"은(는) 시간대나 "훈련 후"여야 합니다`)
+    }
+    for (const [j, q] of (c.quirks ?? []).entries()) {
+      if (!QUIRK_IDS.includes(q.id)) err(`${where}.quirks[${j}]: 엔진에 없는 특성 "${q.id}" (src/engine/quirks/index.js 에 규칙을 추가하세요)`)
+    }
+  }
+  for (const c of chars) {
+    const others = chars.filter((o) => o !== c).flatMap((o) => [o.id, o.short ?? o.name])
+    for (const word of [...(c.likes ?? []), ...(c.dislikes ?? [])]) {
+      if (!allTags.has(word) && !rooms.has(word) && !others.includes(word)) {
+        warn(`characters.json (${c.id}): 취향 "${word}"와(과) 맞는 행동 태그·장소·캐릭터가 없어 효과가 없습니다`)
+      }
+    }
+    for (const nd of c.neverDo ?? []) if (nd.target && !charIds.has(nd.target)) err(`characters.json (${c.id}).neverDo: 없는 캐릭터 "${nd.target}"`)
+  }
+  for (const [i, r] of (data.characters.relations ?? []).entries()) {
+    const where = `characters.json relations[${i}]`
+    checkKeys(r, KEYS.relation, where)
+    if (!charIds.has(r.from)) err(`${where}: from "${r.from}"은(는) 없는 캐릭터입니다`)
+    if (!charIds.has(r.to)) err(`${where}: to "${r.to}"은(는) 없는 캐릭터입니다`)
+    if (r.affection != null) checkNum(r.affection, -100, 100, `${where}.affection`)
+    if (r.familiarity != null) checkNum(r.familiarity, 0, 100, `${where}.familiarity`)
+  }
+  for (const [i, o] of (data.characters.pairOverrides ?? []).entries()) {
+    const where = `characters.json pairOverrides[${i}]`
+    checkKeys(o, KEYS.pairOverride, where)
+    for (const id of o.pair ?? []) if (!charIds.has(id)) err(`${where}: 없는 캐릭터 "${id}"`)
+    checkNum(o.compat, 0, 3, `${where}.compat`)
+  }
+
+  // ── actions ──
+  const actionIds = new Set()
+  for (const [i, a] of data.actions.entries()) {
+    const where = `actions.json [${i}]${a?.id ? ` (${a.id})` : ''}`
+    checkKeys(a, KEYS.action, where)
+    if (actionIds.has(a.id)) err(`${where}: id 중복`)
+    actionIds.add(a.id)
+    if (!a.label) err(`${where}: label 이 없습니다`)
+    if (a.duration !== 'routine') checkRange(a.duration, 1, 1440, `${where}.duration`)
+    checkNeedMap(a.effects, `${where}.effects`)
+    checkNeedMap(a.effectsPerMin, `${where}.effectsPerMin`, -5, 5)
+    checkNeedMap(a.listenerEffects, `${where}.listenerEffects`)
+    checkTraitWeights(a.traits, `${where}.traits`)
+    checkSlots(a.time, `${where}.time`)
+    if (a.owner != null && !charIds.has(a.owner)) err(`${where}: owner "${a.owner}"은(는) 없는 캐릭터입니다`)
+    if (a.whenTargetOut && !charIds.has(a.whenTargetOut)) err(`${where}: whenTargetOut "${a.whenTargetOut}"은(는) 없는 캐릭터입니다`)
+    if (a.mods) {
+      checkKeys(a.mods, KEYS.mods, `${where}.mods`)
+      checkSlots(Object.keys(a.mods.time ?? {}), `${where}.mods.time`)
+      for (const wk of Object.keys(a.mods.weather ?? {})) if (!WEATHERS.includes(wk)) err(`${where}.mods.weather: 없는 날씨 "${wk}"`)
+      for (const ck of Object.keys(a.mods.company ?? {})) if (!['alone', 'withOthers'].includes(ck)) err(`${where}.mods.company: "${ck}"은(는) alone / withOthers 여야 합니다`)
+    }
+    const p = a.place
+    if (typeof p !== 'string') err(`${where}: place 가 없습니다`)
+    else if (p.startsWith('@')) {
+      if (!['@room', '@here', '@overworker'].includes(p) && !p.startsWith('@target:')) err(`${where}: 알 수 없는 특수 장소 "${p}"`)
+      if (p.startsWith('@target:') && !charIds.has(p.slice(8))) err(`${where}: "${p}"의 캐릭터가 없습니다`)
+      if (p === '@room' && a.object) {
+        for (const c of chars) if (!roomHasObject(c.room, a.object)) err(`${where}: ${c.id}의 방 "${c.room}"에 오브젝트 "${a.object}"이(가) 없습니다`)
+      }
+    } else if (p !== 'outside') {
+      if (!rooms.has(p)) err(`${where}: 장소 "${p}"이(가) places.json 에 없습니다`)
+      else if (a.object && !roomHasObject(p, a.object)) err(`${where}: "${p}"에 오브젝트 "${a.object}"이(가) 없습니다`)
+    }
+    if (a.virtual && a.virtual !== 'obsession') err(`${where}: virtual 은 "obsession" 만 지원합니다`)
+    if (!a.virtual && !a.sleep && !a.effects && !a.effectsPerMin) warn(`${where}: effects 가 없어 욕구 긴급도가 늘 최소값입니다`)
+  }
+  for (const c of chars) {
+    for (const s of c.signature ?? []) {
+      const a = data.actions.find((x) => x.id === s)
+      if (!a) err(`characters.json (${c.id}).signature: 행동 "${s}"이(가) actions.json 에 없습니다`)
+      else if (a.owner !== c.id) err(`characters.json (${c.id}).signature: 행동 "${s}"의 owner 가 "${c.id}"이(가) 아닙니다 (현재: ${a.owner})`)
+    }
+  }
+
+  // ── interactions ──
+  const interIds = new Set()
+  for (const [i, it] of data.interactions.entries()) {
+    const where = `interactions.json [${i}]${it?.id ? ` (${it.id})` : ''}`
+    checkKeys(it, KEYS.interaction, where)
+    if (interIds.has(it.id) || actionIds.has(it.id)) err(`${where}: id 중복 (행동·상호작용 id는 서로 달라야 합니다)`)
+    interIds.add(it.id)
+    checkRange(it.duration, 1, 1440, `${where}.duration`)
+    checkNeedMap(it.effects, `${where}.effects`)
+    checkTraitWeights(it.traits, `${where}.traits`)
+    checkSlots(it.time, `${where}.time`)
+    if (it.base) {
+      for (const [k, v] of Object.entries(it.base)) {
+        if (!['호감', '친숙도'].includes(k)) err(`${where}.base: "${k}"은(는) 호감 / 친숙도 여야 합니다`)
+        checkNum(v, -50, 50, `${where}.base.${k}`)
+      }
+    }
+    if (it.pair != null) {
+      if (!Array.isArray(it.pair) || it.pair.length !== 2) err(`${where}: pair 는 [A, B] 여야 합니다`)
+      else for (const id of it.pair) if (!charIds.has(id)) err(`${where}: pair 의 "${id}"은(는) 없는 캐릭터입니다`)
+    }
+    if (it.pairMode && !['ordered', 'either'].includes(it.pairMode)) err(`${where}: pairMode 는 ordered / either 여야 합니다`)
+    if (it.fixedOutcome && !OUTCOMES.includes(it.fixedOutcome)) err(`${where}: fixedOutcome 은 ${OUTCOMES.join(' / ')} 중 하나여야 합니다`)
+    if (it.place) {
+      if (!rooms.has(it.place)) err(`${where}: 장소 "${it.place}"이(가) places.json 에 없습니다`)
+      else if (it.object && !roomHasObject(it.place, it.object)) err(`${where}: "${it.place}"에 오브젝트 "${it.object}"이(가) 없습니다`)
+    }
+    if (it.requires) checkKeys(it.requires, KEYS.requires, `${where}.requires`)
+    for (const k of Object.keys(it.lines ?? {})) if (!LINE_SLOTS.includes(k)) err(`${where}.lines: "${k}"은(는) ${LINE_SLOTS.join(' / ')} 중 하나여야 합니다`)
+    for (const r of it.replaces ?? []) if (!data.interactions.some((x) => x.id === r)) err(`${where}.replaces: 상호작용 "${r}"이(가) 없습니다`)
+  }
+
+  // ── events ──
+  const evs = eventList(data)
+  if (!Array.isArray(data.events) && data.events.perDay != null) checkNum(data.events.perDay, 0, 100, 'events.json perDay')
+  for (const [i, e] of evs.entries()) {
+    const where = `events.json [${i}]${e?.id ? ` (${e.id})` : ''}`
+    checkKeys(e, KEYS.event, where)
+    checkSlots(e.time, `${where}.time`)
+    for (const wv of e.weather ?? []) if (!WEATHERS.includes(wv)) err(`${where}.weather: 없는 날씨 "${wv}"`)
+    if (e.place && !rooms.has(e.place)) err(`${where}: 장소 "${e.place}"이(가) places.json 에 없습니다`)
+    if (e.place && e.object && !roomHasObject(e.place, e.object)) err(`${where}: "${e.place}"에 오브젝트 "${e.object}"이(가) 없습니다`)
+    if (e.weight != null) checkNum(e.weight, 0, 100, `${where}.weight`)
+    if (e.react) {
+      checkKeys(e.react, KEYS.react, `${where}.react`)
+      checkTraitWeights(e.react.traits, `${where}.react.traits`)
+      checkNeedMap(e.react.effects, `${where}.react.effects`)
+      if (e.react.max != null) checkNum(e.react.max, 1, 10, `${where}.react.max`)
+      if (e.react.duration) checkRange(e.react.duration, 1, 600, `${where}.react.duration`)
+    }
+  }
+
+  // ── lines ──
+  if (!isObj(data.lines)) err('lines.json: 객체여야 합니다')
+  else {
+    for (const [key, entry] of Object.entries(data.lines)) {
+      if (!isObj(entry)) { err(`lines.json "${key}": { 캐릭터id: [문장...] } 형태여야 합니다`); continue }
+      for (const [who, arr] of Object.entries(entry)) {
+        if (who !== 'default' && !charIds.has(who)) err(`lines.json "${key}": 없는 캐릭터 "${who}"`)
+        if (!Array.isArray(arr) || arr.some((s) => typeof s !== 'string')) err(`lines.json "${key}".${who}: 문장 배열이어야 합니다`)
+        for (const s of arr ?? []) {
+          const bad = String(s).match(/\{(?!name\}|target\}|item\})[^}]*\}/)
+          if (bad) err(`lines.json "${key}".${who}: 알 수 없는 토큰 ${bad[0]} (가능: {name}, {target}, {item})`)
+        }
+      }
+    }
+    for (const { key } of collectLineKeys(data)) {
+      if (!data.lines[key]) warn(`lines.json: 상황 키 "${key}"이(가) 없습니다 (npm run lines-todo 로 목록 확인)`)
+    }
+  }
+  void MOODS
+  return { errors, warnings }
+}

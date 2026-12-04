@@ -1,0 +1,14 @@
+{
+  "name": "aquarium-for-momo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "돌의 집 어항 게임 — 캐릭터들이 각자 성격대로 지내는 모습을 지켜보는 개인용 웹게임",
+  "type": "module",
+  "scripts": {
+    "sim": "node sim.js",
+    "test": "node --test \"tests/**/*.test.js\"",
+    "validate": "node scripts/validate-data.js",
+    "lines-todo": "node scripts/lines-todo.js"
+  },
+  "engines": { "node": ">=20" }
+}

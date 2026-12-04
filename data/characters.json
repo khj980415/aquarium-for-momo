@@ -1,0 +1,84 @@
+{
+  "characters": [
+    {
+      "id": "khice",
+      "name": "키체 레부",
+      "short": "키체",
+      "gender": "여",
+      "room": "room_couple",
+      "traits": { "활력": 80, "사교성": 55, "다정함": 85, "장난기": 45, "성실함": 30, "예민함": 35, "호기심": 90 },
+      "needRates": { "기력": 1.2, "배부름": 1.4, "즐거움": 1.3, "교류": 1.0 },
+      "likes": ["먹기", "새 음식", "노래", "옷 짓기", "씻기"],
+      "dislikes": [],
+      "routine": { "wake": [7, 10], "sleep": [23, 1] },
+      "quirks": [
+        { "id": "shy_with_strangers", "params": { "familiarityBelow": 40, "initiateMul": 0.4, "awkwardBonus": 0.2 } },
+        { "id": "takes_over", "params": { "ignoresLowEnergy": true } },
+        { "id": "fidget", "params": { "idleMotionMul": 2 } },
+        { "id": "sings_for_listener", "params": { "singMulWithOthers": 2.5, "soloOnlyInstrument": true } },
+        { "id": "falls_off_bed", "params": { "chanceAlone": 0.25, "chanceWithPartner": 0.04, "partner": "tei" } },
+        { "id": "burst_laugh", "params": { "onGreatResult": 0.3 } },
+        { "id": "dislikes_type", "params": { "targetKindnessMax": 30, "targetSensitivityMin": 70, "startAffection": -15, "fightMul": 1.5 } }
+      ],
+      "signature": ["chin_on_hand_window", "sew_clothes", "sing", "bring_back_food", "long_bath"],
+      "neverDo": []
+    },
+    {
+      "id": "tei",
+      "name": "테이",
+      "short": "테이",
+      "realName": "김태희",
+      "gender": "남",
+      "room": "room_couple",
+      "traits": { "활력": 75, "사교성": 30, "다정함": 70, "장난기": 65, "성실함": 50, "예민함": 10, "호기심": 85 },
+      "needRates": { "기력": 0.8, "배부름": 1.4, "즐거움": 1.3, "교류": 0.7 },
+      "likes": ["키체", "몸 쓰는 일", "멋있어 보이는 것", "먹기"],
+      "dislikes": ["가만히 있기"],
+      "routine": { "wake": [5, 7], "sleep": [22, 23], "wash": ["아침", "훈련 후"] },
+      "quirks": [
+        { "id": "gaze_at", "params": { "target": "khice", "whenIdleSameRoom": true, "waitAtWindowWhenTargetOut": true, "socialDecayMulWhenTargetOut": 1.5 } },
+        { "id": "acts_not_words", "params": { "lineStyle": "silent_or_gesture", "physicalInteractionMul": 1.5 } },
+        { "id": "never_refuses", "params": { "minAccept": 0.9 } },
+        { "id": "zone_out", "params": { "duration": [3, 10], "funDrainMulIfLong": 2 } },
+        { "id": "obsession", "params": { "chanceOnFirstTry": 0.3, "durationMinutes": [1440, 2880], "scoreMul": 2, "noRepeatPenalty": true } },
+        { "id": "hearty_laugh", "params": { "laughReactionMul": 2 } }
+      ],
+      "signature": ["gaze_khice", "polish_lance", "swing_lance", "wear_random_clothes", "big_gesture", "repeat_obsession"],
+      "neverDo": [{ "type": "harm", "target": "khice", "note": "테이→키체 상호작용 결과에서 '투닥거림'이 나오지 않게 한다" }]
+    },
+    {
+      "id": "thancred",
+      "name": "산크레드",
+      "short": "산크레드",
+      "nameEn": "Thancred Waters",
+      "gender": "남",
+      "room": "room_thancred",
+      "traits": { "활력": 70, "사교성": 55, "다정함": 65, "장난기": 55, "성실함": 75, "예민함": 35, "호기심": 40 },
+      "needRates": { "기력": 0.9, "배부름": 0.9, "즐거움": 0.8, "교류": 0.8 },
+      "likes": ["훈련", "무기 손질", "조용한 밤", "린 소식"],
+      "dislikes": ["손 놓고 있기", "누가 혼자 무리하는 것"],
+      "routine": { "wake": [6, 7], "sleep": [0, 2] },
+      "quirks": [
+        { "id": "work_to_cope", "params": { "moodAtOrBelow": "언짢음", "workMul": 2, "restMul": 0.5 } },
+        { "id": "self_blame", "params": { "badMemoryDurationMul": 2 } },
+        { "id": "protector", "params": { "energyBelow": 20, "onInjuryEvent": true, "interruptCurrent": true } },
+        { "id": "gruff_kindness", "params": { "helpLineStyle": "gruff", "helpAlwaysPositive": true } },
+        { "id": "scout_outing", "params": { "returnWith": "news" } },
+        { "id": "thinks_of_ryne", "params": { "letterChancePerDay": 0.4 } },
+        { "id": "vigilant", "params": { "firstToReactToEvents": true, "ignoresCuriosity": true } },
+        { "id": "old_flirt", "params": { "chance": 0.03, "excludeTargets": ["khice"] } }
+      ],
+      "signature": ["polish_gunblade", "solo_training", "watch_window", "write_letter_ryne", "stop_overworking_then_help"],
+      "neverDo": []
+    }
+  ],
+  "relations": [
+    { "from": "khice", "to": "tei", "affection": 95, "familiarity": 100, "label": "부부" },
+    { "from": "tei", "to": "khice", "affection": 95, "familiarity": 100, "label": "부부" },
+    { "from": "thancred", "to": "khice", "affection": 60, "familiarity": 70 },
+    { "from": "khice", "to": "thancred", "affection": 60, "familiarity": 70 },
+    { "from": "thancred", "to": "tei", "affection": 50, "familiarity": 60 },
+    { "from": "tei", "to": "thancred", "affection": 30, "familiarity": 60, "initiateMul": 0.3 }
+  ],
+  "pairOverrides": []
+}

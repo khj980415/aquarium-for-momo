@@ -1,0 +1,700 @@
+// createWorld(opts) — 모듈을 묶는 진입점. DOM·Vue·window 를 참조하지 않는다.
+import { createRng } from './rng.js'
+import { timeInfo, initWeather, stepWeather, MIN_PER_DAY } from './clock.js'
+import { NEEDS, baseDecay, addNeeds, moodOf, clamp } from './needs.js'
+import { buildGraph, findPath, HOP_MINUTES, OUTSIDE, ENTRANCE } from './movement.js'
+import { chooseNext, isNightFor, restoredNeeds, resolveDest, OVERWORK_ENERGY } from './brain.js'
+import * as social from './social.js'
+import { maybeEvent, eventList, eventsPerDay } from './events.js'
+import { makeEntry, pickHighlights } from './log.js'
+import { pickLine } from './lines.js'
+import { QUIRKS } from './quirks/index.js'
+
+export const SAVE_VERSION = 1
+export const MAX_CATCHUP_MS = 8 * 60 * 60 * 1000
+
+const emptyStats = () => ({
+  actionMinutes: {}, actionCount: {}, tagMinutes: {}, roomMinutes: {}, awakeHomeMinutes: 0, aloneMinutes: 0, withMinutes: 0,
+  sameRoomWith: {}, outings: 0, initiated: {}, received: {}, wakeTimes: [], falls: { alone: 0, withPartner: 0 },
+  lines: { spoken: 0, silent: 0, gesture: 0 }, obsessions: 0, firstReacts: 0, eventReacts: 0, letters: 0,
+})
+
+function durationOf(rng, d) {
+  return Array.isArray(d) ? rng.int(d[0], d[1]) : d
+}
+
+export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs = 3000 } = {}) {
+  if (!data) throw new Error('createWorld: data 가 필요합니다')
+  const rng = createRng(seed)
+
+  const w = {
+    data, seed, rng,
+    time: startTime,
+    seq: 0,
+    rarity: {},
+    logs: [],
+    diary: [],
+    maxLogs,
+    weather: null,
+    actions: new Map(data.actions.map((a) => [a.id, a])),
+    interactions: new Map(data.interactions.map((i) => [i.id, i])),
+    rooms: new Map(data.places.rooms.map((r) => [r.id, r])),
+    graph: buildGraph(data.places),
+    eventList: eventList(data),
+    eventsPerDay: eventsPerDay(data),
+    stats: { chars: {}, events: {} },
+    chars: {},
+    list: [],
+    listeners: [],
+  }
+
+  // ─── 특성 훅 호출 도우미 ───
+  const quirksOf = (c) => (c.def.quirks ?? []).filter((q) => QUIRKS[q.id])
+  w.quirk = (c, hook, ...args) => {
+    for (const q of quirksOf(c)) QUIRKS[q.id][hook]?.(w, c, q.params ?? {}, ...args)
+  }
+  w.quirkMul = (c, hook, ...args) => {
+    let m = 1
+    for (const q of quirksOf(c)) {
+      const v = QUIRKS[q.id][hook]?.(w, c, q.params ?? {}, ...args)
+      if (typeof v === 'number') m *= v
+    }
+    return m
+  }
+  w.quirkMax = (c, hook, ...args) => {
+    let best = null
+    for (const q of quirksOf(c)) {
+      const v = QUIRKS[q.id][hook]?.(w, c, q.params ?? {}, ...args)
+      if (typeof v === 'number') best = best == null ? v : Math.max(best, v)
+    }
+    return best
+  }
+  w.quirkAny = (c, hook, ...args) => quirksOf(c).some((q) => QUIRKS[q.id][hook]?.(w, c, q.params ?? {}, ...args) === true)
+  w.quirkChain = (c, hook, value, ...args) => {
+    let v = value
+    for (const q of quirksOf(c)) {
+      const fn = QUIRKS[q.id][hook]
+      if (fn) v = fn(w, c, q.params ?? {}, ...args, v)
+    }
+    return v
+  }
+  w.quirkParam = (c, id) => (c.def.quirks ?? []).find((q) => q.id === id)?.params ?? null
+
+  // ─── 상태 조회 도우미 ───
+  w.rel = (a, b) => social.rel(w, a, b)
+  w.mood = (c) => moodOf(c, w.time)
+  w.isAsleep = (c) => c.activity?.kind === 'sleep' && c.activity.phase === 'do'
+  w.headingOut = (c) => c.activity?.goesOut === true
+  w.isHome = (c) => c.node !== OUTSIDE && !w.headingOut(c)
+  w.outsideCount = () => w.list.filter((c) => c.node === OUTSIDE || w.headingOut(c)).length
+  w.occupants = (node, except) => w.list.filter((o) => o !== except && o.node === node && o.path.length === 0)
+  w.isOverworking = (c) =>
+    c.activity?.phase === 'do' && (c.activity.tags ?? []).includes('일') && c.needs.기력 < OVERWORK_ENERGY
+  w.addNeeds = (c, eff, scale) => addNeeds(c, eff, scale)
+  w.addMemory = (c, kind, withId, value) => social.addMemory(w, c, kind, withId, value)
+  w.stat = (c, key, sub) => {
+    const s = w.stats.chars[c.id]
+    if (sub) s[key][sub] = (s[key][sub] ?? 0) + 1
+    else s[key] += 1
+  }
+
+  // ─── 로그 · 대사 ───
+  w.log = (opts) => {
+    const e = makeEntry(w, opts)
+    w.logs.push(e)
+    if (w.logs.length > w.maxLogs) w.logs.splice(0, w.logs.length - w.maxLogs)
+    for (const fn of w.listeners) fn(e)
+    return e
+  }
+  /** 말풍선. chance 확률로만 말한다. 로그 마지막 줄에 붙인다 */
+  w.say = (c, key, tokens = {}, chance = 0.4) => {
+    if (!key || !w.rng.chance(chance)) return null
+    const text = pickLine(w.data.lines, w.rng, key, c.id, { name: c.short, ...tokens })
+    if (text == null) return null
+    let speech = { speaker: c.id, text, style: 'say' }
+    speech = { speaker: c.id, ...w.quirkChain(c, 'lineFilter', speech) }
+    if (speech.text === '…') speech.style = 'silent'
+    w.stats.chars[c.id].lines[speech.style === 'say' ? 'spoken' : speech.style] += 1
+    c.bubble = { ...speech, tick: w.time }
+    const last = w.logs[w.logs.length - 1]
+    if (last && last.tick === w.time && last.actors.includes(c.id) && !last.speech) last.speech = speech
+    else w.log({ kind: 'speech', importance: 1, actors: [c.id], text: '{name}', tokens: { name: c.short }, speech })
+    return speech
+  }
+
+  // ─── 캐릭터 생성 ───
+  for (const def of data.characters.characters) {
+    const c = {
+      id: def.id, def, short: def.short ?? def.name,
+      needs: { 기력: 70 + rng.int(0, 25), 배부름: 55 + rng.int(0, 30), 즐거움: 55 + rng.int(0, 30), 교류: 55 + rng.int(0, 30) },
+      node: def.room, prevNode: def.room, path: [], hopLeft: 0,
+      activity: null, history: [], lastTags: [], memories: [], tried: [], obsession: null,
+      carrying: null, outfit: 0, progress: {}, flags: {}, cooldowns: {}, bubble: null, listening: false,
+    }
+    w.chars[def.id] = c
+    w.list.push(c)
+    w.stats.chars[def.id] = emptyStats()
+  }
+  social.initRelations(w)
+  w.weather = initWeather(rng, w.time)
+
+  // ─── 이동 ───
+  function walkTo(c, dest) {
+    const path = findPath(w.graph, c.node, dest)
+    c.path = path ?? []
+    c.prevNode = c.node
+    c.hopLeft = HOP_MINUTES
+    return path != null
+  }
+
+  function stepMove(c) {
+    c.hopLeft -= 1
+    if (c.hopLeft > 0) return false
+    c.prevNode = c.node
+    c.node = c.path.shift()
+    c.hopLeft = HOP_MINUTES
+    return c.path.length === 0
+  }
+
+  // ─── 활동 시작 ───
+  function resolveObject(room, obj) {
+    if (!obj) return null
+    const objs = w.rooms.get(room)?.objects ?? []
+    return objs.includes(obj) ? obj : objs.find((o) => o.startsWith(obj)) ?? null
+  }
+
+  function wakeTickFor(c) {
+    // 밤잠이 아니면(낮에 지쳐 쓰러진 경우) 1.5~3시간만 잔다
+    if (!isNightFor(c.def, timeInfo(w.time).hour) && !isNightFor(c.def, timeInfo(w.time + 60).hour)) return w.time + rng.int(90, 180)
+    const [a, b] = c.def.routine?.wake ?? [7, 8]
+    const target = rng.int(a * 60, b * 60)
+    const dayStart = w.time - timeInfo(w.time).minuteOfDay
+    let t = dayStart + target
+    if (t <= w.time) t += MIN_PER_DAY
+    if (t - w.time > 14 * 60) t = w.time + rng.int(30, 120) // 기상 시각을 이미 넘긴 늦잠
+    return t
+  }
+
+  function activityFromAction(c, def, dest) {
+    const out = def.place === OUTSIDE
+    return {
+      kind: def.sleep ? 'sleep' : 'action',
+      id: def.id, label: def.label, icon: def.icon ?? null, tags: def.tags ?? [],
+      phase: 'walk',
+      dest: out ? ENTRANCE : dest,
+      object: out ? 'door' : resolveObject(dest, def.object),
+      goesOut: out,
+      interruptible: def.interruptible ?? !def.sleep,
+      duration: def.sleep ? null : durationOf(rng, def.duration),
+      perMin: null,
+      startTick: null, endTick: null,
+    }
+  }
+
+  function begin(c, act) {
+    c.activity = act
+    if (act.dest !== c.node) walkTo(c, act.dest)
+    else c.path = []
+    if (c.path.length === 0) arrive(c)
+  }
+
+  function startCandidate(c, cand) {
+    if (cand.kind === 'interaction') return startApproach(c, cand.target, cand.def)
+    let def = cand.def
+    let dest = cand.dest
+    if (def.virtual === 'obsession') {
+      def = w.actions.get(c.obsession.id)
+      dest = resolveDest(w, c, def.place) ?? c.node
+    }
+    const act = activityFromAction(c, def, dest)
+    if (cand.target) act.target = cand.target.id
+    begin(c, act)
+  }
+
+  function startApproach(c, target, idef) {
+    begin(c, {
+      kind: 'approach', id: idef.id, label: `${target.short}에게 가는 중`, icon: null, tags: [],
+      phase: 'walk', dest: target.node, object: null, interruptible: true,
+      target: target.id, interaction: idef.id, retries: 0,
+    })
+  }
+
+  function effectiveEffects(def, outcome) {
+    const eff = { ...(def.effects ?? {}) }
+    if (outcome) {
+      const mul = social.RESULT_EFFECT_MUL[outcome]
+      for (const k of Object.keys(eff)) if (eff[k] > 0) eff[k] *= mul
+      if (outcome === 'fight') eff.즐거움 = (eff.즐거움 ?? 0) - 10
+    }
+    return eff
+  }
+
+  function arrive(c) {
+    const a = c.activity
+    if (a.kind === 'approach') return meet(c)
+    if (a.goesOut) {
+      c.prevNode = c.node
+      c.node = OUTSIDE
+      a.phase = 'out'
+      a.goesOut = false
+      a.startTick = w.time
+      a.endTick = a.returnAt ?? w.time + a.duration
+      const def = w.actions.get(a.id) ?? w.interactions.get(a.id)
+      a.perMin = perMinOf(effectiveEffects(def, a.outcome), a.endTick - w.time)
+      w.stat(c, 'outings')
+      if (!a.partner || a.role === 'initiator') {
+        const who = a.partner ? `{name}이(가) ${w.chars[a.partner].short}와(과) 함께` : '{name}이(가)'
+        w.log({ kind: 'outing', importance: 2, actors: [c.id, ...(a.partner ? [a.partner] : [])], intensity: 1,
+          key: a.id, text: `${who} 밖으로 나갔다 (${a.label})`, tokens: { name: c.short } })
+      }
+      return
+    }
+    a.phase = 'do'
+    a.startTick = w.time
+    if (a.kind === 'sleep') {
+      a.endTick = a.wakeAt ?? wakeTickFor(c)
+      const def = w.actions.get('sleep') ?? w.actions.get(a.id)
+      a.perMin = def?.effectsPerMin ?? { 기력: 0.28 }
+      if (!a.quiet) {
+        w.log({ kind: 'sleep', importance: 1, actors: [c.id], key: 'sleep',
+          text: w.actions.get(a.id)?.log ?? '{name}이(가) 잠자리에 든다', tokens: { name: c.short } })
+      }
+      recordStart(c, a)
+      return
+    }
+    a.endTick = w.time + a.duration
+    if (a.kind === 'action') {
+      const def = w.actions.get(a.id)
+      a.perMin = def.effectsPerMin ?? perMinOf(def.effects, a.duration)
+      const sig = (c.def.signature ?? []).includes(def.id)
+      w.log({ kind: 'action', importance: sig ? 2 : 1, actors: [c.id], intensity: sig ? 0.5 : 0, key: def.lines ?? def.id,
+        rareKey: `${c.id}:${def.id}`, text: def.log ?? `{name} — ${def.label}`, tokens: { name: c.short } })
+      w.say(c, def.lines, {}, 0.3)
+    } else if (a.kind === 'interaction') {
+      const idef = w.interactions.get(a.id)
+      a.perMin = perMinOf(effectiveEffects(idef, a.outcome), a.duration)
+    } else if (a.kind === 'react') {
+      const ev = w.eventList.find((e) => e.id === a.id)
+      a.perMin = perMinOf(ev?.react?.effects ?? { 즐거움: 8 }, a.duration)
+      w.say(c, ev?.react?.lines ?? `${ev?.lines}_react`, {}, 0.6)
+    } else if (a.kind === 'check') {
+      a.perMin = {}
+    }
+    recordStart(c, a)
+  }
+
+  function perMinOf(effects, duration) {
+    const out = {}
+    for (const [k, v] of Object.entries(effects ?? {})) out[k] = v / Math.max(1, duration)
+    return out
+  }
+
+  function recordStart(c, a) {
+    if (a.kind === 'action' || a.kind === 'sleep' || a.kind === 'interaction') {
+      c.history.push(a.id)
+      if (c.history.length > 5) c.history.shift()
+    }
+    if (a.kind === 'action' || a.kind === 'sleep') w.quirk(c, 'onActionStart', a)
+    const s = w.stats.chars[c.id]
+    s.actionCount[a.id] = (s.actionCount[a.id] ?? 0) + 1
+  }
+
+  // ─── 상호작용 ───
+  function meet(c) {
+    const a = c.activity
+    const t = w.chars[a.target]
+    const idef = w.interactions.get(a.interaction)
+    if (!idef || !w.isHome(t) || w.isAsleep(t) || t.activity?.kind === 'approach') { c.activity = null; return }
+    if (t.node !== c.node || t.path.length > 0) {
+      if (a.retries++ < 2) { a.dest = t.path.length ? t.path[t.path.length - 1] : t.node; walkTo(c, a.dest); if (c.path.length) return }
+      if (t.node !== c.node) { c.activity = null; return }
+    }
+    if (t.activity?.kind === 'interaction') {
+      // 이미 다른 사람과 뭔가 하는 중 → 그냥 돌아선다
+      c.activity = null
+      return
+    }
+    const answer = social.rollAccept(w, c, t, idef)
+    if (answer === 'refuse') {
+      social.applyRefusal(w, c, t)
+      bump(c, t, 'refused')
+      const lk = idef.lines?.refuse
+      w.log({ kind: 'refuse', importance: 2, actors: [c.id, t.id], intensity: 1.5, key: lk, rareKey: `${c.id}>${t.id}:refuse`,
+        text: idef.log?.refuse ?? `{target}이(가) {name}의 '${idef.label}'을(를) 거절했다`, tokens: { name: c.short, target: t.short } })
+      w.say(t, lk, { target: c.short }, 0.7)
+      c.cooldowns[idef.id] = w.time + 60
+      c.activity = null
+      return
+    }
+    startInteraction(c, t, idef, answer === 'half')
+  }
+
+  function bump(c, t, key) {
+    const si = w.stats.chars[c.id].initiated
+    const sr = w.stats.chars[t.id].received
+    si[t.id] ??= {}; sr[c.id] ??= {}
+    si[t.id][key] = (si[t.id][key] ?? 0) + 1
+    sr[c.id][key] = (sr[c.id][key] ?? 0) + 1
+  }
+
+  function startInteraction(c, t, idef, half) {
+    const outcome = social.rollOutcome(w, c, t, idef, half)
+    social.applyOutcome(w, c, t, idef, outcome)
+    bump(c, t, outcome)
+    if (half) bump(c, t, 'half')
+    if (idef.cooldown) c.cooldowns[idef.id] = w.time + idef.cooldown
+    const intensity = { great: 2.5, good: 1.5, awkward: 1, fight: 3 }[outcome]
+    const resultText = idef.log?.[outcome] ?? `{name}이(가) {target}와(과) ${idef.label} — ${social.RESULT_LABEL[outcome]}${half ? ' (건성으로)' : ''}`
+    w.log({ kind: 'interaction', importance: outcome === 'fight' || outcome === 'great' ? 3 : 2, actors: [c.id, t.id], intensity,
+      key: idef.id, rareKey: `${c.id}>${t.id}:${idef.id}`, text: resultText, tokens: { name: c.short, target: t.short } })
+    const lk = idef.lines ?? {}
+    w.say(c, lk.start, { target: t.short }, 0.6)
+    const resKey = outcome === 'great' ? lk.good : lk[outcome]
+    w.say(t, resKey, { target: c.short }, 0.5)
+    w.quirk(c, 'onInteraction', { other: t, role: 'initiator', interaction: idef, outcome })
+    w.quirk(t, 'onInteraction', { other: c, role: 'target', interaction: idef, outcome })
+    if (idef.consumesCarrying) c.carrying = null
+
+    cancel(t, true)
+    const dur = durationOf(rng, idef.duration)
+    if (idef.sleep) {
+      const wakeC = wakeTickFor(c)
+      const wakeT = wakeTickFor(t)
+      for (const [x, wk] of [[c, wakeC], [t, wakeT]]) {
+        begin(x, { kind: 'sleep', id: 'sleep', label: idef.label, icon: idef.icon ?? 'zzz', tags: ['잠'], phase: 'walk',
+          dest: x.def.room, object: resolveObject(x.def.room, 'bed'), interruptible: false, wakeAt: wk, partner: x === c ? t.id : c.id, quiet: true })
+      }
+      return
+    }
+    const place = idef.outside ? ENTRANCE : idef.place ?? c.node
+    const returnAt = idef.outside ? w.time + 10 + dur : null
+    for (const [x, role] of [[c, 'initiator'], [t, 'target']]) {
+      begin(x, {
+        kind: idef.outside ? 'action' : 'interaction', id: idef.id, label: idef.label, icon: idef.icon ?? null, tags: idef.tags ?? [],
+        phase: 'walk', dest: place, object: resolveObject(place, idef.object), interruptible: false,
+        goesOut: !!idef.outside, returnAt, duration: dur, partner: role === 'initiator' ? t.id : c.id, role, outcome,
+        interaction: idef.id,
+      })
+      if (idef.outside) x.activity.perMin = null
+    }
+  }
+
+  /** 활동 중단. silent면 로그를 남기지 않는다 */
+  function cancel(c, silent = false) {
+    const a = c.activity
+    if (!a) return
+    c.activity = null
+    if (a.kind === 'interaction' && a.partner) {
+      const p = w.chars[a.partner]
+      if (p.activity?.kind === 'interaction' && p.activity.partner === c.id) p.activity = null
+    }
+    if (!silent && a.phase === 'do') {
+      w.log({ kind: 'interrupt', importance: 1, actors: [c.id], text: `{name}이(가) ${a.label}을(를) 멈춘다`, tokens: { name: c.short } })
+    }
+  }
+  w.cancel = cancel
+
+  // 사건 반응
+  w.startReaction = (c, ev, order) => {
+    cancel(c, true)
+    begin(c, {
+      kind: 'react', id: ev.id, label: `${ev.label} 살펴보기`, icon: ev.icon ?? 'exclaim', tags: ev.react?.tags ?? [],
+      phase: 'walk', dest: ev.place ?? c.node, object: resolveObject(ev.place, ev.object), interruptible: true,
+      duration: durationOf(rng, ev.react?.duration ?? [5, 15]),
+    })
+    w.log({ kind: 'react', importance: order === 0 ? 2 : 1, actors: [c.id], intensity: order === 0 ? 1 : 0.5, rareKey: `react:${c.id}`,
+      text: order === 0 ? `{name}이(가) 가장 먼저 반응한다 (${ev.label})` : `{name}도 ${ev.label} 쪽으로 간다`, tokens: { name: c.short } })
+  }
+
+  // 다친 사람이 생기면 보호자 특성 발동
+  w.injury = (victim) => {
+    for (const o of w.list) if (o !== victim) w.quirk(o, 'onInjury', victim)
+  }
+  w.respondToInjury = (c, victim, interrupt) => {
+    if (c.activity && !interrupt && c.activity.interruptible === false) return
+    if (c.activity?.kind === 'interaction') return
+    cancel(c, true)
+    begin(c, {
+      kind: 'check', id: 'check_on', label: `${victim.short} 살피러 가기`, icon: 'exclaim', tags: ['도움'],
+      phase: 'walk', dest: victim.node, object: null, interruptible: false, duration: w.rng.int(5, 10), target: victim.id,
+    })
+  }
+
+  function finishCheck(c, a) {
+    const victim = w.chars[a.target]
+    const idef = w.interactions.get('witness_fall')
+    const partnerId = w.quirkParam(victim, 'falls_off_bed')?.partner
+    const guard = partnerId && partnerId !== c.id && w.chars[partnerId]?.node === victim.node ? w.chars[partnerId] : null
+    if (guard) {
+      w.log({ kind: 'witness', importance: 2, actors: [c.id], intensity: 1.5, key: 'witness_fall_partner_there',
+        text: `{name}이(가) 와 봤지만 ${guard.short}이(가) 옆에 있어서 그냥 돌아간다`, tokens: { name: c.short } })
+      w.say(c, 'witness_fall_partner_there', { target: victim.short }, 0.6)
+      return
+    }
+    if (idef) {
+      const outcome = social.rollOutcome(w, c, victim, idef, false)
+      social.applyOutcome(w, c, victim, idef, outcome)
+      bump(c, victim, outcome)
+      w.log({ kind: 'interaction', importance: 3, actors: [c.id, victim.id], intensity: 2.5, key: idef.id,
+        text: idef.log?.good ?? `{name}이(가) 떨어진 {target}을(를) 살펴본다`, tokens: { name: c.short, target: victim.short } })
+      w.say(c, idef.lines?.start, { target: victim.short }, 0.8)
+    }
+  }
+
+  // ─── 활동 종료 ───
+  function finish(c) {
+    const a = c.activity
+    c.activity = null
+    c.lastTags = a.tags ?? []
+    if (a.kind === 'sleep') {
+      const s = w.stats.chars[c.id]
+      if (w.time - a.startTick >= 240) s.wakeTimes.push(timeInfo(w.time).minuteOfDay) // 낮잠은 기상 통계에서 뺀다
+      w.log({ kind: 'wake', importance: 1, actors: [c.id], key: 'wake', text: '{name}이(가) 일어났다', tokens: { name: c.short } })
+      return
+    }
+    if (a.kind === 'check') return finishCheck(c, a)
+    if (a.kind !== 'action') return
+    const def = w.actions.get(a.id)
+    if (!def) return
+    if (def.multiDay) {
+      c.progress[def.id] = (c.progress[def.id] ?? 0) + (w.time - a.startTick)
+      if (c.progress[def.id] >= (def.progressGoal ?? 600)) {
+        c.progress[def.id] = 0
+        c.outfit += 1
+        w.log({ kind: 'complete', importance: 3, actors: [c.id], intensity: 2.5, key: `${def.id}_done`,
+          text: `{name}이(가) ${def.label}을(를) 마쳤다! (옷차림 ${c.outfit}번)`, tokens: { name: c.short } })
+        w.say(c, `${def.id}_done`, {}, 1)
+      }
+    }
+    if (def.requiresFlag) {
+      c.flags[def.requiresFlag] = false
+      if (def.id === 'write_letter_ryne') w.stat(c, 'letters')
+    }
+    if (def.cooldown) c.cooldowns[def.id] = w.time + def.cooldown
+  }
+
+  function returnHome(c) {
+    const a = c.activity
+    c.activity = null
+    c.prevNode = OUTSIDE
+    c.node = ENTRANCE
+    c.lastTags = a.tags ?? []
+    const def = w.actions.get(a.id)
+    const idef = w.interactions.get(a.id)
+    if (def?.returnItem) c.carrying = def.returnItem
+    if (def?.cooldown) c.cooldowns[def.id] = w.time + def.cooldown
+    if (a.partner && a.role === 'target') return
+    let key = def?.returnLines ?? idef?.lines?.return ?? 'return_default'
+    key = w.quirkChain(c, 'returnLines', key, a)
+    const who = a.partner ? `{name}이(가) ${w.chars[a.partner].short}와(과) 함께` : '{name}이(가)'
+    const item = def?.returnItem === 'food' ? ' 먹을 것을 잔뜩 들고' : ''
+    w.log({ kind: 'return', importance: 2, actors: [c.id, ...(a.partner ? [a.partner] : [])], intensity: 1, key,
+      rareKey: `return:${c.id}:${a.id}`, text: `${who}${item} 돌아왔다`, tokens: { name: c.short } })
+    w.say(c, key, {}, 1)
+  }
+
+  // ─── 매 틱 ───
+  function checkCritical(c) {
+    if (c.node === OUTSIDE || w.headingOut(c)) return null
+    for (const n of NEEDS) {
+      if (c.needs[n] > 10) continue
+      const a = c.activity
+      if (a) {
+        if (a.kind === 'sleep' && n === '기력') continue
+        const def = w.actions.get(a.id) ?? w.interactions.get(a.id)
+        if (def && restoredNeeds(def).includes(n)) continue
+        if (w.quirkAny(c, 'ignoreCritical', n)) continue
+        cancel(c)
+      }
+      return n
+    }
+    return null
+  }
+
+  function decay(c) {
+    const asleep = w.isAsleep(c)
+    for (const n of NEEDS) {
+      let r = baseDecay(c, n, asleep)
+      if (n === '즐거움' && c.listening) r = 0
+      r *= w.quirkMul(c, 'needDecayMul', n)
+      c.needs[n] = clamp(c.needs[n] - r, 0, 100)
+    }
+    const a = c.activity
+    if (a?.perMin && (a.phase === 'do' || a.phase === 'out')) addNeeds(c, a.perMin)
+  }
+
+  function applyListeners() {
+    for (const c of w.list) c.listening = false
+    for (const c of w.list) {
+      const a = c.activity
+      if (!a || a.phase !== 'do') continue
+      const def = w.actions.get(a.id)
+      const le = def?.listenerEffects ?? (a.kind === 'interaction' ? w.interactions.get(a.id)?.listenerEffects : null)
+      if (!le) continue
+      for (const o of w.occupants(c.node, c)) {
+        if (w.isAsleep(o)) continue
+        o.listening = true
+        addNeeds(o, perMinOf(le, a.duration ?? 15))
+      }
+    }
+  }
+
+  function dayStart(day) {
+    // 지난 하루의 일기
+    if (day > 1) {
+      const prev = w.logs.filter((e) => e.day === day - 1)
+      const items = pickHighlights(prev, 3)
+      if (items.length) w.diary.push({ day: day - 1, items: items.map((e) => ({ hhmm: e.hhmm, text: e.text, speech: e.speech })) })
+    }
+    // 오래 안 만난 사이는 친숙도가 천천히 준다
+    for (const a of w.list) for (const b of w.list) {
+      if (a === b) continue
+      const r = w.relations[a.id][b.id]
+      if (w.time - r.lastMet > 2 * MIN_PER_DAY) r.familiarity = Math.max(0, r.familiarity - 1)
+    }
+    for (const c of w.list) w.quirk(c, 'onDayStart')
+  }
+
+  function accumulateStats(info) {
+    for (const c of w.list) {
+      const s = w.stats.chars[c.id]
+      const a = c.activity
+      if (a && (a.phase === 'do' || a.phase === 'out')) {
+        s.actionMinutes[a.id] = (s.actionMinutes[a.id] ?? 0) + 1
+        for (const t of a.tags ?? []) s.tagMinutes[t] = (s.tagMinutes[t] ?? 0) + 1
+      }
+      if (c.node !== OUTSIDE) {
+        s.roomMinutes[c.node] = (s.roomMinutes[c.node] ?? 0) + 1
+        for (const o of w.list) {
+          if (o !== c && o.node === c.node) s.sameRoomWith[o.id] = (s.sameRoomWith[o.id] ?? 0) + 1
+        }
+        if (!w.isAsleep(c)) {
+          s.awakeHomeMinutes += 1
+          if (w.list.some((o) => o !== c && o.node === c.node && !w.isAsleep(o))) s.withMinutes += 1
+          else s.aloneMinutes += 1
+        }
+      }
+    }
+    if (w.list.every((c) => c.node === OUTSIDE)) w.stats.emptyStageMinutes = (w.stats.emptyStageMinutes ?? 0) + 1
+  }
+
+  function tickOnce() {
+    w.time += 1
+    const info = timeInfo(w.time)
+    if (info.minuteOfDay === 0) dayStart(info.day)
+    if (stepWeather(w.weather, rng, w.time)) {
+      w.log({ kind: 'weather', importance: 1, actors: [], text: `날씨가 바뀌었다: ${w.weather.current}`, key: `weather_${w.weather.current}` })
+    }
+    maybeEvent(w, info)
+    applyListeners()
+    for (const c of w.list) {
+      decay(c)
+      w.quirk(c, 'onTick')
+      const critical = checkCritical(c)
+      const a = c.activity
+      if (a) {
+        if (c.path.length > 0) {
+          if (stepMove(c)) arrive(c)
+        } else if (a.phase === 'do' && w.time >= a.endTick) finish(c)
+        else if (a.phase === 'out' && w.time >= a.endTick) returnHome(c)
+      }
+      if (!c.activity) {
+        const cand = chooseNext(w, c, info, critical)
+        if (cand) startCandidate(c, cand)
+      }
+    }
+    accumulateStats(info)
+  }
+
+  // 첫날도 하루 시작 훅을 돈다 (린 편지 굴림 등)
+  for (const c of w.list) w.quirk(c, 'onDayStart')
+
+  // 시작 시각이 밤잠 시간이면 침대에서 시작
+  for (const c of w.list) {
+    if (isNightFor(c.def, timeInfo(w.time).hour)) {
+      begin(c, { kind: 'sleep', id: 'sleep', label: '잠자기', icon: 'zzz', tags: ['잠'], phase: 'walk', dest: c.def.room,
+        object: resolveObject(c.def.room, 'bed'), interruptible: false, quiet: true })
+    }
+  }
+
+  // ─── 공개 API ───
+  w.tick = (n = 1) => {
+    for (let i = 0; i < n; i++) tickOnce()
+    return w
+  }
+
+  w.clock = () => ({ ...timeInfo(w.time), weather: w.weather.current })
+
+  w.snapshot = () => {
+    const info = timeInfo(w.time)
+    return {
+      time: { ...info, weather: w.weather.current },
+      outside: w.list.filter((c) => c.node === OUTSIDE).map((c) => c.id),
+      chars: w.list.map((c) => {
+        const mood = moodOf(c, w.time)
+        const a = c.activity
+        const extras = {}
+        for (const q of quirksOf(c)) Object.assign(extras, QUIRKS[q.id].snapshot?.(w, c, q.params ?? {}) ?? {})
+        return {
+          id: c.id, name: c.def.name, short: c.short,
+          node: c.node,
+          moving: c.path.length ? { from: c.node, to: c.path[0], progress: 1 - c.hopLeft / HOP_MINUTES } : null,
+          object: a?.phase === 'do' ? a.object : null,
+          activity: a ? { id: a.id, kind: a.kind, label: a.label, icon: a.icon, phase: a.phase, partner: a.partner ?? null } : null,
+          asleep: w.isAsleep(c),
+          needs: Object.fromEntries(NEEDS.map((n) => [n, Math.round(c.needs[n])])),
+          mood: mood.label, moodScore: mood.score,
+          thought: pickLine(w.data.lines, { pick: (arr) => arr[0] }, `thought_${mood.label}`, c.id, { name: c.short }),
+          relations: w.list.filter((o) => o !== c).map((o) => {
+            const r = w.relations[c.id][o.id]
+            return { to: o.id, name: o.short, affection: Math.round(r.affection), familiarity: Math.round(r.familiarity), label: social.relationLabel(r) }
+          }),
+          outfit: c.outfit, carrying: c.carrying,
+          bubble: c.bubble ? { ...c.bubble } : null,
+          ...extras,
+        }
+      }),
+    }
+  }
+
+  w.exportState = () => JSON.parse(JSON.stringify({
+    version: SAVE_VERSION, seed: w.seed, time: w.time, rng: rng.getState(), seq: w.seq, rarity: w.rarity,
+    weather: w.weather, relations: w.relations, logs: w.logs.slice(-500), diary: w.diary, stats: w.stats,
+    chars: w.list.map((c) => ({
+      id: c.id, needs: c.needs, node: c.node, prevNode: c.prevNode, path: c.path, hopLeft: c.hopLeft, activity: c.activity,
+      history: c.history, lastTags: c.lastTags, memories: c.memories, tried: c.tried, obsession: c.obsession, carrying: c.carrying,
+      outfit: c.outfit, progress: c.progress, flags: c.flags, cooldowns: c.cooldowns,
+    })),
+  }))
+
+  w.importState = (s) => {
+    if (!s || s.version !== SAVE_VERSION) throw new Error(`저장 데이터 버전이 맞지 않습니다 (기대: ${SAVE_VERSION}, 받음: ${s?.version})`)
+    w.time = s.time; rng.setState(s.rng); w.seq = s.seq; w.rarity = s.rarity
+    w.weather = s.weather; w.logs = s.logs; w.diary = s.diary; w.stats = s.stats
+    for (const [from, tos] of Object.entries(s.relations)) {
+      for (const [to, r] of Object.entries(tos)) if (w.relations[from]?.[to]) Object.assign(w.relations[from][to], r)
+    }
+    for (const cs of s.chars) {
+      const c = w.chars[cs.id]
+      if (!c) continue
+      const { id, ...rest } = cs
+      Object.assign(c, rest)
+    }
+    return w
+  }
+
+  /** 부재 시간 따라잡기. 실제 ms → 1x 기준 틱 (최대 실제 8시간). 하이라이트 3~5개를 돌려준다 */
+  w.catchUp = (ms, { ticksPerSecond = 1 } = {}) => {
+    const capped = Math.max(0, Math.min(ms, MAX_CATCHUP_MS))
+    const ticks = Math.floor((capped / 1000) * ticksPerSecond)
+    const collected = []
+    const listener = (e) => collected.push(e)
+    w.listeners.push(listener)
+    w.tick(ticks)
+    w.listeners.splice(w.listeners.indexOf(listener), 1)
+    const n = Math.max(3, Math.min(5, Math.round(ticks / 1440) + 3))
+    return { ticks, capped: ms > MAX_CATCHUP_MS, highlights: pickHighlights(collected, n) }
+  }
+
+  return w
+}

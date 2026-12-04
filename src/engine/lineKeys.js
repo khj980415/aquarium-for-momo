@@ -1,0 +1,46 @@
+// 엔진이 쓰는 대사 상황 키 목록. 검증기·lines-todo 생성기가 함께 쓴다.
+import { MOODS } from './needs.js'
+import { eventList } from './events.js'
+
+const add = (map, key, who, why) => {
+  if (!key) return
+  const e = map.get(key) ?? { key, speakers: new Set(), why: new Set() }
+  for (const w of who) e.speakers.add(w)
+  e.why.add(why)
+  map.set(key, e)
+}
+
+/** → [{ key, speakers: [...], why: [...] }] */
+export function collectLineKeys(data) {
+  const ids = data.characters.characters.map((c) => c.id)
+  const map = new Map()
+  for (const a of data.actions) {
+    const who = a.owner ? [a.owner] : ids
+    add(map, a.lines, who, `행동 시작: ${a.label}`)
+    add(map, a.returnLines, who, `외출 귀가: ${a.label}`)
+    if (a.multiDay) add(map, `${a.id}_done`, who, `완성: ${a.label}`)
+  }
+  for (const i of data.interactions) {
+    const who = i.pair ?? ids
+    for (const [slot, key] of Object.entries(i.lines ?? {})) add(map, key, who, `상호작용 ${i.label} (${slot})`)
+  }
+  for (const e of eventList(data)) {
+    add(map, e.lines, ['default'], `사건 알림: ${e.label}`)
+    add(map, e.react?.lines ?? `${e.lines}_react`, ids, `사건 반응: ${e.label}`)
+  }
+  for (const c of data.characters.characters) {
+    for (const q of c.quirks ?? []) {
+      if (q.id === 'falls_off_bed') {
+        add(map, 'fall_off_bed', [c.id], '침대에서 떨어짐')
+        add(map, 'witness_fall_partner_there', ids.filter((x) => x !== c.id && x !== q.params?.partner), '낙상 보러 왔는데 짝꿍이 옆에 있음')
+      }
+      if (q.id === 'burst_laugh') add(map, 'burst_laugh', [c.id], '웃음 터짐')
+      if (q.id === 'obsession') add(map, 'obsession_start', [c.id], '무언가에 꽂힘')
+      if (q.id === 'old_flirt') add(map, 'old_flirt', [c.id], '옛 버릇 칭찬')
+      if (q.id === 'scout_outing') add(map, 'return_news', [c.id], '외출 귀가 (바깥 소식)')
+    }
+  }
+  add(map, 'return_default', ids, '외출 귀가 (기본)')
+  for (const m of MOODS) add(map, `thought_${m}`, ids, `캐릭터 카드 속마음: ${m}`)
+  return [...map.values()].map((e) => ({ key: e.key, speakers: [...e.speakers], why: [...e.why] }))
+}

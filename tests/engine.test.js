@@ -1,0 +1,80 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { world, data } from './helpers.js'
+import { createWorld } from '../src/engine/engine.js'
+import { checkCriteria } from '../src/engine/stats.js'
+import { relationLabel } from '../src/engine/social.js'
+
+test('같은 시드 → 같은 로그', () => {
+  const a = world().tick(1440 * 2)
+  const b = world().tick(1440 * 2)
+  assert.deepEqual(a.logs.map((e) => e.text), b.logs.map((e) => e.text))
+  assert.ok(a.logs.length > 50)
+})
+
+test('다른 시드 → 다른 로그', () => {
+  const a = createWorld({ data: data(), seed: 'a' }).tick(1440)
+  const b = createWorld({ data: data(), seed: 'b' }).tick(1440)
+  assert.notDeepEqual(a.logs.map((e) => e.text), b.logs.map((e) => e.text))
+})
+
+test('exportState → importState 후 이어서 돌려도 결과가 같다', () => {
+  const a = world().tick(600)
+  const saved = a.exportState()
+  const b = world().importState(JSON.parse(JSON.stringify(saved)))
+  a.tick(900)
+  b.tick(900)
+  assert.deepEqual(b.logs.slice(-50).map((e) => e.text), a.logs.slice(-50).map((e) => e.text))
+  assert.deepEqual(b.snapshot(), a.snapshot())
+})
+
+test('snapshot 은 화면에 필요한 정보를 담는다', () => {
+  const s = world().tick(120).snapshot()
+  assert.match(s.time.hhmm, /^\d\d:\d\d$/)
+  assert.equal(s.chars.length, 3)
+  for (const c of s.chars) {
+    assert.ok(c.mood)
+    assert.equal(Object.keys(c.needs).length, 4)
+    assert.equal(c.relations.length, 2)
+  }
+  const tei = s.chars.find((c) => c.id === 'tei')
+  assert.equal(tei.relations.find((r) => r.to === 'khice').label, '부부')
+})
+
+test('catchUp 은 실제 8시간까지만 따라잡고 하이라이트 3~5개를 준다', () => {
+  const w = world()
+  const r = w.catchUp(20 * 60 * 60 * 1000)
+  assert.equal(r.ticks, 8 * 60 * 60)
+  assert.equal(r.capped, true)
+  assert.ok(r.highlights.length >= 3 && r.highlights.length <= 5, `하이라이트 ${r.highlights.length}개`)
+})
+
+test('관계 라벨 계산', () => {
+  assert.equal(relationLabel({ familiarity: 10, affection: 90 }), '낯섦')
+  assert.equal(relationLabel({ familiarity: 50, affection: 10 }), '아는 사이')
+  assert.equal(relationLabel({ familiarity: 80, affection: 70 }), '단짝')
+  assert.equal(relationLabel({ familiarity: 80, affection: -50 }), '앙숙')
+  assert.equal(relationLabel({ familiarity: 0, affection: -90, label: '부부' }), '부부')
+})
+
+test('동시에 밖에 있는 사람은 1명 (같이 외출 제외)', () => {
+  const w = world()
+  for (let i = 0; i < 1440 * 4; i++) {
+    w.tick(1)
+    const out = w.list.filter((c) => c.node === 'outside')
+    if (out.length > 1) {
+      assert.ok(out.every((c) => c.activity?.id === 'outing_together'), `${w.clock().hhmm} 밖: ${out.map((c) => c.id)}`)
+    }
+  }
+})
+
+test('테이→키체 상호작용에서 투닥거림이 나오지 않는다', () => {
+  const w = world().tick(1440 * 7)
+  assert.equal(w.stats.chars.tei.initiated.khice?.fight ?? 0, 0)
+})
+
+test('1단계 완료 기준 (시드 고정 7일)', () => {
+  const w = world().tick(1440 * 7)
+  const failed = checkCriteria(w).filter((c) => !c.ok)
+  assert.deepEqual(failed, [], failed.map((f) => `${f.text} (${f.detail})`).join('\n'))
+})

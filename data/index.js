@@ -1,0 +1,9 @@
+// 브라우저(Vite)용 데이터 묶음.
+import characters from './characters.json'
+import actions from './actions.json'
+import interactions from './interactions.json'
+import places from './places.json'
+import events from './events.json'
+import lines from './lines.json'
+
+export default { characters, actions, interactions, places, events, lines }

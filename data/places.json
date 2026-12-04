@@ -1,0 +1,17 @@
+{
+  "rooms": [
+    { "id": "room_couple", "label": "키체·테이 방", "floor": 2, "objects": ["bed_double", "sewing_table", "wash_basin"] },
+    { "id": "room_thancred", "label": "산크레드 방", "floor": 2, "objects": ["bed", "desk"] },
+    { "id": "hall", "label": "중앙 홀", "floor": 1, "objects": ["sofa", "fireplace", "window"] },
+    { "id": "meeting", "label": "회의실", "floor": 1, "objects": ["map_table", "desk"] },
+    { "id": "kitchen", "label": "부엌", "floor": 1, "objects": ["stove", "dining_table"] },
+    { "id": "storage", "label": "창고", "floor": 0, "objects": ["crates", "weapon_rack"] },
+    { "id": "training", "label": "훈련 공간", "floor": 0, "objects": ["dummy"] },
+    { "id": "entrance", "label": "출입구", "floor": 1, "objects": ["door"] }
+  ],
+  "links": [
+    ["room_couple", "stairs_up"], ["room_thancred", "stairs_up"],
+    ["stairs_up", "hall"], ["hall", "meeting"], ["hall", "kitchen"], ["hall", "entrance"],
+    ["hall", "stairs_down"], ["stairs_down", "storage"], ["stairs_down", "training"]
+  ]
+}

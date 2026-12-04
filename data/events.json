@@ -1,0 +1,30 @@
+{
+  "perDay": 3,
+  "events": [
+    {
+      "id": "parcel", "label": "택배 도착", "weight": 1, "time": ["낮"], "place": "entrance", "object": "door",
+      "react": { "traits": { "호기심": 1.0 }, "max": 2, "effects": { "즐거움": 8 }, "duration": [5, 15] },
+      "log": "[사건] 출입구에 택배가 도착했다", "lines": "event_parcel"
+    },
+    {
+      "id": "strange_noise", "label": "이상한 소리", "weight": 1, "time": ["저녁", "밤"], "place": "storage",
+      "react": { "traits": { "호기심": 0.6, "예민함": 0.4 }, "max": 2, "effects": { "즐거움": 5 }, "duration": [5, 15] },
+      "log": "[사건] 창고 쪽에서 이상한 소리가 난다", "lines": "event_strange_noise"
+    },
+    {
+      "id": "snack_left", "label": "누가 두고 간 간식", "weight": 1, "time": ["아침", "낮"], "place": "kitchen", "object": "dining_table",
+      "react": { "traits": { "호기심": 0.5, "사교성": 0.3 }, "max": 2, "effects": { "배부름": 15, "즐거움": 6 }, "duration": [5, 12] },
+      "log": "[사건] 식탁 위에 누가 간식을 두고 갔다", "lines": "event_snack_left"
+    },
+    {
+      "id": "roof_leak", "label": "비 새는 곳", "weight": 2, "weather": ["비"], "place": "hall",
+      "react": { "traits": { "성실함": 0.8, "다정함": 0.2 }, "max": 2, "effects": { "즐거움": 2, "기력": -5 }, "duration": [10, 25], "tags": ["일"] },
+      "log": "[사건] 홀 천장에서 비가 샌다", "lines": "event_roof_leak"
+    },
+    {
+      "id": "stray_cat", "label": "길고양이", "weight": 1, "time": ["낮", "저녁"], "place": "entrance", "object": "door",
+      "react": { "traits": { "다정함": 0.6, "호기심": 0.4 }, "max": 2, "effects": { "즐거움": 12 }, "duration": [10, 20] },
+      "log": "[사건] 출입구에 길고양이가 찾아왔다", "lines": "event_stray_cat"
+    }
+  ]
+}
