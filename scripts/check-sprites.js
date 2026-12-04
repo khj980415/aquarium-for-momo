@@ -67,7 +67,9 @@ function decodePng(file) {
         const pb = Math.abs(p - up)
         const pc = Math.abs(p - upperLeft)
         predictor = pa <= pb && pa <= pc ? left : pb <= pc ? up : upperLeft
-      } else if (filter !== 0) throw new Error(`알 수 없는 PNG 필터: ${filter}`)
+      } else if (filter !== 0) {
+        throw new Error(`알 수 없는 PNG 필터: ${filter}`)
+      }
 
       pixels[rowStart + x] = (value + predictor) & 0xff
     }
@@ -105,7 +107,6 @@ console.log('캐릭터  포즈    크기       실제 그림 영역       색상
 
 for (const character of CHARACTERS) {
   for (const pose of POSES) {
-    const relative = `${character}/${pose}.png`
     const file = path.join(ROOT, character, `${pose}.png`)
 
     if (!fs.existsSync(file)) {
