@@ -103,3 +103,15 @@ export function walkMinutes(from, to) {
   }
   return Math.max(1, Math.round(cost / WALK_PX_PER_MIN))
 }
+
+// 이번 칸의 남은 부분 + 남은 칸들을 이은 목적지까지의 전체 길 (현실 시각 모드에서 화면만 빨리 걸을 때 쓴다)
+export function remainingRoute(move) {
+  let pts = sliceRoute(edgeRoute(move.from, move.to), move.t, 1)
+  let at = move.to
+  for (const n of move.rest ?? []) {
+    pts = [...pts, ...edgeRoute(at, n).slice(1)]
+    at = n
+  }
+  return pts
+}
+export const destOf = (move) => (move.rest?.length ? move.rest[move.rest.length - 1] : move.to)

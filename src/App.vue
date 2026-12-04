@@ -40,7 +40,7 @@
 import data from '../data/index.js'
 import { createWorld } from './engine/engine.js'
 import { computeTargets } from './stage/positions.js'
-import { frameRoute, pointOnRoute, routeLength } from './stage/routes.js'
+import { frameRoute, pointOnRoute, routeLength, remainingRoute, destOf, WALK_PX_PER_MIN } from './stage/routes.js'
 import { loadSave, writeSave, clearSave, exportSave, parseSave, storeSave } from './game/save.js'
 import { loadSettings, writeSettings, BUBBLE_PRESETS } from './game/settings.js'
 import StoneStage from './components/StoneStage.vue'
@@ -53,6 +53,8 @@ const TICK_MS = 1000
 const BUBBLE_MS = 3200
 const FEED_MAX = 400
 const SAVE_EVERY_MS = 60 * 1000
+// 현실 시각 모드에서 화면 속 걷는 속도 (px/실제 초) — 게임 1x 와 같은 빠르기
+const FAST_WALK_PX_PER_S = WALK_PX_PER_MIN
 
 export default {
   name: 'App',
@@ -93,6 +95,7 @@ export default {
     this.acc = 0
     this.lastTs = 0
     this.walkFrame = 0
+    this.vis = {} // 현실 시각 모드: 화면에서만 먼저 걸어가는 중인 캐릭터 { route, start, dur, dest, settle }
     this.boot()
   },
   mounted() {
@@ -146,6 +149,7 @@ export default {
     },
     attach(world) {
       this.world = world
+      this.vis = {}
       this.realSynced = false
       this.feed = world.logs.slice(-120)
       this.diary = [...world.diary]
@@ -157,6 +161,7 @@ export default {
       this.positions = this.cur
     },
     runCatchUp(ms) {
+      this.vis = {}
       this.muted = true
       const res = this.world.catchUp(ms)
       this.muted = false
@@ -224,15 +229,23 @@ export default {
         // 직전 틱 → 이번 틱 사이도 바닥·계단을 따라 잇는다 (부재 따라잡기처럼 멀리 뛰면 바로 옮김)
         const route = a.hidden !== b.hidden ? [b] : frameRoute(a, b)
         const far = routeLength(route) > 700
-        const p = far ? b : pointOnRoute(route, alpha)
+        let p = far ? b : pointOnRoute(route, alpha)
         const old = this.positions[id]
+        let pose = b.pose
+        let baseY = b.baseY
+        if (this.realClock) {
+          const f = this.fastWalk(id, a, b, old, ts)
+          if (f) ({ x: p.x, y: p.y, pose } = f), baseY = f.y
+        }
         const dx = old ? p.x - old.x : 0
         pos[id] = {
           ...b,
           x: p.x,
           y: p.y,
+          baseY,
+          pose,
           facing: Math.abs(dx) > 0.2 ? Math.sign(dx) : old?.facing ?? b.facing,
-          frame: b.pose === 'walk' ? this.walkFrame : 0,
+          frame: pose === 'walk' ? this.walkFrame : 0,
         }
       }
       this.positions = pos
@@ -240,6 +253,36 @@ export default {
       if (this.bubbles.some((b) => b.until <= now)) this.bubbles = this.bubbles.filter((b) => b.until > now)
       this.follow(ts)
       this.raf = requestAnimationFrame(this.frame)
+    },
+    // 현실 시각 모드: 엔진은 1분에 한 칸씩 가지만, 화면 속 캐릭터는 1x 빠르기로 목적지까지 먼저 걸어가 기다린다.
+    // 엔진이 도착하면 그 자리에서 가구 쪽으로 마저 옮긴다. 화면 전용이라 시뮬레이션 결과는 같다
+    fastWalk(id, a, b, old, ts) {
+      let v = this.vis[id]
+      if (b.hidden || !old || old.hidden) { delete this.vis[id]; return null }
+      const here = { x: old.x, y: old.y }
+      if (b.move) {
+        const dest = destOf(b.move)
+        if (!v || v.dest !== dest || v.settle) {
+          const rest = remainingRoute(b.move)
+          // 지금 화면 위치에서 길로 들어선다: 같은 층이면 바닥을 따라, 다른 층이면(경로가 도중에 바뀐 드문 경우) 그 자리로 옮김
+          const floor = { x: old.x, y: old.baseY ?? old.y }
+          const sameFloor = Math.abs(floor.y - rest[0].y) < 1
+          const route = sameFloor ? [here, floor, ...rest] : rest
+          v = this.vis[id] = { route, start: ts, dur: Math.max(400, (routeLength(route) / FAST_WALK_PX_PER_S) * 1000), dest }
+        }
+        const t = Math.min(1, (ts - v.start) / v.dur)
+        return { ...pointOnRoute(v.route, t), pose: t < 1 ? 'walk' : 'stand' }
+      }
+      if (!v) return null
+      // 엔진이 도착함: 기다리던 자리 → 가구 자리로 옮긴다. 다음 틱까지는 이 위치를 유지 (직전 틱 보간이 뒤로 가지 않게)
+      if (!v.settle) {
+        const end = v.route[v.route.length - 1]
+        const route = [end, { x: b.x, y: b.baseY ?? b.y }, { x: b.x, y: b.y }]
+        v.settle = { route, start: ts, dur: Math.max(200, (routeLength(route) / FAST_WALK_PX_PER_S) * 1000) }
+      }
+      const t = Math.min(1, (ts - v.settle.start) / v.settle.dur)
+      if (t >= 1 && !a.move) { delete this.vis[id]; return null }
+      return { ...pointOnRoute(v.settle.route, t), pose: t < 1 ? 'walk' : b.pose }
     },
     userPanned() { this.lastPan = performance.now(); this.camX = null },
     // 모바일: 손을 떼고 6초가 지나면 깨어 있는 캐릭터들 쪽으로 천천히 따라간다
@@ -276,6 +319,7 @@ export default {
       if (key === 'bubbles' && v === 'off') this.bubbles = []
       if (key === 'clock') {
         this.acc = 0
+        this.vis = {}
         if (v === 'real') { this.realSynced = false; this.syncReal() }
         else if (this.speed === 0) this.speed = 1
         this.save()

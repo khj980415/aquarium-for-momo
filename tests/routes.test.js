@@ -78,3 +78,13 @@ test('걷는 시간: 긴 연결일수록 오래 걸리고, 엔진도 그만큼 �
   }
   assert.ok(checked >= 3, `확인한 칸 ${checked}개`)
 })
+
+test('남은 길: 이번 칸 나머지 + 남은 칸들이 끊기지 않고 목적지까지 이어진다', async () => {
+  const { remainingRoute, destOf } = await import('../src/stage/routes.js')
+  const move = { from: 'room_couple', to: 'stairs_up', t: 0.5, rest: ['hall', 'kitchen'] }
+  const r = remainingRoute(move)
+  assert.equal(destOf(move), 'kitchen')
+  assert.deepEqual(r[0], pointOnRoute(edgeRoute('room_couple', 'stairs_up'), 0.5))
+  assert.deepEqual(r[r.length - 1], edgeRoute('hall', 'kitchen').at(-1))
+  for (let t = 0; t <= 1; t += 0.02) assert.ok(onWalkable(pointOnRoute(r, t)))
+})

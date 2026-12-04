@@ -21,7 +21,7 @@ export function computeTargets(snapshot) {
     let move = null
     if (c.moving) {
       // 바닥과 계단을 따라 걷는다 (직선으로 벽을 뚫지 않게)
-      move = { from: c.moving.from, to: c.moving.to, t: c.moving.progress }
+      move = { from: c.moving.from, to: c.moving.to, t: c.moving.progress, rest: c.moving.rest ?? [] }
       p = pointOnRoute(edgeRoute(move.from, move.to), move.t)
     } else if (c.node === 'outside') {
       p = nodeAnchor('outside')
