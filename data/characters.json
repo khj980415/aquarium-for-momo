@@ -84,7 +84,7 @@
       "likes": ["장난", "그림", "물가", "산크레드", "키체"],
       "dislikes": ["가만히 있기", "손 놓고 있기"],
       "routine": { "wake": [8, 10], "sleep": [0, 2] },
-      "nicknames": { "khice": ["끼끼", "끼 사부"], "thancred": ["산크"], "tei": [] },
+      "nicknames": { "khice": ["끼끼", "끼 사부"], "thancred": ["산크"], "tei": ["테이"] },
       "quirks": [
         { "id": "prankster", "params": { "teaseMul": 2, "fightBonus": 0.04, "welcomedBy": ["khice", "tei"] } },
         { "id": "nicknamer", "params": { "chance": 0.85 } },
@@ -108,7 +108,7 @@
     { "from": "momo", "to": "khice", "affection": 85, "familiarity": 85, "label": "언니 동생" },
     { "from": "khice", "to": "momo", "affection": 80, "familiarity": 85, "label": "언니 동생" },
     { "from": "momo", "to": "tei", "affection": 55, "familiarity": 60 },
-    { "from": "tei", "to": "momo", "affection": 40, "familiarity": 60 },
+    { "from": "tei", "to": "momo", "affection": 55, "familiarity": 60 },
     { "from": "momo", "to": "thancred", "affection": 80, "familiarity": 75, "label": "짝사랑" },
     { "from": "thancred", "to": "momo", "affection": 70, "familiarity": 75, "label": "아픈 손가락" }
   ],

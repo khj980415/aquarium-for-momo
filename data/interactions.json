@@ -60,7 +60,7 @@
     "log": { "good": "{name}이(가) 쿵 소리에 달려와 떨어진 {target}을(를) 일으켜 준다" },
     "lines": { "start": "witness_fall_start", "good": "witness_fall_good" } },
   { "id": "sister_chat", "label": "언니 동생 수다", "duration": [15, 35], "base": { "호감": 4, "친숙도": 2 },
-    "effects": { "교류": 24, "즐거움": 8 }, "traits": { "사교성": 0.5 }, "tags": ["대화"], "replaces": ["chat"], "weight": 1.8,
+    "effects": { "교류": 24, "즐거움": 8 }, "traits": { "사교성": 0.5 }, "tags": ["대화"], "replaces": ["chat"], "weight": 3,
     "pair": ["momo", "khice"], "pairMode": "either", "icon": "speech", "note": "모모와 키체는 언니 동생 같은 사이",
     "lines": { "start": "sister_chat_start", "good": "sister_chat_good", "awkward": "sister_chat_awkward", "fight": "sister_chat_fight", "refuse": "sister_chat_refuse" } },
   { "id": "learn_from_master", "label": "끼 사부에게 배우기", "duration": [15, 30], "base": { "호감": 3, "친숙도": 2 },

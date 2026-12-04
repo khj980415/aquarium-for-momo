@@ -23,7 +23,7 @@
 npm install                        # 처음 한 번
 npm run dev                        # 개발 서버 (브라우저에서 보기)
 npm run build                      # dist/ 에 배포용 빌드
-node sim.js [seed] [days]          # 텍스트 로그 + 통계 + 완료 기준 점검 (기본: momo 7, 테스트 기준 시드는 b)
+node sim.js [seed] [days]          # 텍스트 로그 + 통계 + 완료 기준 점검 (기본: momo 7, 테스트 기준 시드는 a)
 node sim.js momo 7 --quiet         # 통계만
 node sim.js momo 1 --min-importance=2   # 중요한 로그만
 npm test                           # node:test
@@ -71,9 +71,9 @@ data/            characters / actions / interactions / places / events / lines .
 - **낮에 지쳐 잠들면** 1.5~3시간만 잔다. 밤잠은 루틴의 기상 시각까지
 - **부재 중 따라잡기**: 1x 기준 실제 8시간 = 28,800틱(게임 20일)까지 돌린다 (스펙 그대로)
 
-## 1단계 완료 기준 (시드 `b`, 7일)
+## 1단계 완료 기준 (시드 `a`, 7일)
 
-`node sim.js b 7 --quiet` 끝부분에서 19개 항목 점검 (모모 4개 포함) → 현재 19/19 통과.
+`node sim.js a 7 --quiet` 끝부분에서 19개 항목 점검 (모모 4개 포함) → 현재 19/19 통과.
 확률 항목(린 편지 하루 40%, 낙상 확률)이라 시드에 따라 한두 개가 빠질 수 있다.
 
 ## 화면 메모
