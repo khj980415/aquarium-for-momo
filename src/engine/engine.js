@@ -17,7 +17,7 @@ const emptyStats = () => ({
   actionMinutes: {}, actionCount: {}, tagMinutes: {}, roomMinutes: {}, awakeHomeMinutes: 0, aloneMinutes: 0, withMinutes: 0,
   sameRoomWith: {}, outings: 0, initiated: {}, received: {}, wakeTimes: [], falls: { alone: 0, withPartner: 0 },
   lines: { spoken: 0, silent: 0, gesture: 0 }, obsessions: 0, firstReacts: 0, eventReacts: 0, letters: 0,
-  initiatedKinds: {}, outingsBy: {}, mimics: 0, magicSurprises: 0,
+  initiatedKinds: {}, outingsBy: {}, sleepJoins: 0, mimics: 0, magicSurprises: 0,
 })
 
 function durationOf(rng, d) {
@@ -140,7 +140,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       needs: { 기력: 70 + rng.int(0, 25), 배부름: 55 + rng.int(0, 30), 즐거움: 55 + rng.int(0, 30), 교류: 55 + rng.int(0, 30) },
       node: def.room, prevNode: def.room, path: [], hopLeft: 0,
       activity: null, history: [], lastTags: [], memories: [], tried: [], obsession: null,
-      carrying: null, outfit: 0, progress: {}, flags: {}, cooldowns: {}, bubble: null, listening: false,
+      carrying: null, outfit: 0, progress: {}, flags: {}, cooldowns: {}, bubble: null, listening: false, lastWake: null,
     }
     w.chars[def.id] = c
     w.list.push(c)
@@ -217,9 +217,47 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       def = w.actions.get(c.obsession.id)
       dest = resolveDest(w, c, def.place) ?? c.node
     }
+    if (def.sleep && trySleepTogether(c)) return
     const act = activityFromAction(c, def, dest)
     if (cand.target) act.target = cand.target.id
     begin(c, act)
+  }
+
+  /** 자러 갈 때 짝꿍이 집에 깨어 있으면 joinChance 확률로 같이 눕는다 (하던 일은 그만둔다) */
+  function trySleepTogether(c) {
+    for (const idef of w.interactions.values()) {
+      if (!idef.sleep || !idef.joinChance || !idef.pair?.includes(c.id)) continue
+      const t = w.chars[idef.pair.find((id) => id !== c.id)]
+      const chance = idef.joinChance[t.id] ?? 0
+      if (!t || !w.isHome(t) || w.isAsleep(t) || t.activity?.kind === 'sleep') continue
+      if (!rng.chance(chance)) continue
+      startInteraction(c, t, idef, false)
+      return true
+    }
+    return false
+  }
+
+  /**
+   * joinChance 가 1 인 쪽(꼭 따라 눕는 쪽): 짝꿍이 자러 가는 중이거나, 내가 깨어 있는 동안 잠들었으면
+   * 하던 일을 멈추고 옆에 눕는다. 집에 막 돌아왔을 때처럼 trySleepTogether 가 놓친 경우를 메운다
+   */
+  function mustJoinSleep(c) {
+    if (!w.isHome(c) || c.activity?.kind === 'sleep') return false
+    for (const idef of w.interactions.values()) {
+      if (!idef.sleep || !(idef.joinChance?.[c.id] >= 1) || !idef.pair?.includes(c.id)) continue
+      const t = w.chars[idef.pair.find((id) => id !== c.id)]
+      const ta = t?.activity
+      if (!t || !w.isHome(t) || ta?.kind !== 'sleep') continue
+      if (ta.phase === 'do' && (c.lastWake ?? -Infinity) >= ta.startTick) continue // 먼저 깬 거면 다시 재우지 않는다
+      cancel(c, true)
+      begin(c, { kind: 'sleep', id: 'sleep', label: idef.label, icon: idef.icon ?? 'zzz', tags: ['잠'], phase: 'walk',
+        dest: c.def.room, object: resolveObject(c.def.room, 'bed'), interruptible: false, partner: t.id, quiet: true })
+      w.stat(c, 'sleepJoins')
+      w.log({ kind: 'sleep', importance: 1, actors: [c.id, t.id], key: 'sleep_together_start',
+        text: `{name}이(가) 하던 걸 멈추고 {target} 옆에 누우러 간다`, tokens: { name: c.short, target: t.short } })
+      return true
+    }
+    return false
   }
 
   function startApproach(c, target, idef) {
@@ -462,6 +500,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     c.activity = null
     c.lastTags = a.tags ?? []
     if (a.kind === 'sleep') {
+      c.lastWake = w.time
       const s = w.stats.chars[c.id]
       if (w.time - a.startTick >= 240) s.wakeTimes.push(timeInfo(w.time).minuteOfDay) // 낮잠은 기상 통계에서 뺀다
       w.log({ kind: 'wake', importance: 1, actors: [c.id], key: 'wake', text: '{name}이(가) 일어났다', tokens: { name: c.short } })
@@ -606,6 +645,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       decay(c)
       w.quirk(c, 'onTick')
       const critical = checkCritical(c)
+      mustJoinSleep(c)
       const a = c.activity
       if (a) {
         if (c.path.length > 0) {
@@ -678,7 +718,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     chars: w.list.map((c) => ({
       id: c.id, needs: c.needs, node: c.node, prevNode: c.prevNode, path: c.path, hopLeft: c.hopLeft, activity: c.activity,
       history: c.history, lastTags: c.lastTags, memories: c.memories, tried: c.tried, obsession: c.obsession, carrying: c.carrying,
-      outfit: c.outfit, progress: c.progress, flags: c.flags, cooldowns: c.cooldowns,
+      outfit: c.outfit, progress: c.progress, flags: c.flags, cooldowns: c.cooldowns, lastWake: c.lastWake,
     })),
   }))
 

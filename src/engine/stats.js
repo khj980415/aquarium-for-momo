@@ -65,7 +65,7 @@ export function checkCriteria(w) {
   add(highest(sm, (r) => tagShare(r, ['먹기']), 'khice'), '키체: 먹기 비중이 모두 중 가장 높다', Object.values(sm).map((r) => `${r.name} ${pct(tagShare(r, ['먹기']), 1)}%`).join(', '))
   add(highest(sm, (r) => tagShare(r, ['노래']), 'khice'), '키체: 노래 비중이 모두 중 가장 높다', Object.values(sm).map((r) => `${r.name} ${pct(tagShare(r, ['노래']), 1)}%`).join(', '))
   add(k.falls.alone > 0, '키체: 혼자 잘 때 낙상 로그가 나온다', `혼자 ${k.falls.alone}회`)
-  add(k.falls.withPartner < k.falls.alone, '키체: 테이와 같이 잘 때는 낙상이 드물다', `같이 ${k.falls.withPartner}회 / 혼자 ${k.falls.alone}회`)
+  add(k.falls.withPartner === 0, '키체: 테이와 같이 잘 때는 낙상이 없다', `같이 ${k.falls.withPartner}회 / 혼자 ${k.falls.alone}회`)
 
   add(highest(sm, (r) => -(r.wakeAvg ?? 9999), 'tei'), '테이: 모두 중 가장 일찍 일어난다', Object.values(sm).map((r) => `${r.name} ${fmt(r.wakeAvg)}`).join(', '))
   const tk = t.sameRoomWith.khice ?? 0

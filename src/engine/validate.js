@@ -16,7 +16,7 @@ const KEYS = {
     'lines', 'log', 'icon', 'sleep', 'multiDay', 'progressGoal', 'roomOwnersOnly', 'returnLines', 'returnItem', 'virtual', 'requiresFlag',
     'requiresOverworker', 'whenTargetOut', 'listenerEffects', 'weight', 'cooldown', 'triggerOnly'],
   interaction: ['id', 'label', 'duration', 'base', 'effects', 'traits', 'tags', 'pair', 'pairMode', 'lines', 'log', 'icon', 'place', 'object',
-    'time', 'requires', 'consumesCarrying', 'weight', 'cooldown', 'sleep', 'outside', 'fixedOutcome', 'replaces', 'triggerOnly', 'note', 'listenerEffects', 'forceAccept'],
+    'time', 'requires', 'consumesCarrying', 'weight', 'cooldown', 'sleep', 'outside', 'fixedOutcome', 'replaces', 'triggerOnly', 'note', 'listenerEffects', 'forceAccept', 'joinChance'],
   event: ['id', 'label', 'weight', 'time', 'weather', 'place', 'object', 'react', 'lines', 'log', 'icon'],
   react: ['traits', 'max', 'effects', 'duration', 'tags', 'lines'],
   room: ['id', 'label', 'floor', 'objects'],
@@ -229,6 +229,13 @@ export function validateData(data) {
     }
     if (it.requires) checkKeys(it.requires, KEYS.requires, `${where}.requires`)
     for (const k of Object.keys(it.lines ?? {})) if (!LINE_SLOTS.includes(k)) err(`${where}.lines: "${k}"은(는) ${LINE_SLOTS.join(' / ')} 중 하나여야 합니다`)
+    if (it.joinChance != null) {
+      if (!it.sleep || !Array.isArray(it.pair)) err(`${where}: joinChance 는 같이 자기(sleep) 페어 상호작용에만 쓸 수 있습니다`)
+      for (const [id, v] of Object.entries(it.joinChance)) {
+        if (!(it.pair ?? []).includes(id)) err(`${where}.joinChance: "${id}"은(는) pair 에 없는 캐릭터입니다`)
+        checkNum(v, 0, 1, `${where}.joinChance.${id}`)
+      }
+    }
     for (const r of it.replaces ?? []) if (!data.interactions.some((x) => x.id === r)) err(`${where}.replaces: 상호작용 "${r}"이(가) 없습니다`)
   }
 

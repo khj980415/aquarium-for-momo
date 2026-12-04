@@ -16,7 +16,7 @@
         { "id": "takes_over", "params": { "ignoresLowEnergy": true } },
         { "id": "fidget", "params": { "idleMotionMul": 2 } },
         { "id": "sings_for_listener", "params": { "singMulWithOthers": 2.5, "soloOnlyInstrument": true } },
-        { "id": "falls_off_bed", "params": { "chanceAlone": 0.25, "chanceWithPartner": 0.04, "partner": "tei" } },
+        { "id": "falls_off_bed", "params": { "chanceAlone": 0.25, "chanceWithPartner": 0, "partner": "tei" } },
         { "id": "burst_laugh", "params": { "onGreatResult": 0.3 } },
         { "id": "dislikes_type", "params": { "targetKindnessMax": 30, "targetSensitivityMin": 70, "startAffection": -15, "fightMul": 1.5 } }
       ],
@@ -110,7 +110,7 @@
     { "from": "momo", "to": "tei", "affection": 55, "familiarity": 60 },
     { "from": "tei", "to": "momo", "affection": 55, "familiarity": 60 },
     { "from": "momo", "to": "thancred", "affection": 80, "familiarity": 75, "label": "짝사랑" },
-    { "from": "thancred", "to": "momo", "affection": 70, "familiarity": 75, "label": "아픈 손가락" }
+    { "from": "thancred", "to": "momo", "affection": 70, "familiarity": 75, "label": "지킬 대상" }
   ],
   "pairOverrides": []
 }

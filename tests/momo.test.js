@@ -66,3 +66,18 @@ test('검증기: 별명 대상이 없는 캐릭터면 오류', () => {
   const { errors } = validateData(d)
   assert.ok(errors.some((e) => e.includes('nicknames') && e.includes('nobody')), errors.join('\n'))
 })
+
+test('테이가 자러 가면 집에 있는 키체는 무조건 같이 눕고, 같이 자는 동안은 낙상이 없다', () => {
+  for (const seed of ['a', 'b', 'c']) {
+    const w = createWorld({ data: data(), seed })
+    const k = w.chars.khice, t = w.chars.tei
+    let prevT = w.isAsleep(t)
+    for (let i = 0; i < 1440 * 5; i++) {
+      w.tick(1)
+      const at = w.isAsleep(t)
+      if (at && !prevT && w.isHome(k)) assert.equal(k.activity?.kind, 'sleep', `${seed} ${w.clock().day}일째 ${w.clock().hhmm}: 키체가 안 누움`)
+      prevT = at
+    }
+    assert.equal(w.stats.chars.khice.falls.withPartner, 0)
+  }
+})

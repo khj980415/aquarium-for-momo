@@ -22,7 +22,9 @@
 
   { "id": "sleep_together", "label": "같이 자기", "duration": [1, 1], "base": { "호감": 2, "친숙도": 1 },
     "effects": { "교류": 15 }, "traits": {}, "tags": ["잠"], "sleep": true, "pair": ["khice", "tei"], "pairMode": "either", "icon": "zzz",
-    "note": "같은 침대에서 자기. 키체 낙상 확률 감소",
+    "fixedOutcome": "good", "joinChance": { "khice": 1, "tei": 0.85 },
+    "note": "같은 침대에서 자기 (같이 자면 키체 낙상 없음). joinChance: 상대가 자러 갈 때 따라 눕는 확률 — 키체는 테이가 자면 무조건, 테이는 키체가 졸려하면 보통 같이 눕는다",
+    "log": { "good": "{name}이(가) 자러 가자 {target}도 같이 누우러 간다" },
     "lines": { "start": "sleep_together_start", "good": "sleep_together_good", "refuse": "sleep_together_refuse" } },
   { "id": "listen_song", "label": "노래 들려주기", "duration": [10, 25], "base": { "호감": 3, "친숙도": 1 },
     "effects": { "즐거움": 20, "교류": 15 }, "traits": { "사교성": 0.2 }, "tags": ["노래"], "pair": ["khice", "tei"], "icon": "note",
@@ -85,7 +87,7 @@
     "lines": { "start": "show_off_thancred_start", "good": "show_off_thancred_good", "awkward": "show_off_thancred_awkward", "fight": "show_off_thancred_fight", "refuse": "show_off_thancred_refuse" } },
   { "id": "check_on_momo", "label": "모모 슬쩍 챙기기", "duration": [5, 15], "base": { "호감": 3, "친숙도": 1 },
     "effects": { "교류": 12, "즐거움": 6 }, "traits": { "다정함": 0.5 }, "tags": ["도움"], "cooldown": 240,
-    "pair": ["thancred", "momo"], "icon": "hand", "note": "아픈 손가락: 모모가 지쳤거나 풀이 죽었을 때 슬쩍 챙긴다 (soft_spot 이 점수를 정함)",
+    "pair": ["thancred", "momo"], "icon": "hand", "note": "지킬 대상: 모모가 지쳤거나 풀이 죽었을 때 슬쩍 챙긴다 (soft_spot 이 점수를 정함)",
     "log": { "good": "{name}이(가) 풀 죽은 {target}의 머리를 툭 치고 지나간다", "great": "{name}이(가) 지친 {target}에게 말없이 마실 것을 내민다", "awkward": "{name}이(가) {target}을(를) 챙기려다 괜히 헛기침만 한다" },
     "lines": { "start": "check_on_momo_start", "good": "check_on_momo_good", "awkward": "check_on_momo_awkward", "refuse": "check_on_momo_refuse" } }
 ]

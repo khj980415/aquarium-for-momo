@@ -231,7 +231,7 @@ export const QUIRKS = {
   },
 
   soft_spot: {
-    // 아픈 손가락: 대상이 지쳤거나 풀 죽었을 때 더 잘 챙기고, 대상이 건 상호작용은 거절하지 않는다
+    // 지킬 대상: 대상이 지쳤거나 풀 죽었을 때 더 잘 챙기고, 대상이 건 상호작용은 거절하지 않는다
     scoreMul(w, self, p, cand) {
       const t = cand.target
       if (!t || t.id !== p.target) return
@@ -333,7 +333,7 @@ export const QUIRKS = {
   },
 }
 
-/** 아픈 손가락이 챙길 만한 상태인가: 지침 · 언짢음 · 최근 거절당함 */
+/** 지킬 대상을 챙겨야 할 상태인가: 지침 · 언짢음 · 최근 거절당함 */
 function needsCare(w, t, p) {
   if (!w.isHome(t) || w.isAsleep(t)) return false
   if (t.needs.기력 < p.energyBelow) return true
