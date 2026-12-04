@@ -226,7 +226,7 @@ export const QUIRKS = {
       if ((p.excludeTargets ?? []).includes(other.id) || !w.rng.chance(p.chance)) return
       w.log({ kind: 'flirt', importance: 2, actors: [self.id, other.id], intensity: 1.5, key: 'old_flirt',
         text: '{name}이(가) 옛 버릇대로 {target}에게 칭찬을 건넨다', tokens: { name: self.short, target: other.short } })
-      w.say(self, 'old_flirt', { target: other.short }, 1)
+      w.say(self, 'old_flirt', { target: other.short, _to: other.id }, 1)
     },
   },
 

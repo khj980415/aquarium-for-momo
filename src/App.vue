@@ -128,7 +128,7 @@ export default {
       this.feed = world.logs.slice(-120)
       this.diary = [...world.diary]
       this.bubbles = []
-      world.listeners.push((e) => this.onLog(e))
+      world.listeners.push((e, kind) => this.onLog(e, kind))
       this.snapshot = world.snapshot()
       this.cur = this.targets(this.snapshot)
       this.prev = this.cur
@@ -145,10 +145,13 @@ export default {
       if (res.highlights.length) this.catchup = res
       this.save()
     },
-    onLog(e) {
+    onLog(e, kind) {
       if (this.muted) return
-      this.feed.push(e)
-      if (this.feed.length > FEED_MAX) this.feed.splice(0, this.feed.length - FEED_MAX)
+      // 'speech' 는 이미 받은 로그 줄에 대사가 붙었다는 알림 → 말풍선만 띄운다
+      if (kind !== 'speech') {
+        this.feed.push(e)
+        if (this.feed.length > FEED_MAX) this.feed.splice(0, this.feed.length - FEED_MAX)
+      }
       if (e.speech) {
         const now = performance.now()
         this.bubbles = this.bubbles.filter((b) => b.until > now && b.speaker !== e.speech.speaker)

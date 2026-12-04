@@ -104,7 +104,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const e = makeEntry(w, opts)
     w.logs.push(e)
     if (w.logs.length > w.maxLogs) w.logs.splice(0, w.logs.length - w.maxLogs)
-    for (const fn of w.listeners) fn(e)
+    for (const fn of w.listeners) fn(e, 'log')
     return e
   }
   /** 말풍선. chance 확률로만 말한다. 로그 마지막 줄에 붙인다 */
@@ -114,7 +114,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (!key || !w.rng.chance(chance)) return null
     const to = tokens._to ? w.chars[tokens._to] : null
     const nickname = to ? w.callName(c, to) : tokens.target
-    const text = pickLine(w.data.lines, w.rng, key, c.id, { name: c.short, nickname, ...tokens })
+    const text = pickLine(w.data.lines, w.rng, key, c.id, { name: c.short, nickname, ...tokens }, to?.id)
     if (text == null) return null
     let speech = { speaker: c.id, text, style: 'say' }
     speech = { speaker: c.id, ...w.quirkChain(c, 'lineFilter', speech) }
@@ -122,8 +122,11 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     w.stats.chars[c.id].lines[speech.style === 'say' ? 'spoken' : speech.style] += 1
     c.bubble = { ...speech, tick: w.time }
     const last = w.logs[w.logs.length - 1]
-    if (last && last.tick === w.time && last.actors.includes(c.id) && !last.speech) last.speech = speech
-    else w.log({ kind: 'speech', importance: 1, actors: [c.id], text: '{name}', tokens: { name: c.short }, speech })
+    if (last && last.tick === w.time && last.actors.includes(c.id) && !last.speech) {
+      // 이미 알린 로그 줄에 대사를 붙였으니 듣는 쪽(화면 말풍선 등)에 따로 알린다
+      last.speech = speech
+      for (const fn of w.listeners) fn(last, 'speech')
+    } else w.log({ kind: 'speech', importance: 1, actors: [c.id], text: '{name}', tokens: { name: c.short }, speech })
     // 같은 방 사람들이 듣는다 (흉내 내기 등). 들은 말에 대한 반응이 다시 반응을 부르지 않게 한 번만
     if (!w.hearing && c.node !== OUTSIDE) {
       w.hearing = true
@@ -487,7 +490,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (guard) {
       w.log({ kind: 'witness', importance: 2, actors: [c.id], intensity: 1.5, key: 'witness_fall_partner_there',
         text: `{name}이(가) 와 봤지만 ${guard.short}이(가) 옆에 있어서 그냥 돌아간다`, tokens: { name: c.short } })
-      w.say(c, 'witness_fall_partner_there', { target: victim.short }, 0.6)
+      w.say(c, 'witness_fall_partner_there', { target: victim.short, _to: victim.id }, 0.6)
       return
     }
     if (idef) {
@@ -496,7 +499,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       bump(c, victim, outcome)
       w.log({ kind: 'interaction', importance: 3, actors: [c.id, victim.id], intensity: 2.5, key: idef.id,
         text: idef.log?.good ?? `{name}이(가) 떨어진 {target}을(를) 살펴본다`, tokens: { name: c.short, target: victim.short } })
-      w.say(c, idef.lines?.start, { target: victim.short }, 0.8)
+      w.say(c, idef.lines?.start, { target: victim.short, _to: victim.id }, 0.8)
     }
   }
 
@@ -550,7 +553,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const item = def?.returnItem === 'food' ? ' 먹을 것을 잔뜩 들고' : ''
     w.log({ kind: 'return', importance: 2, actors: [c.id, ...(a.partner ? [a.partner] : [])], intensity: 1, key,
       rareKey: `return:${c.id}:${a.id}`, text: `${who}${item} 돌아왔다`, tokens: { name: c.short } })
-    w.say(c, key, {}, 1)
+    w.say(c, key, a.partner ? { target: w.chars[a.partner].short, _to: a.partner } : {}, 1)
   }
 
   // ─── 매 틱 ───
@@ -751,7 +754,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const capped = Math.max(0, Math.min(ms, MAX_CATCHUP_MS))
     const ticks = Math.floor((capped / 1000) * ticksPerSecond)
     const collected = []
-    const listener = (e) => collected.push(e)
+    const listener = (e, kind) => { if (kind !== 'speech') collected.push(e) }
     w.listeners.push(listener)
     w.tick(ticks)
     w.listeners.splice(w.listeners.indexOf(listener), 1)

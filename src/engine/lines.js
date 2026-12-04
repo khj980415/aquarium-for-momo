@@ -36,11 +36,14 @@ export function fillTokens(text, tokens = {}) {
   return fixJosa(out)
 }
 
-/** 상황 키 → 캐릭터 id(없으면 default) → 문장 배열에서 하나 고른다 */
-export function pickLine(lines, rng, key, speakerId, tokens) {
+/**
+ * 상황 키 → "말하는id>듣는id"(상대별 대사) → 캐릭터 id → default 순서로 찾아 하나 고른다.
+ * 예: "tei>khice" 는 테이가 키체에게 할 때만 쓰는 대사 (키체에겐 반말, 다른 사람에겐 존댓말)
+ */
+export function pickLine(lines, rng, key, speakerId, tokens, toId) {
   const entry = lines?.[key]
   if (!entry) return null
-  const arr = entry[speakerId] ?? entry.default
+  const arr = (toId && entry[`${speakerId}>${toId}`]) || entry[speakerId] || entry.default
   if (!arr || !arr.length) return null
   return fillTokens(rng.pick(arr), tokens)
 }

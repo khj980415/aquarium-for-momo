@@ -265,7 +265,10 @@ export function validateData(data) {
     for (const [key, entry] of Object.entries(data.lines)) {
       if (!isObj(entry)) { err(`lines.json "${key}": { 캐릭터id: [문장...] } 형태여야 합니다`); continue }
       for (const [who, arr] of Object.entries(entry)) {
-        if (who !== 'default' && !charIds.has(who)) err(`lines.json "${key}": 없는 캐릭터 "${who}"`)
+        const [from, to] = who.split('>')
+        if (who !== 'default' && (!charIds.has(from) || (to != null && (!charIds.has(to) || to === from)))) {
+          err(`lines.json "${key}": 없는 캐릭터 "${who}" (캐릭터 id, "말하는id>듣는id", default 중 하나)`)
+        }
         if (!Array.isArray(arr) || arr.some((s) => typeof s !== 'string')) err(`lines.json "${key}".${who}: 문장 배열이어야 합니다`)
         for (const s of arr ?? []) {
           const bad = String(s).match(/\{(?!name\}|target\}|item\}|nickname\})[^}]*\}/)

@@ -24,8 +24,12 @@ if (errors.length) {
 
 const world = createWorld({ data, seed, maxLogs: Infinity })
 let lastDay = 0
-world.listeners.push((e) => {
+world.listeners.push((e, kind) => {
   if (quiet || e.importance < minImp) return
+  if (kind === 'speech') {
+    const sp = e.speech
+    return console.log(`      └ ${world.chars[sp.speaker].short} 「${sp.style === 'gesture' ? `(${sp.text})` : sp.text}」`)
+  }
   if (e.day !== lastDay) {
     lastDay = e.day
     console.log(`\n═══ ${e.day}일째 ═══`)
