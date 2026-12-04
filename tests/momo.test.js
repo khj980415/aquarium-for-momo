@@ -81,3 +81,17 @@ test('테이가 자러 가면 집에 있는 키체는 무조건 같이 눕고, �
     assert.equal(w.stats.chars.khice.falls.withPartner, 0)
   }
 })
+
+test('키체가 자러 갈 때 테이도 졸리면 무조건 같이 눕는다', () => {
+  const d = clone(data())
+  d.interactions.find((i) => i.id === 'sleep_together').joinChance.tei = 0 // 확률로는 절대 안 따라오게
+  const w = createWorld({ data: d, seed: 'sleepy', startTime: 22 * 60 + 30 })
+  const k = w.chars.khice, t = w.chars.tei
+  for (const c of [k, t]) { w.cancel(c, true); c.path = []; c.node = 'hall' }
+  t.needs.기력 = 20 // 테이도 졸림
+  k.needs.기력 = 5 // 키체가 먼저 쓰러지듯 자러 감
+  w.tick(1)
+  assert.equal(k.activity?.kind, 'sleep')
+  assert.equal(t.activity?.kind, 'sleep')
+  assert.equal(t.activity.partner, 'khice')
+})

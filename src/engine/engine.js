@@ -223,12 +223,18 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     begin(c, act)
   }
 
-  /** 자러 갈 때 짝꿍이 집에 깨어 있으면 joinChance 확률로 같이 눕는다 (하던 일은 그만둔다) */
+  /** 졸려서 잘 생각이 있는가: 밤잠 시간대이거나 기력이 낮다 */
+  const sleepy = (c) => isNightFor(c.def, timeInfo(w.time).hour) || c.needs.기력 < 30
+
+  /**
+   * 자러 갈 때 짝꿍이 집에 깨어 있으면 같이 눕는다 (하던 일은 그만둔다).
+   * 짝꿍도 졸리면 무조건, 아니면 joinChance 확률로
+   */
   function trySleepTogether(c) {
     for (const idef of w.interactions.values()) {
       if (!idef.sleep || !idef.joinChance || !idef.pair?.includes(c.id)) continue
       const t = w.chars[idef.pair.find((id) => id !== c.id)]
-      const chance = idef.joinChance[t.id] ?? 0
+      const chance = t && sleepy(t) ? 1 : idef.joinChance[t?.id] ?? 0
       if (!t || !w.isHome(t) || w.isAsleep(t) || t.activity?.kind === 'sleep') continue
       if (!rng.chance(chance)) continue
       startInteraction(c, t, idef, false)

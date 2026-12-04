@@ -23,7 +23,7 @@
   { "id": "sleep_together", "label": "같이 자기", "duration": [1, 1], "base": { "호감": 2, "친숙도": 1 },
     "effects": { "교류": 15 }, "traits": {}, "tags": ["잠"], "sleep": true, "pair": ["khice", "tei"], "pairMode": "either", "icon": "zzz",
     "fixedOutcome": "good", "joinChance": { "khice": 1, "tei": 0.85 },
-    "note": "같은 침대에서 자기 (같이 자면 키체 낙상 없음). joinChance: 상대가 자러 갈 때 따라 눕는 확률 — 키체는 테이가 자면 무조건, 테이는 키체가 졸려하면 보통 같이 눕는다",
+    "note": "같은 침대에서 자기 (같이 자면 키체 낙상 없음). joinChance: 상대가 자러 갈 때 따라 눕는 확률 (자기도 졸리면 무조건) — 키체는 테이가 자면 무조건, 테이는 키체가 졸려하면 보통 같이 눕는다",
     "log": { "good": "{name}이(가) 자러 가자 {target}도 같이 누우러 간다" },
     "lines": { "start": "sleep_together_start", "good": "sleep_together_good", "refuse": "sleep_together_refuse" } },
   { "id": "listen_song", "label": "노래 들려주기", "duration": [10, 25], "base": { "호감": 3, "친숙도": 1 },
