@@ -1,0 +1,350 @@
+<template>
+  <svg class="stage" :viewBox="`0 0 ${STAGE.w} ${STAGE.h}`" preserveAspectRatio="xMidYMid meet" role="img"
+       :aria-label="`돌의 집 단면. ${time.slot}, ${time.weather}`">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" :stop-color="sky[0]" />
+        <stop offset="1" :stop-color="sky[1]" />
+      </linearGradient>
+      <radialGradient id="lamp" cx="0.5" cy="0.25" r="0.7">
+        <stop offset="0" stop-color="rgb(255,196,120)" stop-opacity="0.55" />
+        <stop offset="0.55" stop-color="rgb(255,196,120)" stop-opacity="0.18" />
+        <stop offset="1" stop-color="rgb(255,196,120)" stop-opacity="0" />
+      </radialGradient>
+      <pattern id="brick" width="40" height="20" patternUnits="userSpaceOnUse">
+        <path d="M0 0H40M0 10H40M0 20H40M20 0V10M0 10V20M40 10V20" stroke="#000" stroke-opacity="0.13" stroke-width="1" fill="none" />
+      </pattern>
+      <clipPath id="house"><rect x="40" y="70" width="920" height="530" /></clipPath>
+    </defs>
+
+    <!-- 하늘 · 땅 -->
+    <rect x="0" y="0" :width="STAGE.w" :height="GROUND_Y" fill="url(#sky)" />
+    <g v-if="weatherDrops.length" class="weather" :class="time.weather === '눈' ? 'snow' : 'rain'">
+      <template v-for="d in weatherDrops" :key="d.i">
+        <line v-if="time.weather === '비'" :x1="d.x" :y1="d.y" :x2="d.x - 4" :y2="d.y + 14" :style="{ animationDelay: d.delay }" />
+        <circle v-else :cx="d.x" :cy="d.y" r="2.2" :style="{ animationDelay: d.delay }" />
+      </template>
+    </g>
+    <rect x="0" :y="GROUND_Y" :width="STAGE.w" :height="STAGE.h - GROUND_Y" fill="#2b2622" />
+    <path :d="`M0 ${GROUND_Y}H${STAGE.w}`" stroke="#4a3f35" stroke-width="3" />
+
+    <!-- 지붕 -->
+    <polygon points="20,74 500,8 980,74" fill="#3b3733" />
+    <polygon points="20,74 500,8 500,20 44,74" fill="#4b4640" />
+
+    <!-- 벽 · 방 -->
+    <rect x="40" y="70" width="920" height="530" fill="#47433e" />
+    <g v-for="(r, id) in ROOMS" :key="id">
+      <rect :x="r.x" :y="r.y" :width="r.w" :height="r.h" :fill="roomFill(id)" />
+      <rect :x="r.x" :y="r.y" :width="r.w" :height="r.h" fill="url(#brick)" />
+      <text :x="r.x + 10" :y="r.y + 20" class="room-label" :style="{ fontSize: `${15 * uiScale}px` }">{{ roomLabels[id] }}</text>
+    </g>
+    <!-- 계단실 -->
+    <rect :x="STAIR.x" y="70" :width="STAIR.w" height="530" fill="#3f3b37" />
+    <path :d="stairPath(240, 420)" class="stairs" />
+    <path :d="stairPath(420, 600)" class="stairs" />
+    <!-- 층 슬래브 -->
+    <rect v-for="y in [240, 420, 600]" :key="y" x="34" :y="y" width="932" height="10" fill="#2f2c29" />
+
+    <!-- 장식 창문 -->
+    <g v-for="dw in DECOR_WINDOWS" :key="dw.room">
+      <rect :x="dw.x - 24" :y="ROOMS[dw.room].y + 34" width="48" height="52" rx="22" fill="#2a2724" />
+      <rect :x="dw.x - 19" :y="ROOMS[dw.room].y + 39" width="38" height="42" rx="18" :fill="windowFill" />
+    </g>
+
+    <!-- 가구 -->
+    <g v-for="o in furniture" :key="o.key" :transform="`translate(${o.x},${o.fy})`">
+      <template v-if="o.kind === 'bed'">
+        <rect :x="-o.w / 2" y="-30" :width="o.w" height="22" rx="4" fill="#6d5a48" />
+        <rect :x="-o.w / 2 + 4" y="-38" :width="o.w - 8" height="12" rx="5" fill="#cfc6b8" />
+        <rect :x="-o.w / 2 + 6" y="-46" width="30" height="12" rx="5" fill="#ebe4d8" />
+        <rect v-if="o.w > 120" :x="-o.w / 2 + 40" y="-46" width="30" height="12" rx="5" fill="#ebe4d8" />
+        <rect :x="-o.w / 2" y="-8" width="8" height="8" fill="#4a3d31" /><rect :x="o.w / 2 - 8" y="-8" width="8" height="8" fill="#4a3d31" />
+      </template>
+      <template v-else-if="o.kind === 'sofa'">
+        <rect :x="-o.w / 2" y="-40" :width="o.w" height="22" rx="8" fill="#6b4d4a" />
+        <rect :x="-o.w / 2" y="-24" :width="o.w" height="18" rx="5" fill="#80605b" />
+        <rect :x="-o.w / 2 - 6" y="-30" width="12" height="26" rx="5" fill="#5c413e" /><rect :x="o.w / 2 - 6" y="-30" width="12" height="26" rx="5" fill="#5c413e" />
+      </template>
+      <template v-else-if="o.kind === 'fireplace'">
+        <rect :x="-o.w / 2" :y="-o.h" :width="o.w" :height="o.h" fill="#5e5852" />
+        <rect :x="-o.w / 2 - 6" :y="-o.h - 6" :width="o.w + 12" height="8" fill="#6c665f" />
+        <rect :x="-20" y="-40" width="40" height="40" rx="3" fill="#1d1a18" />
+        <path class="flame" d="M-12 0 Q-10 -22 0 -30 Q4 -16 12 -24 Q14 -8 12 0Z" fill="#ff9a3c" />
+        <path d="M-6 0 Q-4 -12 2 -16 Q6 -6 6 0Z" fill="#ffd36e" />
+      </template>
+      <template v-else-if="o.kind === 'window'">
+        <rect :x="-o.w / 2 - 5" y="-148" :width="o.w + 10" height="78" rx="28" fill="#2a2724" />
+        <rect :x="-o.w / 2" y="-143" :width="o.w" height="68" rx="25" :fill="windowFill" />
+        <path :d="`M0 -143V-75M${-o.w / 2} -108H${o.w / 2}`" stroke="#2a2724" stroke-width="3" />
+      </template>
+      <template v-else-if="o.kind === 'stove'">
+        <rect :x="-o.w / 2" :y="-o.h" :width="o.w" :height="o.h" rx="3" fill="#3a3633" />
+        <rect :x="-o.w / 2 + 8" :y="-o.h + 18" :width="o.w - 16" height="18" rx="2" fill="#ff8a3c" opacity="0.7" />
+        <rect x="-14" :y="-o.h - 14" width="28" height="14" rx="3" fill="#7a6e63" />
+      </template>
+      <template v-else-if="o.kind === 'table' || o.kind === 'desk' || o.kind === 'sewing' || o.kind === 'maptable'">
+        <rect :x="-o.w / 2" :y="-o.h" :width="o.w" height="7" rx="2" fill="#7a5f45" />
+        <rect :x="-o.w / 2 + 4" :y="-o.h + 7" width="6" :height="o.h - 7" fill="#5a4633" />
+        <rect :x="o.w / 2 - 10" :y="-o.h + 7" width="6" :height="o.h - 7" fill="#5a4633" />
+        <rect v-if="o.kind === 'maptable'" :x="-o.w / 2 + 10" :y="-o.h - 3" :width="o.w - 20" height="4" fill="#d9c9a2" />
+        <circle v-if="o.kind === 'sewing'" cx="10" :cy="-o.h - 6" r="6" fill="#c46a8a" />
+        <rect v-if="o.kind === 'desk'" x="-8" :y="-o.h - 12" width="14" height="12" fill="#d9cfbf" />
+      </template>
+      <template v-else-if="o.kind === 'basin'">
+        <rect x="-3" :y="-o.h + 10" width="6" :height="o.h - 10" fill="#8a8178" />
+        <path :d="`M${-o.w / 2} ${-o.h + 10} Q0 ${-o.h + 30} ${o.w / 2} ${-o.h + 10}Z`" fill="#b9c4c8" />
+      </template>
+      <template v-else-if="o.kind === 'crates'">
+        <rect :x="-o.w / 2" y="-40" width="48" height="40" fill="#7d6347" /><rect :x="-o.w / 2 + 52" y="-34" width="40" height="34" fill="#6d553c" />
+        <rect :x="-o.w / 2 + 14" y="-66" width="36" height="26" fill="#8a6e50" />
+      </template>
+      <template v-else-if="o.kind === 'rack'">
+        <rect :x="-o.w / 2" :y="-o.h" :width="o.w" height="6" fill="#5a4633" /><rect :x="-o.w / 2" y="-10" :width="o.w" height="6" fill="#5a4633" />
+        <line v-for="k in 4" :key="k" :x1="-o.w / 2 + k * 13" :y1="-o.h - 8" :x2="-o.w / 2 + k * 13" y2="-4" stroke="#a9b3b8" stroke-width="3" />
+      </template>
+      <template v-else-if="o.kind === 'dummy'">
+        <rect x="-3" y="-60" width="6" height="60" fill="#5a4633" />
+        <ellipse cx="0" cy="-44" rx="16" ry="20" fill="#b89a68" />
+        <circle cx="0" cy="-70" r="10" fill="#c7aa76" />
+        <rect x="-26" y="-50" width="52" height="5" fill="#5a4633" />
+      </template>
+      <template v-else-if="o.kind === 'door'">
+        <rect :x="-o.w / 2 - 5" :y="-o.h - 5" :width="o.w + 10" :height="o.h + 5" rx="24" fill="#2a2724" />
+        <rect :x="-o.w / 2" :y="-o.h" :width="o.w" :height="o.h" rx="22" fill="#6a4a30" />
+        <rect :x="-o.w / 2 + 6" :y="-o.h + 10" :width="o.w - 12" height="20" rx="9" :fill="windowFill" />
+        <circle :cx="o.w / 2 - 10" cy="-48" r="3" fill="#d9b36a" />
+      </template>
+    </g>
+
+    <!-- 시간대 빛 (집 안) -->
+    <rect x="40" y="70" width="920" height="350" :fill="timeOverlay" class="overlay" />
+    <rect x="40" y="430" width="920" height="170" :fill="basementOverlay" class="overlay" />
+    <!-- 램프: 사람이 있는 방만 따뜻하게 -->
+    <g clip-path="url(#house)">
+      <g v-for="(r, id) in ROOMS" :key="`lamp-${id}`">
+        <rect :x="r.x" :y="r.y" :width="r.w" :height="r.h" fill="url(#lamp)" class="lamp" :class="{ on: litRooms.has(id) }" />
+        <template v-if="id !== 'entrance'">
+          <line :x1="r.x + r.w / 2" :y1="r.y" :x2="r.x + r.w / 2" :y2="r.y + 18" stroke="#2a2724" stroke-width="2" />
+          <circle :cx="r.x + r.w / 2" :cy="r.y + 22" r="6" :fill="litRooms.has(id) ? '#ffd28a' : '#5a5550'" />
+        </template>
+      </g>
+    </g>
+
+    <!-- 캐릭터 -->
+    <g v-for="c in actors" :key="c.id" class="actor" :class="[`pose-${c.pose}`, { calm: reducedMotion }]"
+       :transform="`translate(${c.x},${c.y})`" role="button" tabindex="0"
+       :aria-label="`${c.short}: ${c.label}. 눌러서 상태 보기`"
+       @click="$emit('select', c.id)" @keydown.enter.prevent="$emit('select', c.id)" @keydown.space.prevent="$emit('select', c.id)">
+      <rect class="hit" x="-30" :y="-c.h - 34" width="60" :height="c.h + 54" fill="transparent" />
+      <ellipse cx="0" cy="1" :rx="c.pose === 'lie' ? 28 : 16" ry="4" fill="#000" opacity="0.28" />
+      <g :class="c.pose === 'walk' ? `step${c.frame}` : 'breathe'" :style="{ animationDuration: c.breath }">
+        <image v-if="c.sprite" :href="c.sprite" :x="-24" :y="-72" width="48" height="72" :transform="c.facing < 0 ? 'scale(-1,1)' : ''" />
+        <template v-else>
+          <rect :x="c.box.x" :y="c.box.y" :width="c.box.w" :height="c.box.h" :rx="c.pose === 'lie' ? 8 : 9" :fill="c.color" />
+          <rect :x="c.box.x" :y="c.box.y" :width="c.box.w" :height="Math.min(10, c.box.h / 3)" :rx="c.pose === 'lie' ? 8 : 9" fill="#fff" opacity="0.22" />
+          <g class="eyes" :transform="`translate(${c.eye.x},${c.eye.y})`">
+            <template v-if="c.pose === 'lie'"><path d="M-6 0h4M3 0h4" stroke="#1a1410" stroke-width="2" stroke-linecap="round" /></template>
+            <template v-else><ellipse cx="-4" cy="0" rx="1.8" ry="2.6" fill="#1a1410" /><ellipse cx="4" cy="0" rx="1.8" ry="2.6" fill="#1a1410" /></template>
+          </g>
+          <template v-if="c.pose === 'walk'">
+            <rect :x="c.frame ? -9 : -3" y="-4" width="6" height="5" rx="2" :fill="c.color" />
+            <rect :x="c.frame ? 3 : 4" y="-4" width="6" height="5" rx="2" :fill="c.color" />
+          </template>
+        </template>
+      </g>
+      <!-- 이름표 -->
+      <g :transform="`translate(0,${(c.pose === 'lie' ? 16 : 18) * uiScale}) scale(${uiScale})`">
+        <rect :x="-c.tagW / 2" y="-12" :width="c.tagW" height="18" rx="9" fill="#14110f" opacity="0.78" />
+        <text x="0" y="2" class="tag" text-anchor="middle">{{ c.short }}</text>
+      </g>
+      <!-- 아이콘 풍선 -->
+      <g v-if="c.icon && !c.bubble" :transform="`translate(${c.pose === 'lie' ? 18 : 0},${-c.h - 18 * uiScale}) scale(${uiScale})`" class="icon-bubble">
+        <rect :x="-c.iconW / 2" y="-13" :width="c.iconW" height="22" rx="11" fill="#f4efe6" />
+        <path d="M-4 9L0 15L4 9Z" fill="#f4efe6" />
+        <text x="0" y="3" text-anchor="middle" class="icon-text">{{ c.icon }}</text>
+      </g>
+      <!-- 말풍선 -->
+      <g v-if="c.bubble" :transform="`translate(0,${-c.h - 14}) scale(${uiScale})`" class="speech">
+        <rect :x="-c.bubble.w / 2" :y="-c.bubble.h" :width="c.bubble.w" :height="c.bubble.h" rx="10" fill="#fffaf0" />
+        <path d="M-6 0L0 9L6 0Z" fill="#fffaf0" />
+        <text v-for="(ln, i) in c.bubble.lines" :key="i" x="0" :y="-c.bubble.h + 20 + i * 18" text-anchor="middle"
+              class="speech-text" :class="c.bubble.style">{{ ln }}</text>
+      </g>
+    </g>
+  </svg>
+</template>
+
+<script>
+import { STAGE, STAIR, GROUND_Y, ROOMS, OBJECTS, DECOR_WINDOWS, BASEMENT, floorY } from '../stage/layout.js'
+import { ICON_TEXT } from '../stage/icons.js'
+import { CHAR_COLORS, spriteFor } from '../sprites.js'
+
+const SKY = {
+  아침: ['#f2c98f', '#a9c7d6'],
+  낮: ['#7fb0d6', '#bcd6e4'],
+  저녁: ['#d9774f', '#6c5a86'],
+  밤: ['#0d1228', '#232a4a'],
+}
+const OVERLAY = {
+  아침: 'rgba(255,236,190,0.18)',
+  낮: 'transparent',
+  저녁: 'rgba(255,170,110,0.22)',
+  밤: 'rgba(20,25,50,0.55)',
+}
+const ROOM_FILL = { room_couple: '#5e5852', room_thancred: '#58534e', hall: '#5b5650', kitchen: '#5f5953', meeting: '#56524d', entrance: '#535049', storage: '#4d4945', training: '#4f4b46' }
+
+function mix(hex, toward, t) {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+  const a = p(hex), b = p(toward)
+  return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`
+}
+
+function wrap(text, max = 16) {
+  const out = []
+  let line = ''
+  for (const word of text.split(' ')) {
+    if ((line + ' ' + word).trim().length > max && line) { out.push(line); line = word }
+    else line = (line + ' ' + word).trim()
+    while (line.length > max) { out.push(line.slice(0, max)); line = line.slice(max) }
+  }
+  if (line) out.push(line)
+  return out.slice(0, 3)
+}
+
+export default {
+  name: 'StoneStage',
+  props: {
+    snapshot: { type: Object, required: true },
+    positions: { type: Object, required: true },
+    bubbles: { type: Array, default: () => [] },
+    reducedMotion: { type: Boolean, default: false },
+    roomLabels: { type: Object, default: () => ({}) },
+    uiScale: { type: Number, default: 1 },
+  },
+  emits: ['select'],
+  data() {
+    return { STAGE, STAIR, GROUND_Y, ROOMS, DECOR_WINDOWS }
+  },
+  computed: {
+    time() { return this.snapshot.time },
+    sky() {
+      const [a, b] = SKY[this.time.slot]
+      const w = this.time.weather
+      if (w === '비' || w === '흐림') return [mix(a, '#6f747a', w === '비' ? 0.6 : 0.4), mix(b, '#7d8288', w === '비' ? 0.6 : 0.4)]
+      if (w === '눈') return [mix(a, '#d9dde2', 0.4), mix(b, '#e8ebee', 0.4)]
+      return [a, b]
+    },
+    windowFill() { return this.time.slot === '밤' ? '#1b2142' : this.sky[1] },
+    timeOverlay() { return OVERLAY[this.time.slot] },
+    basementOverlay() { return 'rgba(20,25,50,0.42)' },
+    weatherDrops() {
+      if (this.time.weather !== '비' && this.time.weather !== '눈') return []
+      const out = []
+      let s = 7
+      const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647)
+      for (let i = 0; i < 70; i++) {
+        let x = rnd() * STAGE.w
+        let y = rnd() * (GROUND_Y - 20)
+        out.push({ i, x, y, delay: `${(-rnd() * 2).toFixed(2)}s` })
+      }
+      return out
+    },
+    furniture() {
+      return Object.entries(OBJECTS).map(([key, o]) => {
+        const room = key.split(':')[0]
+        return { key, ...o, fy: floorY(room) }
+      })
+    },
+    litRooms() {
+      const s = new Set()
+      for (const c of this.snapshot.chars) if (ROOMS[c.node] && !c.asleep) s.add(c.node)
+      // 밤에도 자는 방은 은은하게 꺼 두고, 지하는 사람이 있으면 켠다
+      return s
+    },
+    bubbleBy() {
+      const m = {}
+      for (const b of this.bubbles) m[b.speaker] = b
+      return m
+    },
+    actors() {
+      return this.snapshot.chars
+        .filter((c) => !this.positions[c.id]?.hidden)
+        .map((c) => {
+          const p = this.positions[c.id] ?? { x: 0, y: 0, pose: 'stand', frame: 0, facing: 1 }
+          const pose = p.pose
+          const box = pose === 'lie' ? { x: -24, y: -20, w: 48, h: 20 } : pose === 'sit' ? { x: -13, y: -34, w: 26, h: 34 } : { x: -13, y: -46, w: 26, h: 46 }
+          const h = -box.y
+          const facing = p.facing ?? 1
+          const eye = pose === 'lie' ? { x: 14, y: -11 } : { x: facing * 3, y: box.y + 13 }
+          const a = c.activity
+          const showIcon = a && a.phase !== 'walk' && !c.moving
+          const icon = c.asleep ? 'Zz' : showIcon ? ICON_TEXT[a.icon] ?? null : null
+          const b = this.bubbleBy[c.id]
+          let bubble = null
+          if (b) {
+            const text = b.style === 'gesture' ? `(${b.text})` : b.text
+            const lines = wrap(text)
+            const w = Math.max(44, Math.max(...lines.map((l) => l.length)) * 14 + 22)
+            bubble = { lines, w, h: lines.length * 18 + 14, style: b.style }
+          }
+          const fidget = c.idleMotionMul ?? 1
+          return {
+            id: c.id, short: c.short, pose, x: p.x, y: p.y, frame: p.frame ?? 0, facing,
+            box, h, eye, color: CHAR_COLORS[c.id] ?? '#e8e2d8',
+            sprite: spriteFor(c.id, pose, p.frame ?? 0),
+            label: c.asleep ? '자는 중' : a?.label ?? '쉬는 중',
+            icon, iconW: icon ? Math.max(28, icon.length * 14 + 14) : 0,
+            tagW: c.short.length * 14 + 18,
+            bubble,
+            breath: `${(3.2 / fidget).toFixed(2)}s`,
+          }
+        })
+    },
+  },
+  methods: {
+    roomFill(id) { return ROOM_FILL[id] ?? '#5b5650' },
+    stairPath(top, bottom) {
+      const steps = 8
+      const x0 = STAIR.x + 6, x1 = STAIR.x + STAIR.w - 6
+      const dx = (x1 - x0) / steps, dy = (bottom - top) / steps
+      let d = `M${x0} ${bottom}`
+      for (let i = 0; i < steps; i++) d += `v${-dy}h${dx}`
+      return d
+    },
+  },
+}
+</script>
+
+<style scoped lang="scss">
+.stage { display: block; width: 100%; height: 100%; }
+.room-label { font: 15px 'Gowun Dodum', sans-serif; fill: #e9e1d4; opacity: 0.55; }
+.stairs { fill: none; stroke: #6e675f; stroke-width: 4; }
+.overlay { pointer-events: none; transition: fill 4s ease; }
+.lamp { opacity: 0; transition: opacity 1.2s ease; pointer-events: none; mix-blend-mode: screen; }
+.lamp.on { opacity: 1; }
+.tag { font: 13px 'Gowun Dodum', sans-serif; fill: #f6f1e8; }
+.icon-text { font: 13px 'Gowun Dodum', sans-serif; fill: #2a2420; }
+.speech-text { font: 14px 'Gowun Dodum', sans-serif; fill: #231d18; }
+.speech-text.gesture { font-style: italic; fill: #5a4a3c; }
+.speech-text.silent { fill: #5a4a3c; letter-spacing: 0.1em; }
+.actor { cursor: pointer; outline: none; }
+.actor:focus-visible .tag { fill: #ffd28a; }
+.actor:focus-visible rect[rx='9'] { stroke: #ffd28a; stroke-width: 2; }
+.speech, .icon-bubble { pointer-events: none; }
+.breathe { animation: breathe 3.2s ease-in-out infinite; }
+.step1 { transform: translateY(-2px); }
+.eyes { animation: blink 5.3s infinite; transform-box: fill-box; transform-origin: center; }
+.flame { animation: flicker 1.4s ease-in-out infinite; transform-origin: 0 0; }
+.weather line { stroke: #cfd8e3; stroke-opacity: 0.55; stroke-width: 1.4; animation: fall 0.9s linear infinite; }
+.weather circle { fill: #fff; opacity: 0.8; animation: drift 4s linear infinite; }
+@keyframes breathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes flicker { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.86); } }
+@keyframes fall { from { transform: translateY(-30px); } to { transform: translateY(40px); } }
+@keyframes drift { from { transform: translate(0, -20px); } to { transform: translate(8px, 30px); } }
+.calm .breathe, .calm .eyes { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .breathe, .eyes, .flame, .weather line, .weather circle { animation: none; }
+}
+</style>

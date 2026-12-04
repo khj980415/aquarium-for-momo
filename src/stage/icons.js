@@ -1,0 +1,7 @@
+// 아이콘 풍선에 넣을 짧은 글자 (그림 아이콘이 생기면 여기서 바꾼다)
+export const ICON_TEXT = {
+  zzz: 'Zz', bowl: '밥', cookie: '간식', pot: '요리', book: '책', box: '정리', fire: '불', window: '창',
+  drop: '씻기', sword: '훈련', stretch: '쭉', map: '지도', door: '외출', needle: '바느질', note: '♪', lute: '♫',
+  bag: '장보기', bath: '온천', heart: '♥', lance: '창', shirt: '옷', sparkle: '✦', dots: '…', gunblade: '손질',
+  eye: '경계', letter: '편지', hand: '거듦', speech: '수다', gift: '선물', exclaim: '!',
+}

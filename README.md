@@ -9,14 +9,17 @@
 |---|---|---|
 | 1 | 엔진 + CLI 시뮬레이터 | ✅ |
 | 2 | JSON 분리 + 검증기 + 테스트 | ✅ |
-| 3 | 무대 렌더링 (Vue) | ⏳ |
-| 4 | 로그 피드 · 캐릭터 카드 · 일기 | ⏳ |
-| 5 | 저장 · 부재 중 요약 | ⏳ (엔진 API 는 준비됨) |
+| 3 | 무대 렌더링 (Vue) | ✅ |
+| 4 | 로그 피드 · 캐릭터 카드 · 일기 | ✅ |
+| 5 | 저장 · 부재 중 요약 | ✅ |
 | 6 | 그림 · 대사 교체, 밸런스 | ⏳ |
 
 ## 명령
 
 ```bash
+npm install                        # 처음 한 번
+npm run dev                        # 개발 서버 (브라우저에서 보기)
+npm run build                      # dist/ 에 배포용 빌드
 node sim.js [seed] [days]          # 텍스트 로그 + 통계 + 완료 기준 점검 (기본: momo 7)
 node sim.js momo 7 --quiet         # 통계만
 node sim.js momo 1 --min-importance=2   # 중요한 로그만
@@ -29,6 +32,10 @@ node scripts/gen-lines-skeleton.js # 새 상황 키를 lines.json 에 "(임시)"
 ## 구조
 
 ```
+src/App.vue      게임 루프(1x=1초 1틱, 3x), 저장, 부재 따라잡기
+src/components/  StoneStage(무대) · LogPanel(로그·일기) · CharacterCard · CatchUpModal
+src/stage/       무대 좌표(layout.js) · 스냅샷→좌표·포즈(positions.js) · 아이콘 글자
+src/sprites.js   캐릭터 그림 설정 — 그림이 생기면 public/sprites/{id}/{pose}.png 에 넣고 여기 등록
 src/engine/      순수 JS (DOM·Vue·window 참조 없음)
   engine.js      createWorld — tick / snapshot / logs / exportState / importState / catchUp
   clock.js rng.js needs.js brain.js movement.js social.js events.js log.js
@@ -65,3 +72,12 @@ data/            characters / actions / interactions / places / events / lines .
 
 `node sim.js momo 7 --quiet` 끝부분에서 15개 항목 점검 → 현재 15/15 통과.
 확률 항목(린 편지 하루 40%, 낙상 확률)이라 시드에 따라 한두 개가 빠질 수 있다.
+
+## 화면 메모
+
+- 무대: viewBox 1000×640 SVG. 방·가구 좌표는 `src/stage/layout.js`.
+- 캐릭터는 그림이 생기기 전까지 색 사각형 + 이름표. 서기/걷기 2프레임/앉기/눕기, 숨쉬기·눈 깜박임 (키체는 꼼지락 특성으로 2배 빠름).
+- 아이콘 풍선은 지금 짧은 글자(`src/stage/icons.js`). 그림 아이콘이 생기면 교체.
+- 말풍선 최대 2개, 약 3초. 나머지는 로그로만.
+- 저장: `localStorage['aquarium-save-v1']`, 1분마다 + 탭 숨김 + 페이지 떠날 때. 저장은 브라우저마다 따로라서 친구 화면과 내 화면의 어항은 서로 다르게 흐른다.
+- 모바일: 무대를 화면 높이에 맞추고 좌우로 넘겨 본다. 손 떼고 6초 지나면 깨어 있는 캐릭터 쪽으로 카메라가 따라간다.
