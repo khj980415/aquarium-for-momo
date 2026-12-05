@@ -24,12 +24,19 @@ $lamp-fixed: #ffc478;
   --bg: #1b1917; --bg-2: #24211e; --ink: #ece5d9; --ink-dim: #a99f92; --lamp: #ffc478; --on-lamp: #2a1d0e;
   --strong: #f4efe6; --line: rgba(236, 229, 217, 0.12); --line-soft: rgba(236, 229, 217, 0.05); --lamp-soft: rgba(255, 196, 120, 0.14);
   --note-bg: rgba(20, 18, 16, 0.8);
+  // 픽셀 테두리·버튼 색 (어두운 나무 + 램프)
+  --px-line: #120b07; --px-panel: #2b1e16; --px-panel-hi: #4a3526; --px-panel-lo: #1c130d;
+  --px-btn: #3b2a1e; --px-btn-hi: #4f3a2a; --px-btn-lo: #24180f; --px-btn-hover: #47331f; --px-btn-ink: #d9c6a8;
+  --px-on-hi: #ffe2ad; --px-on-lo: #d98f3c;
 }
 .ui-light {
   color-scheme: light;
   --bg: #efe8dc; --bg-2: #e5dccc; --ink: #2b241e; --ink-dim: #675b4e; --lamp: #9a4f12; --on-lamp: #fff8ee;
   --strong: #17120e; --line: rgba(43, 36, 30, 0.16); --line-soft: rgba(43, 36, 30, 0.07); --lamp-soft: rgba(154, 79, 18, 0.12);
   --note-bg: rgba(255, 250, 240, 0.88);
+  --px-line: #5a4330; --px-panel: #e3d6bf; --px-panel-hi: #f3eadb; --px-panel-lo: #c9b89c;
+  --px-btn: #ece2cf; --px-btn-hi: #faf4e8; --px-btn-lo: #cdbb9e; --px-btn-hover: #f4ecdd; --px-btn-ink: #5a4a3a;
+  --px-on-hi: #c47a3a; --px-on-lo: #6e3608;
   background: $bg; color: $ink;
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -80,36 +87,49 @@ button { font: inherit; color: inherit; }
 }
 .outside-note { left: max(20px, 2vw); bottom: 18px; color: $ink; }
 // 장소 탭: 무대 위쪽 왼편. 사람이 있는 장소에 숫자 점
-// 픽셀 UI: 모서리를 한 칸씩 깎은 네모. --px = 한 칸 크기. box-shadow 4방향으로 계단 테두리를 만든다
+// 픽셀 UI: 모서리를 한 칸씩 깎은 네모. box-shadow 4방향으로 계단 테두리를 만든다 ($px = 한 칸)
+@function px-ring($line, $px: 3px) {
+  @return 0 (-$px) 0 0 $line, 0 $px 0 0 $line, (-$px) 0 0 0 $line, $px 0 0 0 $line;
+}
 @mixin px-box($fill, $line, $px: 3px) {
-  background: $fill;
-  box-shadow: 0 (-$px) 0 0 $line, 0 $px 0 0 $line, (-$px) 0 0 0 $line, $px 0 0 0 $line;
+  border: 0; border-radius: 0; background: $fill; box-shadow: px-ring($line, $px);
+}
+// 나무 판자 패널: 위쪽 빛 한 줄, 아래 그늘 한 줄
+@mixin px-panel {
+  @include px-box(var(--px-panel), var(--px-line));
+  background-image: linear-gradient(var(--px-panel-hi) 0 3px, transparent 3px calc(100% - 3px), var(--px-panel-lo) calc(100% - 3px));
+}
+// 판자 위의 버튼. .on 은 램프색으로 켜진다
+@mixin px-btn {
+  border: 0; border-radius: 0; cursor: pointer; padding-bottom: 3px;
+  background: var(--px-btn); color: var(--px-btn-ink);
+  box-shadow: inset 0 -3px 0 var(--px-btn-lo), inset 0 3px 0 var(--px-btn-hi);
+  &:hover { color: $strong; background: var(--px-btn-hover); }
+  &.on {
+    color: var(--on-lamp); background: $lamp; position: relative; z-index: 1;
+    box-shadow: inset 0 -3px 0 var(--px-on-lo), inset 0 3px 0 var(--px-on-hi), px-ring(var(--px-line));
+  }
+  &:focus-visible { outline: 3px solid $lamp; outline-offset: 3px; }
+}
+// 종이(카드·설정·모달) 위의 버튼
+@mixin px-paper-btn {
+  border: 0; border-radius: 0; cursor: pointer; padding-bottom: 3px;
+  background: #e9dfcd; color: #4a3f35;
+  box-shadow: inset 0 -3px 0 #cdbb9e, inset 0 3px 0 #faf4e8, px-ring(#6a5440);
+  &:hover { background: #f3ebdc; color: #231d18; }
 }
 .place-tabs {
-  position: absolute; left: max(17px, 1.5vw); top: 9px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px;
-  padding: 5px; border-radius: 0;
-  @include px-box(#2b1e16, #120b07);
-  // 위쪽 빛 한 줄, 아래 그늘 한 줄 (나무 판자 느낌)
-  background-image: linear-gradient(#4a3526 0 3px, transparent 3px calc(100% - 3px), #1c130d calc(100% - 3px));
-    button {
-    position: relative; min-height: 32px; padding: 0 12px 3px; border: 0; border-radius: 0; cursor: pointer;
-    color: #d9c6a8; font: 14px/1 $ui-font; display: inline-flex; align-items: center; gap: 6px;
-    background: #3b2a1e;
-    box-shadow: inset 0 -3px 0 #24180f, inset 0 3px 0 #4f3a2a;
-    &:hover { color: #fff3dc; background: #47331f; }
-    &.on {
-      color: #2a1a0c; background: #ffc478;
-      box-shadow: inset 0 -3px 0 #d98f3c, inset 0 3px 0 #ffe2ad, 0 -3px 0 0 #120b07, 0 3px 0 0 #120b07, -3px 0 0 0 #120b07, 3px 0 0 0 #120b07;
-      z-index: 1;
-    }
-    &:focus-visible { outline: 3px solid #ffe2ad; outline-offset: 3px; }
+  position: absolute; left: max(17px, 1.5vw); top: 9px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; padding: 5px;
+  @include px-panel;
+  button {
+    @include px-btn;
+    min-height: 32px; padding: 0 12px 3px; font: 14px/1 $ui-font; display: inline-flex; align-items: center; gap: 6px;
   }
   .dot {
     min-width: 15px; height: 15px; padding: 0 3px; border-radius: 0; background: #d8483a; color: #fff;
-    font: 700 11px/15px $ui-font; text-align: center; font-variant-numeric: tabular-nums;
-    box-shadow: 0 -2px 0 0 #6e1a12, 0 2px 0 0 #6e1a12, -2px 0 0 0 #6e1a12, 2px 0 0 0 #6e1a12;
+    font: 700 11px/15px $ui-font; text-align: center; font-variant-numeric: tabular-nums; box-shadow: px-ring(#6e1a12, 2px);
   }
-  .on .dot { background: #8a3a1c; box-shadow: 0 -2px 0 0 #5a2410, 0 2px 0 0 #5a2410, -2px 0 0 0 #5a2410, 2px 0 0 0 #5a2410; }
+  .on .dot { background: #8a3a1c; box-shadow: px-ring(#5a2410, 2px); }
 }
 // 말풍선 글자 (PixelBubble.vue)
 .px-bubble-text { font: 14px $ui-font; fill: #2a1c14; }
@@ -313,4 +333,81 @@ button { font: inherit; color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) {
   .panel, .bar span { transition: none; }
+}
+
+/* ── 픽셀 테두리 (말풍선·장소 탭과 같은 모양으로 나머지 UI 도) ── */
+.speed {
+  gap: 6px; padding: 5px;
+  @include px-panel;
+  button { @include px-btn; min-height: 36px; }
+}
+.real-clock { @include px-panel; min-height: 46px; }
+.gear {
+  @include px-btn; width: 44px; height: 44px; margin: 3px;
+  box-shadow: inset 0 -3px 0 var(--px-btn-lo), inset 0 3px 0 var(--px-btn-hi), px-ring(var(--px-line));
+}
+.outside-note, .paused-note { @include px-box(var(--note-bg), var(--px-line)); padding: 3px 12px 4px; }
+.outside-note { bottom: 21px; left: max(23px, 2vw); }
+.paused-note { top: 9px; right: max(23px, 2vw); }
+
+.panel { border-left: 3px solid var(--px-line); box-shadow: inset 3px 0 0 var(--px-panel-hi); }
+.tabs {
+  gap: 6px; border-bottom: 3px solid var(--px-line);
+  button { @include px-btn; min-height: 38px; padding: 0 16px 3px; }
+}
+.log li { border-bottom: 2px dotted var(--line); }
+.log li.more button { @include px-btn; min-height: 40px; padding: 0 18px 3px; margin: 3px; box-shadow: inset 0 -3px 0 var(--px-btn-lo), inset 0 3px 0 var(--px-btn-hi), px-ring(var(--px-line)); }
+.diary article { border-bottom: 2px dotted var(--line); }
+.ghost { @include px-btn; margin: 3px; box-shadow: inset 0 -3px 0 var(--px-btn-lo), inset 0 3px 0 var(--px-btn-hi), px-ring(var(--px-line)); }
+.note-card { @include px-box(#efe6d4, #6a5440); margin: 14px 3px; background-image: linear-gradient(transparent calc(100% - 3px), #d8c8aa calc(100% - 3px)); }
+
+.card {
+  border-radius: 0; border-top: 0; margin: 4px;
+  box-shadow: inset 0 6px 0 var(--who), px-ring(#2a1d12, 4px), 0 12px 40px rgba(0, 0, 0, 0.45);
+  .swatch { border-radius: 0; box-shadow: px-ring(#2a1d12, 2px); }
+  .x { @include px-paper-btn; width: 40px; height: 40px; font-size: 22px; margin: 3px 3px 3px auto; }
+}
+.bar { height: 12px; border-radius: 0; box-shadow: px-ring(#6a5440, 2px); margin: 2px 0; }
+.bar span { border-radius: 0; background-image: repeating-linear-gradient(90deg, transparent 0 10px, rgba(0, 0, 0, 0.12) 10px 12px); }
+.rels .label { border-radius: 0; box-shadow: px-ring(#cbbba2, 2px); margin: 2px; }
+.rels li { border-bottom: 2px dotted #d8cbb6; }
+
+.modal {
+  border-radius: 0; margin: 4px; box-shadow: px-ring(#2a1d12, 4px), 0 12px 40px rgba(0, 0, 0, 0.45);
+  li { border-top: 2px dotted #d8cbb6; }
+}
+.primary {
+  border-radius: 0; padding-bottom: 3px;
+  box-shadow: inset 0 -3px 0 #120c09, inset 0 3px 0 #4a3e34, px-ring(#120c09);
+  &:hover { background: #3a3029; }
+}
+
+.settings {
+  box-shadow: -4px 0 0 #2a1d12, -12px 0 40px rgba(0, 0, 0, 0.35);
+  > header { border-bottom: 3px solid #d6c8b2; }
+  .x { @include px-paper-btn; width: 40px; height: 40px; font-size: 22px; margin: 3px 3px 3px auto; }
+}
+.opt {
+  border-bottom: 2px dotted #d8cbb6;
+  .ghost { @include px-paper-btn; margin: 3px; &:disabled { opacity: 0.5; cursor: default; } }
+  .danger { color: #9b3a24; }
+  .code { border: 0; border-radius: 0; box-shadow: px-ring(#cfc3b2, 2px); margin: 12px 2px 10px; width: calc(100% - 4px); }
+}
+.seg {
+  border-radius: 0; margin: 3px; box-shadow: px-ring(#cbbba2);
+  label {
+    border-radius: 0;
+    &.on { box-shadow: inset 0 -3px 0 #120c09, inset 0 3px 0 #4a3e34; }
+  }
+}
+
+@media (max-width: 760px) {
+  .panel {
+    border-left: 0; border-radius: 0; border-top: 3px solid var(--px-line);
+    box-shadow: inset 0 3px 0 var(--px-panel-hi), 0 -8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .sheet-handle .grip { border-radius: 0; height: 4px; box-shadow: 0 2px 0 var(--px-line); }
+  .place-tabs { width: max-content; max-width: calc(100% - 24px); margin: 9px 12px 0; left: 12px; }
+  .paused-note { top: auto; right: 12px; }
+  .outside-note { bottom: auto; left: 12px; }
 }
