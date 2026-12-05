@@ -315,12 +315,14 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   /** 하루 시작에: 다음 쪽지 날짜가 안 정해졌으면 정한다 */
   function scheduleNote(day) {
     if (!NOTES.length || w.noteNext != null) return
-    const d = day + rng.int(noteMinDays, noteMaxDays) - 1
-    w.noteNext = d * MIN_PER_DAY + rng.int(noteFromH * 60, noteToH * 60)
+    // day 일째는 (day-1)*MIN_PER_DAY 에 시작한다 → day+k 일째 낮
+    const d = day + rng.int(noteMinDays, noteMaxDays)
+    w.noteNext = (d - 1) * MIN_PER_DAY + rng.int(noteFromH * 60, noteToH * 60)
   }
   /** 쪽지 도착. 최근에 온 쪽지는 피해서 고른다 */
   function deliverNote() {
     w.noteNext = null
+    scheduleNote(timeInfo(w.time).day) // 다음 쪽지는 받은 날부터 everyDays 뒤
     const recent = new Set(w.inbox.slice(-Math.floor(NOTES.length / 2)).map((n) => n.id))
     const pool = NOTES.filter((n) => !recent.has(n.id))
     const note = rng.weighted(pool.length ? pool : NOTES, (n) => n.weight ?? 1)

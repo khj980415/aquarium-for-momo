@@ -137,6 +137,10 @@ test('혈맹 쪽지가 며칠에 한 번 낮에 오고, 받는 사람이 읽는�
     assert.ok(h >= from && h <= to, `쪽지가 ${l.hhmm} 에 왔다`)
     assert.ok(l.speech?.text)
   }
+  // 쪽지 사이 간격은 everyDays 안
+  const days = w.logs.filter((e) => e.kind === 'note').map((e) => e.day)
+  const [lo, hi] = d.notes.everyDays
+  for (let i = 1; i < days.length; i++) assert.ok(days[i] - days[i - 1] >= lo && days[i] - days[i - 1] <= hi, `간격 ${days[i] - days[i - 1]}일`)
   const read = w.list.reduce((s, c) => s + w.stats.chars[c.id].notesRead, 0)
   assert.ok(read >= n, `읽은 횟수 ${read} < 받은 쪽지 ${n}`)
   assert.equal(w.snapshot().inbox.length, Math.min(30, w.inbox.length))
