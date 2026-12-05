@@ -42,10 +42,10 @@ export function rolesOf(conv, ids) {
 
 // ─── 일화 ───
 
-export function recordEpisode(w, kind, who, { item = null, label = null, knownBy = null } = {}) {
+export function recordEpisode(w, kind, who, { item = null, label = null, gift = null, knownBy = null } = {}) {
   w.episodes = (w.episodes ?? []).filter((e) => w.time - e.tick <= EPISODE_MAX_AGE)
   const ids = who.map((c) => c.id ?? c)
-  const ep = { id: ++w.seq, kind, who: ids, item, label, tick: w.time, knownBy: [...new Set([...ids, ...(knownBy ?? []).map((c) => c.id ?? c)])], usedBy: [] }
+  const ep = { id: ++w.seq, kind, who: ids, item, label, ...(gift ? { gift } : {}), tick: w.time, knownBy: [...new Set([...ids, ...(knownBy ?? []).map((c) => c.id ?? c)])], usedBy: [] }
   w.episodes.push(ep)
   if (w.episodes.length > EPISODE_CAP) w.episodes.splice(0, w.episodes.length - EPISODE_CAP)
   return ep
@@ -170,7 +170,7 @@ export function specialRequest(w, { conv, a, b, episode }, slot) {
     conv: conv.id,
     a: a.id,
     b: b.id,
-    episode: episode ? { kind: episode.kind, item: episode.item ?? null } : null,
+    episode: episode ? { kind: episode.kind, item: episode.item ?? null, ...(episode.gift ? { gift: episode.gift } : {}) } : null,
     slot: slot ?? null,
     weather: w.weather?.current ?? null,
     relation: relationLabel(rel(w, a, b)),

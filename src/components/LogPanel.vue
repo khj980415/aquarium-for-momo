@@ -14,7 +14,7 @@
         <time>{{ e.hhmm }}</time>
         <div>
           <p v-if="e.bundle" class="bundle">{{ e.bundle.join(' · ') }}</p>
-          <p v-else>{{ e.text }}</p>
+          <p v-else><GiftIcon v-if="e.gift" :id="e.gift" standalone :size="24" />{{ e.text }}</p>
           <p v-if="e.speech" class="say" :class="e.speech.style">{{ speechText(e.speech) }}<span v-if="e.speech.ai" class="ai" title="AI 가 쓴 대사" aria-label="AI 대사">✦</span></p>
         </div>
       </li>
@@ -27,7 +27,7 @@
     <div v-show="tab === 'diary'" class="diary">
       <article v-for="d in diaryDesc" :key="d.day">
         <h3>{{ d.day }}일째의 일기</h3>
-        <ul><li v-for="(it, i) in d.items" :key="i"><time>{{ it.hhmm }}</time> {{ it.text }}</li></ul>
+        <ul><li v-for="(it, i) in d.items" :key="i"><time>{{ it.hhmm }}</time> <GiftIcon v-if="it.gift" :id="it.gift" standalone :size="24" />{{ it.text }}</li></ul>
       </article>
       <p v-if="!diary.length" class="empty">하루가 끝나면 그날의 하이라이트 세 가지가 여기 적힌다.</p>
     </div>
@@ -47,11 +47,13 @@
 
 <script>
 import { bundleEntries } from '../engine/log.js'
+import GiftIcon from './GiftIcon.vue'
 
 const PAGE = 30 // 로그를 한 번에 보여 주는 줄 수 (더보기마다 이만큼 더)
 
 export default {
   name: 'LogPanel',
+  components: { GiftIcon },
   props: {
     entries: { type: Array, required: true },
     diary: { type: Array, required: true },

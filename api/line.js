@@ -9,9 +9,10 @@ import interactions from '../data/interactions.json' with { type: 'json' }
 import actions from '../data/actions.json' with { type: 'json' }
 import events from '../data/events.json' with { type: 'json' }
 import voices from '../data/voices.json' with { type: 'json' }
+import gifts from '../data/gifts.json' with { type: 'json' }
 import { DEFAULT_MODEL, readRequest, buildPrompt, geminiRequest, readGemini, makeDailyCap } from './_lib/special.js'
 
-const data = { characters, conversations, lines, interactions, actions, events }
+const data = { characters, conversations, lines, interactions, actions, events, gifts }
 const allow = makeDailyCap(Number(process.env.LINE_DAILY_CAP ?? 200))
 const TIMEOUT_MS = 8000
 

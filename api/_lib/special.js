@@ -36,7 +36,9 @@ export function readRequest(body, data) {
   const ep = body.episode && typeof body.episode === 'object' ? body.episode : null
   if (ep && !EPISODE_TEXT[ep.kind]) return { error: '일화 종류가 이상합니다' }
   const label = (v) => (typeof v === 'string' && LABEL.test(v) ? v : null)
-  const item = ep && typeof ep.item === 'string' && ID.test(ep.item) ? ep.item : null
+  // 선물 일화면 고른 물건(gift)을 먼저 본다
+  const pickId = (v) => (typeof v === 'string' && ID.test(v) ? v : null)
+  const item = ep ? pickId(ep.gift) ?? pickId(ep.item) : null
   return {
     conv,
     a: chars[a],
@@ -52,7 +54,7 @@ export function readRequest(body, data) {
 /** 일화의 물건/행동/사건 id → 화면에 쓰는 이름 */
 function itemLabel(data, id) {
   if (!id) return null
-  const pools = [data.interactions?.interactions ?? data.interactions, data.actions?.actions ?? data.actions, data.events?.events ?? data.events]
+  const pools = [data.gifts?.items, data.interactions?.interactions ?? data.interactions, data.actions?.actions ?? data.actions, data.events?.events ?? data.events]
   for (const pool of pools) {
     const hit = Array.isArray(pool) ? pool.find((x) => x.id === id) : null
     if (hit) return hit.label ?? hit.name ?? null

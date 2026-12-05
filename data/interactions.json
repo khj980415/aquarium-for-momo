@@ -11,6 +11,8 @@
     "lines": { "start": "help_start", "good": "help_good", "awkward": "help_awkward", "fight": "help_fight", "refuse": "help_refuse" } },
   { "id": "give_gift", "label": "선물하기", "duration": [3, 8], "base": { "호감": 6, "친숙도": 1 },
     "effects": { "교류": 12, "즐거움": 10 }, "traits": { "다정함": 0.8 }, "tags": ["선물"], "cooldown": 1440, "pair": null, "icon": "gift",
+    "log": { "great": "{name}이(가) {target}에게 {item}을(를) 선물했다 — {target}이(가) 무척 기뻐한다", "good": "{name}이(가) {target}에게 {item}을(를) 선물했다",
+      "awkward": "{name}이(가) {target}에게 {item}을(를) 선물했지만 {target}은(는) 조금 어리둥절하다", "fight": "{name}이(가) {item}을(를) 내밀었지만 {target}이(가) 받지 않았다" },
     "lines": { "start": "gift_start", "good": "gift_good", "awkward": "gift_awkward", "fight": "gift_fight", "refuse": "gift_refuse" } },
   { "id": "spar", "label": "대련", "duration": [20, 40], "base": { "호감": 2, "친숙도": 3 }, "place": "training", "object": "dummy",
     "effects": { "즐거움": 15, "교류": 8, "기력": -8 }, "traits": { "활력": 0.6, "장난기": 0.2 }, "tags": ["몸", "훈련", "몸 쓰는 일"],

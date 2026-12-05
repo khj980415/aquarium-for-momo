@@ -163,6 +163,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       node: def.room, prevNode: def.room, path: [], hopLeft: 0, hopTotal: 0,
       activity: null, history: [], lastTags: [], memories: [], tried: [], obsession: null,
       carrying: null, outfit: 0, progress: {}, flags: {}, cooldowns: {}, bubble: null, listening: false, lastWake: null,
+      giftsGot: [], // 받은 선물 모음 (종류마다 처음 받은 한 번만)
     }
     w.chars[def.id] = c
     w.list.push(c)
@@ -568,6 +569,13 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     sr[c.id][key] = (sr[c.id][key] ?? 0) + 1
   }
 
+  /** 주는 사람 가중치로 선물 고르기. 목록이 없으면 null */
+  function pickGift(c) {
+    const items = w.data.gifts?.items ?? []
+    if (!items.length) return null
+    return w.rng.weighted(items, (g) => g.givers?.[c.id] ?? 0.2)
+  }
+
   function startInteraction(c, t, idef, half) {
     const outcome = social.rollOutcome(w, c, t, idef, half)
     social.applyOutcome(w, c, t, idef, outcome)
@@ -577,21 +585,29 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     kinds[idef.id] = (kinds[idef.id] ?? 0) + 1
     if (idef.cooldown) c.cooldowns[idef.id] = w.time + idef.cooldown
     const intensity = { great: 2.5, good: 1.5, awkward: 1, fight: 3 }[outcome]
+    // 선물이면 주는 사람 취향대로 물건을 하나 고른다 (말풍선·기록에 픽셀 아이콘으로 보인다)
+    const gift = (idef.tags ?? []).includes('선물') ? pickGift(c) : null
     const resultText = idef.log?.[outcome] ?? `{name}이(가) {target}와(과) ${idef.label} — ${social.RESULT_LABEL[outcome]}${half ? ' (건성으로)' : ''}`
     w.log({ kind: 'interaction', importance: outcome === 'fight' || outcome === 'great' ? 3 : 2, actors: [c.id, t.id], intensity,
-      key: idef.id, rareKey: `${c.id}>${t.id}:${idef.id}`, text: resultText, tokens: { name: c.short, target: t.short } })
+      key: idef.id, rareKey: `${c.id}>${t.id}:${idef.id}`, text: resultText, tokens: { name: c.short, target: t.short, item: gift?.label ?? '선물' },
+      gift: gift?.id ?? null })
     const seen = talk.witnesses(w, c, t)
     if (outcome === 'fight') talk.recordEpisode(w, 'fight', [c, t], { item: idef.id, label: idef.label, knownBy: seen })
     if (outcome === 'great') talk.recordEpisode(w, 'great', [c, t], { item: idef.id, label: idef.label, knownBy: seen })
-    if ((idef.tags ?? []).includes('선물') && outcome !== 'fight') talk.recordEpisode(w, 'gift', [c, t], { item: idef.id, label: idef.label, knownBy: seen })
+    // 처음 받는 종류만 받은 사람 모음에 남긴다 (같은 선물을 또 받아도 늘지 않는다)
+    if (gift && outcome !== 'fight' && !t.giftsGot.some((g) => g.id === gift.id)) {
+      t.giftsGot.push({ id: gift.id, from: c.id, day: timeInfo(w.time).day })
+    }
+    if ((idef.tags ?? []).includes('선물') && outcome !== 'fight') talk.recordEpisode(w, 'gift', [c, t], { item: idef.id, label: gift?.label ?? idef.label, gift: gift?.id ?? null, knownBy: seen })
     // 조건이 맞는 대화가 있으면 여러 턴으로 주고받고, 없으면 한 줄씩
     const conv = talk.pickConversation(w, c, t, idef, outcome, timeInfo(w.time).slot)
     if (conv) talk.startConversation(w, conv, { slot: timeInfo(w.time).slot })
     else {
       const lk = idef.lines ?? {}
-      w.say(c, lk.start, { target: t.short, _to: t.id }, 0.6)
+      const item = gift?.label ?? '선물'
+      w.say(c, lk.start, { target: t.short, item, _to: t.id }, 0.6)
       const resKey = outcome === 'great' ? lk.good : lk[outcome]
-      w.say(t, resKey, { target: c.short, _to: c.id }, 0.5)
+      w.say(t, resKey, { target: c.short, item, _to: c.id }, 0.5)
     }
     w.quirk(c, 'onInteraction', { other: t, role: 'initiator', interaction: idef, outcome })
     w.quirk(t, 'onInteraction', { other: c, role: 'target', interaction: idef, outcome })
@@ -616,7 +632,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
         kind: idef.outside ? 'action' : 'interaction', id: idef.id, label: idef.label, icon: idef.icon ?? null, tags: idef.tags ?? [],
         phase: 'walk', dest: place, object: resolveObject(place, idef.object), interruptible: false,
         goesOut: !!idef.outside, spot, returnAt, duration: dur, partner: role === 'initiator' ? t.id : c.id, role, outcome,
-        interaction: idef.id,
+        interaction: idef.id, gift: gift?.id ?? null,
       })
       if (idef.outside) x.activity.perMin = null
     }
@@ -794,7 +810,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (day > 1) {
       const prev = w.logs.filter((e) => e.day === day - 1)
       const items = pickHighlights(prev, 3)
-      if (items.length) w.diary.push({ day: day - 1, items: items.map((e) => ({ hhmm: e.hhmm, text: e.text, speech: e.speech })) })
+      if (items.length) w.diary.push({ day: day - 1, items: items.map((e) => ({ hhmm: e.hhmm, text: e.text, speech: e.speech, gift: e.gift })) })
     }
     // 오래 안 만난 사이는 친숙도가 천천히 준다
     for (const a of w.list) for (const b of w.list) {
@@ -910,7 +926,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
           where: w.whereIs(c),
           moving: c.path.length ? { from: c.node, to: c.path[0], progress: 1 - c.hopLeft / (c.hopTotal || HOP_MINUTES), rest: c.path.slice(1) } : null,
           object: a?.phase === 'do' ? a.object : null,
-          activity: a ? { id: a.id, kind: a.kind, label: a.label, icon: a.icon, phase: a.phase, partner: a.partner ?? null } : null,
+          activity: a ? { id: a.id, kind: a.kind, label: a.label, icon: a.icon, phase: a.phase, partner: a.partner ?? null, gift: a.gift ?? null } : null,
           asleep: w.isAsleep(c),
           needs: Object.fromEntries(NEEDS.map((n) => [n, Math.round(c.needs[n])])),
           mood: mood.label, moodScore: mood.score,
@@ -920,6 +936,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
             return { to: o.id, name: o.short, affection: Math.round(r.affection), familiarity: Math.round(r.familiarity), label: social.relationLabel(r) }
           }),
           outfit: c.outfit, carrying: c.carrying,
+          giftsGot: c.giftsGot.map((g) => ({ ...g, fromName: w.chars[g.from]?.short ?? g.from })),
           bubble: c.bubble ? { ...c.bubble } : null,
           // 쓰다듬기·간식이 지금 안 되는 이유 (되면 null)
           touch: { pet: w.canTouch(c, 'pet'), snack: w.canTouch(c, 'snack'), toy: w.canTouch(c, 'toy'), wake: w.canTouch(c, 'wake') },
@@ -980,7 +997,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     chars: w.list.map((c) => ({
       id: c.id, needs: c.needs, node: c.node, prevNode: c.prevNode, path: c.path, hopLeft: c.hopLeft, hopTotal: c.hopTotal, activity: c.activity,
       history: c.history, lastTags: c.lastTags, memories: c.memories, tried: c.tried, obsession: c.obsession, carrying: c.carrying,
-      outfit: c.outfit, progress: c.progress, flags: c.flags, cooldowns: c.cooldowns, lastWake: c.lastWake,
+      outfit: c.outfit, progress: c.progress, flags: c.flags, cooldowns: c.cooldowns, lastWake: c.lastWake, giftsGot: c.giftsGot,
     })),
   }))
 
@@ -999,6 +1016,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       if (!c) continue
       const { id, ...rest } = cs
       Object.assign(c, rest)
+      c.giftsGot ??= [] // 선물 모음 전 세이브
       // 걷는 시간이 거리별로 바뀌기 전 세이브: 지금 칸의 전체 시간을 채운다
       if (!c.hopTotal) c.hopTotal = Math.max(c.hopLeft, hopOf(c.node, c.path[0]))
     }

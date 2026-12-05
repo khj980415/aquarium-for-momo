@@ -7,5 +7,6 @@ import events from './events.json'
 import lines from './lines.json'
 import conversations from './conversations.json'
 import notes from './notes.json'
+import gifts from './gifts.json'
 
-export default { characters, actions, interactions, places, events, lines, conversations, notes }
+export default { characters, actions, interactions, places, events, lines, conversations, notes, gifts }

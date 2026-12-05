@@ -377,6 +377,15 @@ button { font: inherit; color: inherit; }
 .bar { height: 12px; border-radius: 0; box-shadow: px-ring(#6a5440, 2px); margin: 2px 0; }
 .bar span { border-radius: 0; background-image: repeating-linear-gradient(90deg, transparent 0 10px, rgba(0, 0, 0, 0.12) 10px 12px); }
 .rels .label { border-radius: 0; box-shadow: px-ring(#cbbba2, 2px); margin: 2px; }
+.gift-count { margin-left: 6px; color: #6d5e50; font-size: 14px; font-weight: 400; }
+.gift-shelf {
+  display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none;
+  button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0; background: #f3ead9; box-shadow: px-ring(#cbbba2, 2px); cursor: pointer; }
+  button.on, button:focus-visible { box-shadow: px-ring(#3a2a20, 2px); background: #fff6e2; }
+  .gift-icon { margin: 0; vertical-align: 0; }
+}
+.gift-caption { margin: 8px 0 0; font-size: 14px; color: #3a2a20; }
+.gift-empty { margin: 0; color: #6d5e50; font-size: 14px; }
 .rels li { border-bottom: 2px dotted #d8cbb6; }
 
 .modal {
