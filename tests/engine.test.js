@@ -4,6 +4,8 @@ import { world, data, clone } from './helpers.js'
 import { createWorld } from '../src/engine/engine.js'
 import { checkCriteria } from '../src/engine/stats.js'
 import { relationLabel } from '../src/engine/social.js'
+import { timeInfo } from '../src/engine/clock.js'
+const timeInfoDay = (w) => timeInfo(w.time).day
 
 test('같은 시드 → 같은 로그', () => {
   const a = world().tick(1440 * 2)
@@ -152,6 +154,29 @@ test('쪽지 상태는 저장했다 불러와도 그대로', () => {
   w2.importState(clone(w.exportState()))
   w.tick(1440 * 5); w2.tick(1440 * 5)
   assert.deepEqual(w2.snapshot().inbox, w.snapshot().inbox)
+})
+
+test('쓰다듬기·간식: 기분이 오르고, 쿨다운·하루 간식 수·외출 중엔 안 된다', () => {
+  const w = world().tick(60 * 4) // 10:30 쯤, 다들 깨어 있다
+  const c = w.list.find((x) => w.isHome(x) && !w.isAsleep(x))
+  const before = c.needs.즐거움
+  const r = w.touch(c.id, 'pet')
+  assert.ok(r.ok)
+  assert.ok(c.needs.즐거움 > before || before >= 99)
+  assert.equal(w.touch(c.id, 'pet').reason, '방금 쓰다듬었다')
+  w.tick(31)
+  assert.ok(w.touch(c.id, 'pet').ok, '30분 뒤엔 다시 된다')
+  // 간식: 같은 사람은 3시간 쿨다운, 집 전체로 하루 3번까지
+  assert.ok(w.touch(c.id, 'snack').ok)
+  assert.equal(w.touch(c.id, 'snack').reason, '방금 간식을 먹었다')
+  w.snackDay = { day: timeInfoDay(w), n: 3 }
+  w.tick(181)
+  if (w.isHome(c) && !w.isAsleep(c)) assert.equal(w.touch(c.id, 'snack').reason, '오늘 간식은 3번까지')
+  const out = w.list.find((x) => !w.isHome(x))
+  if (out) assert.equal(w.touch(out.id, 'pet').reason, '밖에 나가 있다')
+  // 저장/불러오기에 남는다
+  const w2 = world(); w2.importState(clone(w.exportState()))
+  assert.deepEqual(w2.touches, w.touches)
 })
 
 test('테이→키체 상호작용에서 투닥거림이 나오지 않는다', () => {

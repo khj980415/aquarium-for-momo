@@ -40,7 +40,7 @@
     <LogPanel :entries="feed" :diary="diary" :notes="snapshot?.inbox ?? []" :open="sheetOpen" :min-importance="settings.logDetail === 'important' ? 2 : 1"
               @toggle="sheetOpen = !sheetOpen" />
 
-    <CharacterCard v-if="selected" :c="selected" @close="selectedId = null" />
+    <CharacterCard v-if="selected" :c="selected" @close="selectedId = null" @touch="touch(selected.id, $event)" />
     <CatchUpModal v-if="catchup" :highlights="catchup.highlights" :ticks="catchup.ticks" :capped="catchup.capped"
                   @close="catchup = null" />
     <SettingsPanel v-if="settingsOpen" :settings="settings" :make-export="makeExport" :import-save="importSaveText"
@@ -360,6 +360,13 @@ export default {
     setSpeed(v) {
       this.speed = v
       this.acc = 0
+      this.save()
+    },
+    // 쓰다듬기·간식 주기 (캐릭터 카드 버튼)
+    touch(id, kind) {
+      const res = this.world.touch(id, kind)
+      if (!res.ok) return
+      this.snapshot = this.world.snapshot()
       this.save()
     },
     save() {
