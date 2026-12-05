@@ -368,6 +368,12 @@ export default {
       if (!res.ok) return
       this.snapshot = this.world.snapshot()
       this.save()
+      // 모바일: 카드가 무대를 덮고 있으니 닫아서 바로 말풍선이 보이게. 카메라는 6초 동안 그 자리에 둔다
+      if (window.matchMedia('(max-width: 760px)').matches) {
+        this.selectedId = null
+        this.lastPan = performance.now()
+        this.camX = null
+      }
     },
     save() {
       if (this.world) writeSave(this.world, this.speed)

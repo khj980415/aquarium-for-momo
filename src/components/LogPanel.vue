@@ -1,6 +1,7 @@
 <template>
-  <section class="panel" :class="{ open }" aria-label="기록">
-    <button class="sheet-handle" type="button" :aria-expanded="open" @click="$emit('toggle')">
+  <section ref="sheet" class="panel" :class="{ open, dragging: drag?.moved }" aria-label="기록">
+    <button class="sheet-handle" type="button" :aria-expanded="open" @click="onHandleClick"
+            @pointerdown="dragStart" @pointermove="dragMove" @pointerup="dragEnd" @pointercancel="dragEnd">
       <span class="grip" aria-hidden="true"></span>
       <span class="peek">{{ open ? '기록 접기' : peekText }}</span>
     </button>
@@ -50,6 +51,8 @@ import { bundleEntries } from '../engine/log.js'
 import GiftIcon from './GiftIcon.vue'
 
 const PAGE = 30 // 로그를 한 번에 보여 주는 줄 수 (더보기마다 이만큼 더)
+const DRAG_SLOP = 6 // 이만큼(px) 움직여야 끌기로 본다. 덜 움직이면 탭
+const FLICK = 0.5 // px/ms 이상으로 튕기면 방향대로 열고 닫는다
 
 export default {
   name: 'LogPanel',
@@ -70,6 +73,7 @@ export default {
       limit: PAGE,
       announce: '',
       lastAnnounced: 0,
+      drag: null, // 모바일 시트 끌기 { y, h, moved, lastY, lastT, v, range }
     }
   },
   computed: {
@@ -117,6 +121,56 @@ export default {
     },
   },
   methods: {
+    // ── 모바일: 손잡이를 위아래로 끌어 시트를 열고 닫는다 (탭하면 그대로 열고 닫기) ──
+    dragStart(e) {
+      if (e.button > 0 || !window.matchMedia('(max-width: 760px)').matches) return
+      const h = this.$refs.sheet.getBoundingClientRect().height
+      this.drag = { y: e.clientY, h, moved: false, lastY: e.clientY, lastT: e.timeStamp, v: 0, range: this.sheetRange() }
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+    },
+    dragMove(e) {
+      const d = this.drag
+      if (!d) return
+      const dy = e.clientY - d.y
+      if (!d.moved && Math.abs(dy) < DRAG_SLOP) return
+      d.moved = true
+      const dt = e.timeStamp - d.lastT
+      if (dt > 0) d.v = (e.clientY - d.lastY) / dt // px/ms, 아래로 +
+      d.lastY = e.clientY
+      d.lastT = e.timeStamp
+      const { min, max } = d.range
+      this.$refs.sheet.style.height = `${Math.max(min, Math.min(max, d.h - dy))}px`
+    },
+    dragEnd(e) {
+      const d = this.drag
+      if (!d) return
+      this.drag = null
+      if (!d.moved) return
+      this.justDragged = true
+      setTimeout(() => { this.justDragged = false }, 0)
+      const el = this.$refs.sheet
+      const { min, max } = d.range
+      const h = el.getBoundingClientRect().height
+      // 빠르게 튕기면 그 방향으로, 아니면 절반을 넘었는지로 정한다
+      if (e && e.timeStamp - d.lastT > 120) d.v = 0 // 멈췄다가 놓으면 튕긴 게 아니다
+      const wantOpen = Math.abs(d.v) > FLICK ? d.v < 0 : h > (min + max) / 2
+      el.style.height = '' // 클래스 높이로 돌아가며 부드럽게 마저 움직인다
+      if (wantOpen !== this.open) this.$emit('toggle')
+      e?.preventDefault?.()
+    },
+    onHandleClick() {
+      if (this.justDragged) return
+      this.$emit('toggle')
+    },
+    // 접힌 높이(--sheet-h, 홈 막대 자리 포함)와 펼친 높이(화면의 62%, .panel.open 과 같음)
+    sheetRange() {
+      const probe = document.createElement('div')
+      probe.style.cssText = 'position:fixed;visibility:hidden;height:var(--sheet-h, 64px)'
+      this.$refs.sheet.parentElement.appendChild(probe)
+      const min = probe.getBoundingClientRect().height
+      probe.remove()
+      return { min, max: Math.max(min, document.documentElement.clientHeight * 0.62) }
+    },
     speechText(s) {
       if (s.style === 'note') return `✉ ${s.text}`
       return s.style === 'gesture' ? `(${s.text})` : `「${s.text}」`
