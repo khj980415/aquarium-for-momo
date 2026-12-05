@@ -1,0 +1,17 @@
+{
+  "help_awkward": { "tei": ["……이건 어떻게 합니까."], "tei>khice": ["……이건 어떻게 하는 거야?"] },
+  "spar_awkward": { "tei": ["……한 번 더 부탁드립니다."], "tei>khice": ["……한 번 더."] },
+  "return_walk": { "tei": ["다녀왔습니다."], "tei>khice": ["다녀왔어."] },
+  "help_refuse": { "tei>khice": ["괜찮아, 혼자 할 수 있어."] },
+  "gift_awkward": { "tei>khice": ["……고마워. 어디에 쓰는 거야?"] },
+  "gift_refuse": { "tei>khice": ["마음만 받을게."] },
+  "spar_good": { "tei>khice": ["좋았어. 또 하자."] },
+  "eat_together_refuse": { "tei>khice": ["먼저 먹어. 금방 갈게."] },
+  "conv_makeup_1": { "tei": ["…아까는 죄송했습니다."], "tei>khice": ["…아까 미안."] },
+  "conv_gift_thanks_1": { "tei": ["…저번 것, 감사했습니다."], "tei>khice": ["…저번 거, 고마워."] },
+  "conv_cat_again_2": { "tei": ["…또 왔으면 좋겠습니다."], "tei>khice": ["…또 왔으면."] },
+  "conv_roof_again_2": { "tei": ["…예."], "tei>khice": ["…응."] },
+  "conv_where_been_3": { "tei": ["…다음엔 같이 가겠습니다."], "tei>khice": ["…다음엔 같이."] },
+  "conv_rainy_day_2": { "tei": ["…빗소리가 좋습니다."], "tei>khice": ["…비 소리, 좋네."] },
+  "conv_late_night_2": { "tei": ["…안녕히 주무십시오."], "tei>khice": ["…잘 자."] }
+}
