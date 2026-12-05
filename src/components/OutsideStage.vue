@@ -1,5 +1,5 @@
 <template>
-  <svg class="stage outside-stage" :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="xMidYMid meet" role="img"
+  <svg class="stage outside-stage" :class="{ calm: reducedMotion }" :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="xMidYMid meet" role="img"
        :aria-label="`${spot.label}. ${time.slot}, ${time.weather}. ${here.length ? here.map((c) => c.short).join(', ') + ' 있음' : '아무도 없음'}`">
     <defs>
       <linearGradient :id="`sky-${spot.id}`" x1="0" y1="0" x2="0" y2="1">
@@ -40,31 +40,86 @@
       </g>
     </template>
 
+    <!-- 호수: 먼 숲 능선, 넓은 물, 갈대, 작은 나무 잔교 -->
+    <template v-else-if="spot.id === 'lake'">
+      <path :d="hills(GROUND - 40, 60, 3)" :fill="shade('#55765a')" />
+      <rect x="0" :y="GROUND" :width="W" :height="H - GROUND" :fill="shade('#6f8a54')" />
+      <path :d="`M0 ${GROUND + 30} Q250 ${GROUND + 6} 500 ${GROUND + 24} T1000 ${GROUND + 20} V${GROUND + 95} Q700 ${GROUND + 112} 420 ${GROUND + 102} T0 ${GROUND + 95}Z`" :fill="shade('#4b86b0')" />
+      <path v-for="r in ripples" :key="`rp${r.i}`" :d="`M${r.x} ${r.y} h${r.w}`" stroke="#cfe6f2" :stroke-opacity="night ? 0.25 : 0.55" stroke-width="2" stroke-linecap="round" />
+      <ellipse v-if="night" cx="720" :cy="GROUND + 70" rx="26" ry="5" fill="#fff6c8" opacity="0.35" />
+      <!-- 잔교 -->
+      <g :fill="shade('#7a5a3c')">
+        <rect x="150" :y="GROUND + 52" width="210" height="12" />
+        <rect v-for="k in 4" :key="`pl${k}`" :x="150 + k * 48" :y="GROUND + 64" width="8" height="30" />
+      </g>
+      <!-- 갈대 -->
+      <g v-for="g in reeds" :key="`rd${g.i}`" :transform="`translate(${g.x},${g.y})`">
+        <path :d="`M0 0 q${g.b} -20 ${g.b * 1.5} -${g.h}`" :stroke="shade('#6d7f3a')" stroke-width="3" fill="none" stroke-linecap="round" />
+        <ellipse :cx="g.b * 1.5" :cy="-g.h" rx="3" ry="8" :fill="shade('#7a5a3c')" />
+      </g>
+    </template>
+
+    <!-- 숲: 겹겹의 나무, 어두운 바닥, 버섯, 오솔길 -->
+    <template v-else-if="spot.id === 'forest'">
+      <rect x="0" y="0" :width="W" :height="GROUND" :fill="shade('#2c4434')" opacity="0.45" />
+      <g v-for="t in treesBack" :key="`tb${t.i}`" :transform="`translate(${t.x},${GROUND})`">
+        <rect x="-6" y="-70" width="12" height="70" :fill="shade('#3a2c20')" />
+        <polygon :points="`0,${-70 - t.h} ${-t.w},-40 ${t.w},-40`" :fill="shade('#2a4a33')" />
+      </g>
+      <rect x="0" :y="GROUND" :width="W" :height="H - GROUND" :fill="shade('#3f5a36')" />
+      <path :d="`M380 ${H} Q470 ${GROUND + 80} 520 ${GROUND} L560 ${GROUND} Q560 ${GROUND + 80} 640 ${H}Z`" :fill="shade('#6b5a40')" />
+      <g v-for="t in trees" :key="`t${t.i}`" :transform="`translate(${t.x},${GROUND + 30 + t.d})`">
+        <rect x="-10" y="-90" width="20" height="90" :fill="shade('#4a3524')" />
+        <polygon :points="`0,${-90 - t.h} ${-t.w},-60 ${t.w},-60`" :fill="shade('#2f5a3a')" />
+        <polygon :points="`0,${-120 - t.h} ${-t.w * 0.75},-90 ${t.w * 0.75},-90`" :fill="shade('#3a6b45')" />
+      </g>
+      <g v-for="m in mushrooms" :key="`m${m.i}`" :transform="`translate(${m.x},${m.y})`">
+        <rect x="-2" y="-8" width="4" height="8" fill="#e8dcc8" />
+        <path d="M-7 -7 a7 6 0 0 1 14 0Z" :fill="shade('#c0504a')" />
+      </g>
+      <g v-if="night"><circle v-for="f in fireflies" :key="`ff${f.i}`" :cx="f.x" :cy="f.y" r="2.5" fill="#f4f0a0" class="firefly" :style="{ animationDelay: f.delay }" /></g>
+    </template>
+
+    <!-- 시장: 천막 노점, 등불 줄, 돌바닥 -->
+    <template v-else-if="spot.id === 'market'">
+      <g :fill="shade('#6b6258')">
+        <rect v-for="b in buildings" :key="`bd${b.i}`" :x="b.x" :y="GROUND - b.h" :width="b.w" :height="b.h" />
+      </g>
+      <g :fill="night || time.slot === '저녁' ? '#ffd28a' : shade('#3a3a44')">
+        <rect v-for="b in buildings" :key="`wd${b.i}`" :x="b.x + b.w / 2 - 10" :y="GROUND - b.h + 24" width="20" height="24" rx="3" />
+      </g>
+      <rect x="0" :y="GROUND" :width="W" :height="H - GROUND" :fill="shade('#8a7c68')" />
+      <path v-for="k in 12" :key="`cb${k}`" :d="`M0 ${GROUND + k * 15} H${W}`" stroke="#000" stroke-opacity="0.08" />
+      <path :d="`M0 ${GROUND - 150} Q250 ${GROUND - 110} 500 ${GROUND - 150} T1000 ${GROUND - 150}`" stroke="#3a2c20" stroke-width="2" fill="none" />
+      <circle v-for="l in lanterns" :key="`ln${l.i}`" :cx="l.x" :cy="l.y" r="9" :fill="night || time.slot === '저녁' ? '#ffcf86' : shade(l.c)" />
+      <g v-for="(st, i) in stalls" :key="`s${i}`" :transform="`translate(${st.x},${GROUND + 30})`">
+        <rect x="-74" y="-100" width="148" height="100" :fill="shade('#7a5a3c')" />
+        <rect x="-80" y="-56" width="160" height="14" :fill="shade('#5a4030')" />
+        <path d="M-88 -100 L88 -100 L74 -134 L-74 -134Z" :fill="shade(st.c)" />
+        <path d="M-88 -100 q11 12 22 0 q11 12 22 0 q11 12 22 0 q11 12 22 0 q11 12 22 0 q11 12 22 0 q11 12 22 0 q11 12 22 0" :fill="shade(st.c)" />
+        <circle v-for="k in 4" :key="`gd${k}`" :cx="-54 + k * 22" cy="-64" r="8" :fill="shade(st.goods)" />
+      </g>
+    </template>
+
+    <!-- 풀밭: 완만한 언덕, 꽃, 나무 한 그루 -->
     <template v-else>
-      <!-- 아직 단순한 장소: 땅 색과 몇 가지 모양만 (2단계에서 꾸민다) -->
-      <rect x="0" :y="GROUND" :width="W" :height="H - GROUND" :fill="shade(plain.ground)" />
-      <path :d="`M0 ${GROUND}H${W}`" :stroke="shade(plain.line)" stroke-width="4" />
-      <template v-if="spot.id === 'lake'">
-        <ellipse cx="500" :cy="GROUND + 90" rx="420" ry="70" :fill="shade('#4b86b0')" />
-      </template>
-      <template v-else-if="spot.id === 'forest'">
-        <g v-for="t in trees" :key="`t${t.i}`" :transform="`translate(${t.x},${GROUND + 6})`">
-          <rect x="-8" y="-60" width="16" height="60" :fill="shade('#4a3524')" />
-          <polygon :points="`0,${-60 - t.h} ${-t.w},-50 ${t.w},-50`" :fill="shade('#2f5a3a')" />
-        </g>
-      </template>
-      <template v-else-if="spot.id === 'market'">
-        <g v-for="(st, i) in stalls" :key="`s${i}`" :transform="`translate(${st.x},${GROUND})`">
-          <rect x="-70" y="-90" width="140" height="90" :fill="shade('#7a5a3c')" />
-          <path d="M-84 -90 L84 -90 L70 -120 L-70 -120Z" :fill="shade(st.c)" />
-          <rect x="-70" y="-46" width="140" height="10" :fill="shade('#5a4030')" />
-        </g>
-      </template>
-      <template v-else>
-        <g v-for="g in grass" :key="`g${g.i}`" :transform="`translate(${g.x},${g.y})`">
-          <path d="M0 0 l-4 -14 M0 0 l0 -18 M0 0 l5 -13" :stroke="shade('#3f6e34')" stroke-width="3" stroke-linecap="round" />
-        </g>
-      </template>
+      <path :d="hills(GROUND - 30, 50, 2)" :fill="shade('#6f9a52')" />
+      <rect x="0" :y="GROUND" :width="W" :height="H - GROUND" :fill="shade('#5d8a46')" />
+      <g :transform="`translate(840,${GROUND + 20})`">
+        <rect x="-12" y="-120" width="24" height="120" :fill="shade('#5a4030')" />
+        <circle cx="0" cy="-150" r="70" :fill="shade('#3f7a3a')" />
+        <circle cx="-40" cy="-120" r="44" :fill="shade('#4a8a42')" />
+        <circle cx="42" cy="-124" r="46" :fill="shade('#468640')" />
+      </g>
+      <g v-for="g in grass" :key="`g${g.i}`" :transform="`translate(${g.x},${g.y})`">
+        <path d="M0 0 l-4 -14 M0 0 l0 -18 M0 0 l5 -13" :stroke="shade('#3f6e34')" stroke-width="3" stroke-linecap="round" />
+      </g>
+      <g v-for="f in flowers" :key="`fl${f.i}`" :transform="`translate(${f.x},${f.y})`">
+        <circle r="4" :fill="shade(f.c)" /><circle r="1.6" fill="#f4e27a" />
+      </g>
+      <g v-if="!night && time.weather === '맑음'">
+        <path v-for="b in butterflies" :key="`bf${b.i}`" :d="`M${b.x} ${b.y} l-6 -5 l0 10Z M${b.x} ${b.y} l6 -5 l0 10Z`" fill="#fff3c4" class="butterfly" :style="{ animationDelay: b.delay }" />
+      </g>
     </template>
 
     <!-- 비·눈 -->
@@ -121,12 +176,6 @@ const SKY = {
   저녁: ['#d9774f', '#6c5a86'],
   밤: ['#0d1228', '#232a4a'],
 }
-const PLAIN = {
-  meadow: { ground: '#5d8a46', line: '#76a356' },
-  lake: { ground: '#6f8a54', line: '#88a364' },
-  forest: { ground: '#3f5a36', line: '#557546' },
-  market: { ground: '#8a7458', line: '#a08868' },
-}
 // 그때그때 같은 모양이 나오게 고정된 의사 난수
 const seeded = (n, f) => Array.from({ length: n }, (_, i) => f(i, ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1))
 
@@ -148,8 +197,17 @@ export default {
         return { i, x: POOL.cx + Math.cos(a) * (POOL.rx + 18), y: POOL.cy + Math.sin(a) * (POOL.ry + 12), rx: 22 + r * 18, ry: 12 + r * 8, c: r > 0.5 ? '#7d7770' : '#8a847c' }
       }),
       steam: seeded(5, (i, r) => ({ i, x: POOL.cx - 220 + i * 110 + r * 30, delay: `${(r * 3).toFixed(2)}s` })),
-      trees: seeded(9, (i, r) => ({ i, x: 60 + i * 110 + r * 30, h: 70 + r * 60, w: 40 + r * 20 })),
-      stalls: [{ x: 200, c: '#c0504a' }, { x: 500, c: '#4a7fc0' }, { x: 800, c: '#d0a040' }],
+      trees: seeded(6, (i, r) => ({ i, x: i < 3 ? 40 + i * 120 + r * 30 : 640 + (i - 3) * 130 + r * 30, h: 70 + r * 60, w: 46 + r * 20, d: r * 40 })),
+      stalls: [{ x: 190, c: '#c0504a', goods: '#e0a040' }, { x: 810, c: '#4a7fc0', goods: '#8ac060' }],
+      buildings: seeded(6, (i, r) => ({ i, x: i * 170 - 10, w: 150, h: 120 + r * 80 })),
+      lanterns: seeded(9, (i, r) => ({ i, x: 60 + i * 110, y: GROUND - 140 + Math.sin(i) * 6, c: r > 0.5 ? '#c0504a' : '#d0a040' })),
+      treesBack: seeded(14, (i, r) => ({ i, x: i * 75 + r * 20, h: 80 + r * 70, w: 34 + r * 16 })),
+      mushrooms: seeded(8, (i, r) => ({ i, x: 40 + i * 125 + r * 30, y: GROUND + 60 + r * 100 })),
+      fireflies: seeded(14, (i, r) => ({ i, x: (i * 71) % W, y: GROUND - 120 + r * 160, delay: `${(r * 3).toFixed(2)}s` })),
+      ripples: seeded(12, (i, r) => ({ i, x: 80 + i * 75 + r * 20, y: GROUND + 36 + r * 52, w: 20 + r * 30 })),
+      reeds: seeded(12, (i, r) => ({ i, x: i < 6 ? 20 + i * 18 : 880 + (i - 6) * 18, y: GROUND + 40 + r * 20, h: 40 + r * 30, b: r > 0.5 ? 4 : -4 })),
+      flowers: seeded(26, (i, r) => ({ i, x: (i * 41 + r * 30) % W, y: GROUND + 30 + r * (H - GROUND - 40), c: ['#f08ab0', '#fff', '#a08af0'][i % 3] })),
+      butterflies: seeded(3, (i, r) => ({ i, x: 200 + i * 220, y: GROUND - 40 - r * 60, delay: `${(r * 2).toFixed(2)}s` })),
       grass: seeded(30, (i, r) => ({ i, x: (i * 37 + r * 20) % W, y: GROUND + 20 + r * (H - GROUND - 30) })),
     }
   },
@@ -160,7 +218,6 @@ export default {
       const [a, b] = SKY[this.time.slot] ?? SKY.낮
       return this.time.weather === '비' || this.time.weather === '눈' ? [this.dim(a), this.dim(b)] : [a, b]
     },
-    plain() { return PLAIN[this.spot.id] ?? PLAIN.meadow },
     here() { return this.snapshot.chars.filter((c) => c.where === this.spot.id) },
     actors() {
       const list = this.here
@@ -170,7 +227,7 @@ export default {
         const x = W / 2 + (i - (list.length - 1) / 2) * gap
         return {
           id: c.id, short: c.short, activity: c.activity, label: c.activity?.label ?? '외출',
-          x, y: spa ? POOL.cy + 4 : GROUND + 70, inWater: spa,
+          x, y: spa ? POOL.cy + 4 : this.spot.id === 'lake' ? GROUND + 150 : GROUND + 70, inWater: spa,
           sprite: spriteFor(c.id, 'stand', 0), color: CHAR_COLORS[c.id] ?? '#ccc',
           tagW: 16 + c.short.length * 13,
         }
@@ -188,6 +245,15 @@ export default {
     },
   },
   methods: {
+    // 완만한 언덕 실루엣 path (y: 밑선, amp: 높이, n: 봉우리 수)
+    hills(y, amp, n) {
+      let d = `M0 ${y}`
+      for (let k = 0; k < n; k++) {
+        const x0 = (W / n) * k
+        d += ` Q${x0 + W / n / 2} ${y - amp * (k % 2 ? 0.7 : 1.2)} ${x0 + W / n} ${y}`
+      }
+      return `${d} V${GROUND + 2} H0Z`
+    },
     dim(hex) {
       const p = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
       return `rgb(${p.map((v) => Math.round(v * 0.7 + 110 * 0.3)).join(',')})`
