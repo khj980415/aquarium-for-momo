@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { data, clone } from './helpers.js'
 import { createWorld } from '../src/engine/engine.js'
 import { pickConversation, startConversation, recordEpisode, TURN_GAP, SPECIAL_WAIT } from '../src/engine/talk.js'
-import { readRequest, buildPrompt, readTurns, makeDailyCap } from '../api/_lib/special.js'
+import { readRequest, buildPrompt, readGemini, geminiRequest, makeDailyCap, DEFAULT_MODEL } from '../api/_lib/special.js'
 import { createSpecialLines } from '../src/game/specialLines.js'
 import { readFileSync } from 'node:fs'
 
@@ -131,17 +131,46 @@ test('서버: 프롬프트에 두 사람 말투·예시 대사·상황이 들어
   assert.ok(!user.includes('{nickname}'))
 })
 
-test('서버: 응답 꺼내기 — 거절·잘림·첫 화자가 b·모양 틀림은 null', () => {
-  const msg = (text, stop = 'end_turn') => ({ stop_reason: stop, content: [{ type: 'thinking', thinking: '' }, { type: 'text', text }] })
-  const good = JSON.stringify({ turns: [{ speaker: 'a', text: '"……아까는 미안했다."' }, { speaker: 'b', text: '헤헤, 괜찮아!' }] })
-  assert.deepEqual(readTurns(msg(good)), [{ speaker: 'a', text: '……아까는 미안했다.' }, { speaker: 'b', text: '헤헤, 괜찮아!' }])
-  assert.equal(readTurns(msg(good, 'refusal')), null)
-  assert.equal(readTurns(msg(good, 'max_tokens')), null)
-  assert.equal(readTurns(msg('{"turns":[{"speaker":"b","text":"x"},{"speaker":"a","text":"y"}]}')), null)
-  assert.equal(readTurns(msg('not json')), null)
-  const long = readTurns(msg(JSON.stringify({ turns: Array.from({ length: 9 }, (_, i) => ({ speaker: i % 2 ? 'b' : 'a', text: 'ㅋ'.repeat(200) })) })))
+const gem = (text, finishReason = 'STOP') => ({ candidates: [{ finishReason, content: { role: 'model', parts: [{ text }] } }] })
+const GOOD = JSON.stringify({ turns: [{ speaker: 'a', text: '"……아까는 미안했다."' }, { speaker: 'b', text: '헤헤, 괜찮아!' }] })
+
+test('서버: Gemini 응답 꺼내기 — 차단·잘림·첫 화자가 b·모양 틀림은 null', () => {
+  assert.deepEqual(readGemini(gem(GOOD)), [{ speaker: 'a', text: '……아까는 미안했다.' }, { speaker: 'b', text: '헤헤, 괜찮아!' }])
+  assert.deepEqual(readGemini(gem('```json\n' + GOOD + '\n```'))?.length, 2, '코드 블록으로 감싸도')
+  assert.equal(readGemini(gem(GOOD, 'SAFETY')), null)
+  assert.equal(readGemini(gem(GOOD, 'MAX_TOKENS')), null)
+  assert.equal(readGemini({ promptFeedback: { blockReason: 'SAFETY' } }), null)
+  assert.equal(readGemini(gem('{"turns":[{"speaker":"b","text":"x"},{"speaker":"a","text":"y"}]}')), null)
+  assert.equal(readGemini(gem('not json')), null)
+  const long = readGemini(gem(JSON.stringify({ turns: Array.from({ length: 9 }, (_, i) => ({ speaker: i % 2 ? 'b' : 'a', text: 'ㅋ'.repeat(200) })) })))
   assert.equal(long.length, 4)
   assert.equal(long[0].text.length, 60)
+})
+
+test('서버: Gemini 요청 — 키는 헤더로, 주소에는 모델만', () => {
+  const { url, init } = geminiRequest({ system: 'S', user: 'U' }, { key: 'k123' })
+  assert.equal(url, `https://generativelanguage.googleapis.com/v1beta/models/${DEFAULT_MODEL}:generateContent`)
+  assert.ok(!url.includes('k123'))
+  assert.equal(init.headers['x-goog-api-key'], 'k123')
+  const b = JSON.parse(init.body)
+  assert.equal(b.systemInstruction.parts[0].text, 'S')
+  assert.equal(b.generationConfig.responseMimeType, 'application/json')
+})
+
+test('서버: 키가 있으면 Gemini 를 불러 턴을 돌려주고, 실패하면 204', async () => {
+  const saved = process.env.GEMINI_API_KEY
+  process.env.GEMINI_API_KEY = 'test-key'
+  const { POST } = await import('../api/line.js')
+  const call = (fetchImpl) => POST(new Request('http://x/api/line', { method: 'POST', body: JSON.stringify(okBody) }), { fetchImpl })
+  let seen
+  const ok = await call(async (url, init) => { seen = { url, init }; return new Response(JSON.stringify(gem(GOOD)), { status: 200 }) })
+  assert.equal(ok.status, 200)
+  assert.equal((await ok.json()).turns.length, 2)
+  assert.ok(JSON.parse(seen.init.body).systemInstruction.parts[0].text.includes('## 산크레드'))
+  assert.equal((await call(async () => new Response('{"error":{}}', { status: 429 }))).status, 204)
+  assert.equal((await call(async () => { throw new Error('network') })).status, 204)
+  assert.equal((await POST(new Request('http://x/api/line', { method: 'POST', body: '{"conv":"nope"}' }))).status, 400)
+  if (saved == null) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = saved
 })
 
 test('서버: 하루 상한은 날이 바뀌면 다시 센다', () => {
@@ -153,12 +182,12 @@ test('서버: 하루 상한은 날이 바뀌면 다시 센다', () => {
 })
 
 test('서버: 키가 없으면 204 (게임은 정해 둔 대사로)', async () => {
-  const saved = process.env.ANTHROPIC_API_KEY
-  delete process.env.ANTHROPIC_API_KEY
+  const saved = process.env.GEMINI_API_KEY
+  delete process.env.GEMINI_API_KEY
   const { POST } = await import('../api/line.js')
   const res = await POST(new Request('http://x/api/line', { method: 'POST', body: JSON.stringify(okBody) }))
   assert.equal(res.status, 204)
-  if (saved != null) process.env.ANTHROPIC_API_KEY = saved
+  if (saved != null) process.env.GEMINI_API_KEY = saved
 })
 
 // ─── 브라우저 쪽 (src/game/specialLines.js) ───

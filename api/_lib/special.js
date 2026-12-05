@@ -1,9 +1,10 @@
-// 특별한 순간 AI 대사 — 요청 검사 · 프롬프트 만들기 · 응답 꺼내기. 네트워크를 모르는 순수 함수만 둔다 (테스트용).
+// 특별한 순간 AI 대사 (Gemini) — 요청 검사 · 프롬프트 만들기 · 응답 꺼내기. 네트워크를 모르는 순수 함수만 둔다 (테스트용).
 //
 // 게임은 "누가·무슨 일·분위기" 만 보낸다. 문장(프롬프트)은 여기서 데이터 파일로 만든다.
 // 그래서 이 주소를 아무나 불러도 이 집 캐릭터 대사 말고는 만들 수 없다.
 
-export const MODEL = 'claude-haiku-5-5' // 가장 저렴한 모델 (입력 $0.10 · 출력 $0.50 / 100만 토큰)
+// Google Gemini API 무료 등급. Flash-Lite 는 무료로 하루 500번 (Flash 는 20번). GEMINI_MODEL 환경 변수로 바꿀 수 있다
+export const DEFAULT_MODEL = 'gemini-3.5-flash-lite'
 export const MAX_TURNS = 4
 export const MAX_CHARS = 60
 
@@ -100,6 +101,7 @@ export function buildPrompt(req, data, voices) {
       '- 이름표나 따옴표, 서술은 붙이지 않는다. 대사만.',
       '- 캐릭터 말투를 꼭 지킨다. 아래 예시 대사와 결이 같되 그대로 베끼지 않는다.',
       '- 잔잔하고 다정한 일상 분위기. 새로운 큰 사건이나 설정을 지어내지 않는다.',
+      '- 답은 JSON 하나만: {"turns":[{"speaker":"a","text":"…"},{"speaker":"b","text":"…"}]}',
     ].join('\n'),
   ].join('\n\n')
 
@@ -123,30 +125,49 @@ export function buildPrompt(req, data, voices) {
   return { system, user }
 }
 
-/** 구조화 출력 스키마 */
+/** Gemini 구조화 출력 스키마 (OpenAPI 형식) */
 export const TURNS_SCHEMA = {
-  type: 'object',
+  type: 'OBJECT',
   properties: {
     turns: {
-      type: 'array',
+      type: 'ARRAY',
       items: {
-        type: 'object',
-        properties: { speaker: { type: 'string', enum: ['a', 'b'] }, text: { type: 'string' } },
+        type: 'OBJECT',
+        properties: { speaker: { type: 'STRING', enum: ['a', 'b'] }, text: { type: 'STRING' } },
         required: ['speaker', 'text'],
-        additionalProperties: false,
       },
     },
   },
   required: ['turns'],
-  additionalProperties: false,
 }
 
-/** API 응답 → [{ speaker, text }] | null. 거절·잘림·모양이 틀리면 null */
-export function readTurns(message) {
-  if (!message || message.stop_reason !== 'end_turn') return null
-  const text = (message.content ?? []).filter((b) => b.type === 'text').map((b) => b.text).join('')
+/** generateContent 요청 → { url, init }. 키는 헤더로만 보낸다 */
+export function geminiRequest({ system, user }, { key, model = DEFAULT_MODEL }) {
+  return {
+    url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    init: {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: user }] }],
+        generationConfig: { responseMimeType: 'application/json', responseSchema: TURNS_SCHEMA, maxOutputTokens: 600, temperature: 1 },
+      }),
+    },
+  }
+}
+
+/** Gemini 응답 JSON → [{ speaker, text }] | null. 차단·잘림·모양이 틀리면 null */
+export function readGemini(res) {
+  const cand = res?.candidates?.[0]
+  if (!cand || cand.finishReason !== 'STOP') return null
+  return readTurnsText((cand.content?.parts ?? []).map((p) => p.text ?? '').join(''))
+}
+
+/** 모델이 쓴 JSON 글 → [{ speaker, text }] | null */
+export function readTurnsText(text) {
   let parsed
-  try { parsed = JSON.parse(text) } catch { return null }
+  try { parsed = JSON.parse(String(text).trim().replace(/^```(?:json)?\s*|\s*```$/g, '')) } catch { return null }
   const turns = []
   for (const t of (parsed?.turns ?? []).slice(0, MAX_TURNS)) {
     if (t?.speaker !== 'a' && t?.speaker !== 'b') return null
@@ -158,7 +179,7 @@ export function readTurns(message) {
   return turns
 }
 
-/** 하루 호출 상한 (서버 인스턴스 안에서만 센다. 확실한 상한은 Anthropic 콘솔의 월 사용 한도) */
+/** 하루 호출 상한 (서버 인스턴스 안에서만 센다. 무료 등급이라 Google 쪽 하루 한도를 넘으면 429 로 막힐 뿐 돈은 안 나간다) */
 export function makeDailyCap(limit, now = () => Date.now()) {
   let day = null
   let used = 0
