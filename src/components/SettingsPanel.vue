@@ -98,7 +98,6 @@ export default {
       confirmReset: false,
       confirmImport: false,
       viewGroups: [
-        { key: 'theme', label: '집 모양', options: [{ v: 'stone', label: '돌집' }, { v: 'wood', label: '나무집' }] },
         { key: 'ui', label: '화면 색', options: [{ v: 'dark', label: '어둡게' }, { v: 'light', label: '밝게' }] },
         { key: 'bubbles', label: '말풍선', options: [{ v: 'off', label: '끄기' }, { v: 'few', label: '적게' }, { v: 'normal', label: '보통' }, { v: 'many', label: '많이' }],
           hint: '적게는 한 번에 하나만, 말없는 몸짓은 빼고 띄워요.' },

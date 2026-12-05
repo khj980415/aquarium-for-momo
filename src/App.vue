@@ -25,7 +25,7 @@
         </button>
       </nav>
       <StoneStage v-if="view === 'home'" :ui-scale="uiScale" :snapshot="snapshot" :positions="positions" :bubbles="bubbles" :reduced-motion="calm"
-                  :room-labels="roomLabels" :theme="settings.theme" :name-tags="settings.nameTags" :selected-id="selectedId"
+                  :room-labels="roomLabels" :name-tags="settings.nameTags" :selected-id="selectedId"
                   @select="selectedId = $event" />
       <OutsideStage v-else-if="viewSpot" :spot="viewSpot" :snapshot="snapshot" :ui-scale="uiScale" :reduced-motion="calm" :bubbles="bubbles"
                     @select="selectedId = $event" />
