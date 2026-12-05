@@ -47,7 +47,7 @@ async function notion(path, body, method = 'POST') {
       method,
       headers: { Authorization: `Bearer ${token}`, 'Notion-Version': NOTION_VERSION, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
-    })
+    }).catch((e) => die(`노션에 접속하지 못했습니다: ${e.cause?.message ?? e.message}`))
     if (res.status === 429 && attempt < 5) {
       await sleep(Number(res.headers.get('retry-after') ?? 1) * 1000)
       continue
