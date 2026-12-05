@@ -1,8 +1,9 @@
 <template>
   <div class="card-wrap" @click.self="$emit('close')">
     <article class="card" role="dialog" aria-modal="false" :aria-label="`${c.short} 상태`" :style="{ '--who': color }">
-      <header>
-        <span class="swatch" aria-hidden="true"></span>
+      <header :class="{ 'has-portrait': portrait }">
+        <img v-if="portrait" class="portrait" :src="portrait" alt="" width="128" height="128" @error="portraitBroken = true">
+        <span v-else class="swatch" aria-hidden="true"></span>
         <div>
           <h2>{{ c.name }}</h2>
           <p class="mood">기분 <strong>{{ c.mood }}</strong></p>
@@ -53,7 +54,7 @@
 </template>
 
 <script>
-import { CHAR_COLORS } from '../sprites.js'
+import { CHAR_COLORS, portraitPath } from '../sprites.js'
 import GiftIcon from './GiftIcon.vue'
 import { giftById, GIFT_IDS } from '../stage/gifts.js'
 
@@ -62,11 +63,12 @@ export default {
   components: { GiftIcon },
   props: { c: { type: Object, required: true } },
   emits: ['close', 'touch'],
-  data: () => ({ giftPick: null, giftTotal: GIFT_IDS.length }),
+  data: () => ({ portraitBroken: false, giftPick: null, giftTotal: GIFT_IDS.length }),
   computed: {
     gifts() { return this.c.giftsGot ?? [] },
     picked() { return this.gifts.find((g) => g.id === this.giftPick) ?? null },
     color() { return CHAR_COLORS[this.c.id] ?? '#e8e2d8' },
+    portrait() { return this.portraitBroken ? null : portraitPath(this.c.id) },
     doing() {
       const c = this.c
       if (c.node === 'outside') return `지금 밖에 나가 있다 (${c.activity?.label ?? '외출'})`

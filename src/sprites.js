@@ -20,6 +20,11 @@ export function spriteFor(id, pose, frame) {
   return poses.includes(name) ? spritePath(id, name) : poses.includes('stand') ? spritePath(id, 'stand') : null
 }
 
+// 정보창 초상화: public/portraits/{id}.png (128×128). 생기면 여기에 id를 적는다.
+// 없는 캐릭터는 정보창에서 색 사각형으로 대신한다.
+export const PORTRAITS = ['khice', 'tei']
+export const portraitPath = (id) => (PORTRAITS.includes(id) ? `portraits/${id}.png` : null)
+
 // 그림이 없는 동안 쓰는 캐릭터 색 (무대에서 가장 채도가 높게)
 export const CHAR_COLORS = {
   khice: '#ff8a3d',

@@ -373,7 +373,19 @@ button { font: inherit; color: inherit; }
   box-shadow: inset 0 6px 0 var(--who), px-ring(#2a1d12, 4px), 0 12px 40px rgba(0, 0, 0, 0.45);
   .swatch { border-radius: 0; box-shadow: px-ring(#2a1d12, 2px); }
   .x { @include px-paper-btn; width: 40px; height: 40px; font-size: 22px; margin: 3px 3px 3px auto; }
+  // 초상화: 128×128 원본 그대로(픽셀 1:1), 캐릭터 색을 옅게 깐 액자
+  header.has-portrait { align-items: flex-end; gap: 14px; }
+  header.has-portrait .x { align-self: flex-start; }
+  .portrait {
+    flex: none; width: 128px; height: 128px; margin: 4px; image-rendering: pixelated;
+    background: linear-gradient(color-mix(in srgb, var(--who) 22%, #efe6d4), #efe6d4);
+    box-shadow: px-ring(#2a1d12, 3px);
+  }
+  header.has-portrait h2 { font-size: 26px; }
+  header.has-portrait > div { padding-bottom: 6px; }
 }
+// 좁은 화면에선 96px로 줄여 카드 폭을 확보
+@media (max-width: 380px) { .card .portrait { width: 96px; height: 96px; } }
 .bar { height: 12px; border-radius: 0; box-shadow: px-ring(#6a5440, 2px); margin: 2px 0; }
 .bar span { border-radius: 0; background-image: repeating-linear-gradient(90deg, transparent 0 10px, rgba(0, 0, 0, 0.12) 10px 12px); }
 .rels .label { border-radius: 0; box-shadow: px-ring(#cbbba2, 2px); margin: 2px; }
