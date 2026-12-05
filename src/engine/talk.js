@@ -131,7 +131,9 @@ export function pickConversation(w, initiator, target, idef, outcome, slot) {
     ;(episode ? recall : plain).push({ conv, ...cast, episode })
   }
   if (recall.length && w.rng.chance(RECALL_CHANCE)) return w.rng.weighted(recall, (x) => x.conv.weight ?? 1)
-  if (plain.length && w.rng.chance(chance)) return w.rng.weighted(plain, (x) => x.conv.weight ?? 1)
+  // 대화마다 chance 로 따로 정할 수 있다 (예: 테이·키체 대화는 더 자주). 후보 중 가장 높은 것을 쓴다
+  const p = Math.max(...plain.map((x) => x.conv.chance ?? chance))
+  if (plain.length && w.rng.chance(p)) return w.rng.weighted(plain, (x) => x.conv.weight ?? 1)
   return null
 }
 
@@ -139,7 +141,7 @@ export function pickConversation(w, initiator, target, idef, outcome, slot) {
 
 /** 일화를 꺼내는 대화가 특별한 순간. 대화 정의에 special: false 면 뺀다 */
 // 일화가 없는 평범한 대화도 이 짝이면 가끔 AI 대사로 (마: 테이·키체는 다른 조합보다 아주 조금 더)
-export const AI_PAIR_BONUS = { 'khice+tei': 0.5 }
+export const AI_PAIR_BONUS = { 'khice+tei': 0.2 }
 const pairKey = (a, b) => [a, b].sort().join('+')
 
 /**

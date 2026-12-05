@@ -231,7 +231,7 @@ test('브라우저: 꺼 두었거나 하루 상한이면 부르지 않는다, �
   assert.equal(hook({ id: 3 }), false, '상한 1')
 })
 
-test('테이·키체는 일화가 없는 평범한 대화도 절반은 AI 대사를 부른다, 다른 짝은 안 부른다', async () => {
+test('테이·키체는 일화가 없는 평범한 대화도 가끔 AI 대사를 부른다, 다른 짝은 안 부른다', async () => {
   const { isSpecial, AI_PAIR_BONUS } = await import('../src/engine/talk.js')
   const conv = { id: 'x' }
   const kt = { conv, episode: null, a: { id: 'tei' }, b: { id: 'khice' } }
