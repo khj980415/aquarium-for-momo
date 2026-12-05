@@ -18,6 +18,11 @@
         <path d="M0 0H120M0 18H120M70 0V18" stroke="#2a1608" stroke-opacity="0.22" stroke-width="1.2" fill="none" />
         <path d="M14 7q10 -3 22 0" stroke="#2a1608" stroke-opacity="0.1" fill="none" />
       </pattern>
+      <clipPath id="attic-clip"><polygon :points="atticPoints" /></clipPath>
+      <!-- 나무집 테마: 돌방 그림을 나무색으로 물들인다 -->
+      <filter id="wood-tone" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="0.62 0.3 0.08 0 0.04  0.42 0.36 0.06 0 0.01  0.26 0.2 0.08 0 0  0 0 0 1 0" />
+      </filter>
       <clipPath id="house"><rect x="40" y="70" width="920" height="530" /><polygon :points="atticPoints" /></clipPath>
     </defs>
 
@@ -38,6 +43,8 @@
     <!-- 다락방 (지붕 밑 공간) -->
     <polygon :points="atticPoints" :fill="roomFill('attic')" />
     <polygon :points="atticPoints" :fill="pal.texture" />
+    <image v-if="pixelRooms" :href="'bg/house/attic.png'" :x="ROOMS.attic.x" :y="ROOMS.attic.y" :width="ROOMS.attic.w" :height="ROOMS.attic.h"
+           preserveAspectRatio="none" class="pixel" clip-path="url(#attic-clip)" :filter="woodFilter" />
     <text :x="ROOMS.attic.x + 10" :y="ROOMS.attic.y + 20" class="room-label" :style="{ fontSize: `${15 * uiScale}px` }">{{ roomLabels.attic }}</text>
 
     <!-- 벽 · 방 -->
@@ -45,6 +52,9 @@
     <g v-for="(r, id) in boxRooms" :key="id">
       <rect :x="r.x" :y="r.y" :width="r.w" :height="r.h" :fill="roomFill(id)" />
       <rect :x="r.x" :y="r.y" :width="r.w" :height="r.h" :fill="pal.texture" />
+      <!-- 방 그림 (PixelLab 픽셀아트, 방 크기 그대로 1:1) -->
+      <image v-if="pixelRooms" :href="`bg/house/${id}.png`" :x="r.x" :y="r.y" :width="r.w" :height="r.h"
+             preserveAspectRatio="none" class="pixel" :filter="woodFilter" />
       <text :x="r.x + 10" :y="r.y + 20" class="room-label" :style="{ fontSize: `${15 * uiScale}px` }">{{ roomLabels[id] }}</text>
     </g>
     <!-- 계단실 -->
@@ -56,14 +66,14 @@
     <rect v-for="y in [240, 420, 600]" :key="y" x="34" :y="y" width="932" height="10" :fill="pal.slab" />
     <rect :x="ROOMS.attic.x - 6" y="60" :width="ROOMS.attic.w + 12" height="10" :fill="pal.slab" />
 
-    <!-- 장식 창문 -->
-    <g v-for="dw in DECOR_WINDOWS" :key="dw.room">
+    <!-- 장식 창문 (방 그림이 없을 때만: 그림 안에 창문·가구가 들어 있다) -->
+    <g v-for="dw in pixelRooms ? [] : DECOR_WINDOWS" :key="dw.room">
       <rect :x="dw.x - 24" :y="ROOMS[dw.room].y + 34" width="48" height="52" rx="22" fill="#2a2724" />
       <rect :x="dw.x - 19" :y="ROOMS[dw.room].y + 39" width="38" height="42" rx="18" :fill="windowFill" />
     </g>
 
     <!-- 가구 -->
-    <g v-for="o in furniture" :key="o.key" :transform="`translate(${o.x},${o.fy})`">
+    <g v-for="o in pixelRooms ? [] : furniture" :key="o.key" :transform="`translate(${o.x},${o.fy})`">
       <template v-if="o.kind === 'bed'">
         <rect :x="-o.w / 2" y="-30" :width="o.w" height="22" rx="4" fill="#6d5a48" />
         <rect :x="-o.w / 2 + 4" y="-38" :width="o.w - 8" height="12" rx="5" fill="#cfc6b8" />
@@ -205,6 +215,8 @@ import { ICON_TEXT } from '../stage/icons.js'
 import { placeBubbles } from '../stage/overlap.js'
 import { CHAR_COLORS, spriteFor } from '../sprites.js'
 
+// 방 그림을 쓸지 (public/bg/house/<방 id>.png). false 면 예전 SVG 가구로 그린다
+const PIXEL_ROOMS = true
 const SKY = {
   아침: ['#f2c98f', '#a9c7d6'],
   낮: ['#7fb0d6', '#bcd6e4'],
@@ -265,6 +277,8 @@ export default {
   },
   computed: {
     time() { return this.snapshot.time },
+    pixelRooms() { return PIXEL_ROOMS },
+    woodFilter() { return this.theme === 'wood' ? 'url(#wood-tone)' : null },
     pal() { return THEMES[this.theme] ?? THEMES.stone },
     // 다락방은 지붕 모양을 따른 오각형으로 그린다 (지붕선에서 12px 안쪽)
     atticPoints() {
@@ -387,6 +401,7 @@ export default {
 
 <style scoped lang="scss">
 .stage { display: block; width: 100%; height: 100%; }
+.pixel { image-rendering: pixelated; }
 .room-label { font: 15px 'Gowun Dodum', sans-serif; fill: #e9e1d4; opacity: 0.55; }
 .stairs { fill: none; stroke: #6e675f; stroke-width: 4; }
 .ladder { stroke-dasharray: 6 3; }
