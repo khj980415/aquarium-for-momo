@@ -230,3 +230,16 @@ test('브라우저: 꺼 두었거나 하루 상한이면 부르지 않는다, �
   assert.deepEqual(w.got, [[2, null]])
   assert.equal(hook({ id: 3 }), false, '상한 1')
 })
+
+test('테이·키체는 일화가 없는 평범한 대화도 절반은 AI 대사를 부른다, 다른 짝은 안 부른다', async () => {
+  const { isSpecial, AI_PAIR_BONUS } = await import('../src/engine/talk.js')
+  const conv = { id: 'x' }
+  const kt = { conv, episode: null, a: { id: 'tei' }, b: { id: 'khice' } }
+  const other = { conv, episode: null, a: { id: 'momo' }, b: { id: 'thancred' } }
+  const rate = (req) => Array.from({ length: 100 }, (_, r) => isSpecial(req, r)).filter(Boolean).length
+  assert.equal(rate(kt), AI_PAIR_BONUS['khice+tei'] * 100)
+  assert.equal(rate({ ...kt, a: kt.b, b: kt.a }), rate(kt), '순서 상관없음')
+  assert.equal(rate(other), 0)
+  assert.equal(rate({ ...other, episode: { kind: 'gift' } }), 100, '일화는 늘')
+  assert.equal(rate({ ...kt, conv: { id: 'x', special: false } }), 0)
+})
