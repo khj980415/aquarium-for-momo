@@ -71,7 +71,7 @@
             <li>기획 · 캐릭터 · 대사 설정: 만든 이</li>
             <li>캐릭터 그림: 만든 이의 원본 낙서를 바탕으로 한 픽셀 스프라이트</li>
             <li>코드 · 시뮬레이션: Claude (Anthropic)</li>
-            <li>글꼴: Gowun Batang, Gowun Dodum (SIL Open Font License)</li>
+            <li>글꼴: Gowun Batang, Gowun Dodum, 갈무리 Galmuri (SIL Open Font License)</li>
           </ul>
         </div>
       </div>

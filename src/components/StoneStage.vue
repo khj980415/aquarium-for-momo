@@ -222,26 +222,20 @@
       </g>
       <!-- 이름표 -->
       <g v-if="nameTags === 'always' || c.id === selectedId" :transform="`translate(0,${(c.pose === 'lie' ? 16 : 18) * uiScale}) scale(${uiScale})`">
-        <rect :x="-c.tagW / 2" y="-12" :width="c.tagW" height="18" rx="9" fill="#14110f" opacity="0.78" />
-        <text x="0" y="2" class="tag" text-anchor="middle">{{ c.short }}</text>
+        <PixelBubble :w="c.tagW" :h="20" :lines="[c.short]" variant="tag" :tail-on="false" transform="translate(0,8)" />
       </g>
       <!-- 아이콘 풍선 -->
       <g v-if="c.icon && !c.bubble" :transform="`translate(${c.pose === 'lie' ? 18 : 0},${-c.h - 18 * uiScale}) scale(${uiScale})`" class="icon-bubble">
-        <rect :x="-c.iconW / 2" y="-13" :width="c.iconW" height="22" rx="11" fill="#f4efe6" />
-        <path d="M-4 9L0 15L4 9Z" fill="#f4efe6" />
-        <text x="0" y="3" text-anchor="middle" class="icon-text">{{ c.icon }}</text>
+        <PixelBubble :w="c.iconW" :h="22" :lines="[c.icon]" :tx="0" :ty="6" :base="0" transform="translate(0,7)" />
       </g>
     </g>
 
     <!-- 말풍선: 캐릭터보다 위에 그리고, 서로 겹치면 위로 쌓는다 (꼬리는 말하는 사람 머리로) -->
     <!-- 꼬리를 먼저 다 그려서, 위로 쌓인 풍선의 긴 꼬리가 아래 풍선 글자를 가리지 않게 한다 -->
-    <path v-for="b in bubbleLayer" :key="`t-${b.id}`" :d="b.tail" fill="#fffaf0" class="speech"
-          :transform="`translate(${b.x},${b.bottom}) scale(${uiScale})`" />
-    <g v-for="b in bubbleLayer" :key="`b-${b.id}`" :transform="`translate(${b.x},${b.bottom}) scale(${uiScale})`" class="speech">
-      <rect :x="-b.w / 2" :y="-b.h" :width="b.w" :height="b.h" rx="10" fill="#fffaf0" :stroke="b.lift > 0 ? '#5a4a3c' : 'none'" stroke-opacity="0.35" />
-      <text v-for="(ln, i) in b.lines" :key="i" x="0" :y="-b.h + 20 + i * 18" text-anchor="middle"
-            class="speech-text" :class="b.style">{{ ln }}</text>
-    </g>
+    <PixelBubble v-for="b in bubbleLayer" :key="`t-${b.id}`" part="tail" v-bind="b.px"
+                 :transform="`translate(${b.x},${b.bottom}) scale(${uiScale})`" class="speech" />
+    <PixelBubble v-for="b in bubbleLayer" :key="`b-${b.id}`" part="body" v-bind="b.px" :lines="b.lines" :style-name="b.style"
+                 :transform="`translate(${b.x},${b.bottom}) scale(${uiScale})`" class="speech" />
   </svg>
 </template>
 
@@ -249,6 +243,7 @@
 import { STAGE, STAIR, GROUND_Y, ROOMS, OBJECTS, DECOR_WINDOWS, BASEMENT, ROOF_PEAK, floorY } from '../stage/layout.js'
 import { ICON_TEXT } from '../stage/icons.js'
 import { placeBubbles } from '../stage/overlap.js'
+import PixelBubble, { bubbleSize } from './PixelBubble.vue'
 import { CHAR_COLORS, spriteFor } from '../sprites.js'
 
 // 방 그림을 쓸지 (public/bg/house/<방 id>.png). false 면 예전 SVG 가구로 그린다
@@ -299,6 +294,7 @@ function wrap(text, max = 16) {
 
 export default {
   name: 'StoneStage',
+  components: { PixelBubble },
   props: {
     snapshot: { type: Object, required: true },
     positions: { type: Object, required: true },
@@ -388,7 +384,7 @@ export default {
         const ty = b.lift / s + 9
         const base = Math.min(Math.max(tx, -w / 2 + 12), w / 2 - 12)
         return { id: b.id, x: b.x, bottom: b.bottom, lift: b.lift, w, h, lines: b.bubble.lines, style: b.bubble.style,
-          tail: `M${base - 6} -1L${tx} ${ty}L${base + 6} -1Z` }
+          px: { w, h, tx, ty, base } }
       })
     },
     actors() {
@@ -411,8 +407,8 @@ export default {
           if (b) {
             const text = b.style === 'gesture' ? `(${b.text})` : b.text
             const lines = wrap(text)
-            const w = Math.max(44, Math.max(...lines.map((l) => l.length)) * 14 + 22)
-            bubble = { lines, w, h: lines.length * 18 + 14, style: b.style }
+            const { w, h } = bubbleSize(lines)
+            bubble = { lines, w, h, style: b.style }
           }
           const fidget = c.idleMotionMul ?? 1
           return {
@@ -420,8 +416,8 @@ export default {
             box, h, eye, color: CHAR_COLORS[c.id] ?? '#e8e2d8',
             sprite,
             label: c.asleep ? '자는 중' : a?.label ?? '쉬는 중',
-            icon, iconW: icon ? Math.max(28, icon.length * 14 + 14) : 0,
-            tagW: c.short.length * 14 + 18,
+            icon, iconW: icon ? Math.max(28, [...icon].length * 12 + 16) : 0,
+            tagW: c.short.length * 12 + 18,
             bubble,
             breath: `${(3.2 / fidget).toFixed(2)}s`,
           }

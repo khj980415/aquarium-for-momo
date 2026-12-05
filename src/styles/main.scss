@@ -5,6 +5,11 @@
    TYPE   Gowun Batang (제목) + Gowun Dodum (본문)
    LAYOUT PC [무대 70% | 기록 30%], 모바일 [무대] + 아래에서 끌어올리는 기록 시트 */
 
+// 픽셀 글꼴: 갈무리11 (SIL OFL, public/fonts). 12px 의 정수배에서 가장 또렷하다
+@font-face { font-family: 'Galmuri11'; src: url('/fonts/Galmuri11.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Galmuri11'; src: url('/fonts/Galmuri11-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+$px-font: 'Galmuri11', 'Gowun Dodum', sans-serif;
+
 $stone-base: #5b5650;
 // 화면 색은 설정(어둡게/밝게)에 따라 바뀌므로 CSS 변수로 둔다. 카드·모달의 종이색은 고정
 $bg: var(--bg);
@@ -78,22 +83,45 @@ button { font: inherit; color: inherit; }
 }
 .outside-note { left: max(20px, 2vw); bottom: 18px; color: $ink; }
 // 장소 탭: 무대 위쪽 왼편. 사람이 있는 장소에 숫자 점
+// 픽셀 UI: 모서리를 한 칸씩 깎은 네모. --px = 한 칸 크기. box-shadow 4방향으로 계단 테두리를 만든다
+@mixin px-box($fill, $line, $px: 3px) {
+  background: $fill;
+  box-shadow: 0 (-$px) 0 0 $line, 0 $px 0 0 $line, (-$px) 0 0 0 $line, $px 0 0 0 $line;
+}
 .place-tabs {
-  position: absolute; left: max(14px, 1.5vw); top: 6px; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px;
-  padding: 4px; border-radius: 999px; background: var(--note-bg);
+  position: absolute; left: max(17px, 1.5vw); top: 9px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px;
+  padding: 5px; border-radius: 0;
+  @include px-box(#2b1e16, #120b07);
+  // 위쪽 빛 한 줄, 아래 그늘 한 줄 (나무 판자 느낌)
+  background-image: linear-gradient(#4a3526 0 3px, transparent 3px calc(100% - 3px), #1c130d calc(100% - 3px));
+  font-family: $px-font;
   button {
-    min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; cursor: pointer;
-    color: $ink-dim; font-size: 14px; display: inline-flex; align-items: center; gap: 6px;
-    &:hover { color: $ink; }
-    &.on { background: $lamp; color: var(--on-lamp); }
-    &:focus-visible { outline: 2px solid $lamp; outline-offset: 2px; }
+    position: relative; min-height: 32px; padding: 0 12px 3px; border: 0; border-radius: 0; cursor: pointer;
+    color: #d9c6a8; font: 12px/1 $px-font; display: inline-flex; align-items: center; gap: 6px;
+    background: #3b2a1e;
+    box-shadow: inset 0 -3px 0 #24180f, inset 0 3px 0 #4f3a2a;
+    -webkit-font-smoothing: none; font-smooth: never;
+    &:hover { color: #fff3dc; background: #47331f; }
+    &.on {
+      color: #2a1a0c; background: #ffc478;
+      box-shadow: inset 0 -3px 0 #d98f3c, inset 0 3px 0 #ffe2ad, 0 -3px 0 0 #120b07, 0 3px 0 0 #120b07, -3px 0 0 0 #120b07, 3px 0 0 0 #120b07;
+      z-index: 1;
+    }
+    &:focus-visible { outline: 3px solid #ffe2ad; outline-offset: 3px; }
   }
   .dot {
-    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #e0574a; color: #fff;
-    font-size: 11px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
+    min-width: 15px; height: 15px; padding: 0 3px; border-radius: 0; background: #d8483a; color: #fff;
+    font: 700 12px/15px $px-font; text-align: center; font-variant-numeric: tabular-nums;
+    box-shadow: 0 -2px 0 0 #6e1a12, 0 2px 0 0 #6e1a12, -2px 0 0 0 #6e1a12, 2px 0 0 0 #6e1a12;
   }
-  .on .dot { background: rgba(0, 0, 0, 0.35); }
+  .on .dot { background: #8a3a1c; box-shadow: 0 -2px 0 0 #5a2410, 0 2px 0 0 #5a2410, -2px 0 0 0 #5a2410, 2px 0 0 0 #5a2410; }
 }
+// 말풍선 글자 (PixelBubble.vue)
+.px-bubble-text { font: 12px $px-font; fill: #2a1c14; }
+.px-bubble-text.gesture { fill: #6a5442; }
+.px-bubble-text.silent { fill: #6a5442; letter-spacing: 0.1em; }
+.px-bubble-text.tag { fill: #f3e4c8; }
+.actor:focus-visible .px-bubble-text.tag { fill: #ffd28a; }
 .outside-stage {
   .no-pointer { pointer-events: none; }
   .steam path { animation: steam-rise 4s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom; }
@@ -284,7 +312,7 @@ button { font: inherit; color: inherit; }
   .stage-wrap { display: block; overflow-x: auto; overflow-y: hidden; padding: 4px 0 8px; scrollbar-width: thin; }
   .stage-wrap .stage { height: 100%; width: auto; aspect-ratio: 1000 / 790; max-height: none; min-height: 360px; margin: 0; }
   .outside-note { position: sticky; left: 12px; bottom: auto; display: inline-block; margin: 6px 12px 0; }
-  .place-tabs { position: sticky; left: 0; top: 0; margin: 6px 8px 0; border-radius: 16px; button { min-height: 32px; padding: 0 10px; font-size: 13px; } }
+  .place-tabs { position: sticky; left: 0; top: 0; margin: 9px 11px 0; button { min-height: 30px; padding: 0 9px 3px; } }
   .paused-note { position: fixed; top: auto; bottom: 90px; right: 12px; }
   .build-note { position: fixed; right: 10px; bottom: 68px; font-size: 10px; }
 }
