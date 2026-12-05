@@ -100,22 +100,17 @@
 
     <!-- 이름표 -->
     <g v-for="c in actors" :key="`tag-${c.id}`" :transform="`translate(${c.x},${c.y + 22 * uiScale}) scale(${uiScale})`" class="no-pointer">
-      <rect :x="-c.tagW / 2" y="-12" :width="c.tagW" height="18" rx="9" fill="#14110f" opacity="0.78" />
-      <text x="0" y="2" class="tag" text-anchor="middle">{{ c.short }}</text>
+      <PixelBubble :w="c.tagW" :h="20" :lines="[c.short]" variant="tag" :tail-on="false" transform="translate(0,8)" />
     </g>
     <g v-for="n in guests" :key="`ntag-${n.id}`" :transform="`translate(${n.x},${n.y + 22 * uiScale}) scale(${uiScale})`" class="no-pointer">
-      <rect :x="-n.tagW / 2" y="-12" :width="n.tagW" height="18" rx="9" fill="#efe6d4" opacity="0.85" />
-      <text x="0" y="2" class="tag guest-tag" text-anchor="middle">{{ n.short }}</text>
+      <PixelBubble :w="n.tagW" :h="20" :lines="[n.short]" variant="guest" :tail-on="false" transform="translate(0,8)" />
     </g>
 
     <!-- 말풍선 -->
-    <path v-for="b in bubbleLayer" :key="`t-${b.id}`" :d="b.tail" fill="#fffaf0" class="speech"
-          :transform="`translate(${b.x},${b.bottom}) scale(${uiScale})`" />
-    <g v-for="b in bubbleLayer" :key="`b-${b.id}`" :transform="`translate(${b.x},${b.bottom}) scale(${uiScale})`" class="speech">
-      <rect :x="-b.w / 2" :y="-b.h" :width="b.w" :height="b.h" rx="10" fill="#fffaf0" :stroke="b.lift > 0 ? '#5a4a3c' : 'none'" stroke-opacity="0.35" />
-      <text v-for="(ln, i) in b.lines" :key="i" x="0" :y="-b.h + 20 + i * 18" text-anchor="middle"
-            class="speech-text" :class="b.style">{{ ln }}</text>
-    </g>
+    <PixelBubble v-for="b in bubbleLayer" :key="`t-${b.id}`" part="tail" v-bind="b.px"
+                 :transform="`translate(${b.x},${b.bottom}) scale(${uiScale})`" class="speech" />
+    <PixelBubble v-for="b in bubbleLayer" :key="`b-${b.id}`" part="body" v-bind="b.px" :lines="b.lines" :style-name="b.style"
+                 :transform="`translate(${b.x},${b.bottom}) scale(${uiScale})`" class="speech" />
 
   </svg>
 </template>
@@ -123,6 +118,7 @@
 <script>
 import { spriteFor, CHAR_COLORS } from '../sprites.js'
 import { placeBubbles } from '../stage/overlap.js'
+import PixelBubble, { bubbleSize } from './PixelBubble.vue'
 
 const W = 1000
 const H = 560
@@ -164,6 +160,7 @@ const seeded = (n, f) => Array.from({ length: n }, (_, i) => f(i, ((Math.sin(i *
 
 export default {
   name: 'OutsideStage',
+  components: { PixelBubble },
   props: {
     spot: { type: Object, required: true }, // { id, label }
     snapshot: { type: Object, required: true },
@@ -212,7 +209,7 @@ export default {
           id: c.id, short: c.short, activity: c.activity, label: c.activity?.label ?? '외출',
           x, y: this.groundY, inWater: spa,
           sprite: spriteFor(c.id, 'stand', 0), color: CHAR_COLORS[c.id] ?? '#ccc',
-          tagW: 16 + c.short.length * 13,
+          tagW: 18 + c.short.length * 13,
         }
       })
     },
@@ -225,7 +222,7 @@ export default {
         return {
           id: n.id, short: n.short, x, y: this.groundY, s: n.look?.size ?? 1, hair: n.look?.hair, ears: n.look?.ears,
           fill: this.shade(n.look?.color ?? '#3a3a44'), face: x > W / 2 ? -1 : 1, // 가운데(캐릭터 쪽)를 본다
-          tagW: 16 + n.short.length * 13,
+          tagW: 18 + n.short.length * 13,
         }
       })
     },
@@ -241,8 +238,8 @@ export default {
       const list = heads.filter((h) => by[h.id]).map((h) => {
         const b = by[h.id]
         const lines = wrap(b.style === 'gesture' ? `(${b.text})` : b.text)
-        const w = Math.max(44, Math.max(...lines.map((l) => l.length)) * 14 + 22)
-        return { id: h.id, ax: h.x, x: h.x, bottom: h.top - 14, w: w * s, h: (lines.length * 18 + 14) * s, lines, style: b.style }
+        const sz = bubbleSize(lines)
+        return { id: h.id, ax: h.x, x: h.x, bottom: h.top - 14, w: sz.w * s, h: sz.h * s, lines, style: b.style }
       })
       return placeBubbles(list, { minX: 4, maxX: W - 4, minY: 4, pad: 4 * s }).map((b) => {
         const w = b.w / s
@@ -250,7 +247,7 @@ export default {
         const tx = (b.ax - b.x) / s
         const ty = b.lift / s + 9
         const base = Math.min(Math.max(tx, -w / 2 + 12), w / 2 - 12)
-        return { id: b.id, x: b.x, bottom: b.bottom, lift: b.lift, w, h, lines: b.lines, style: b.style, tail: `M${base - 6} -1L${tx} ${ty}L${base + 6} -1Z` }
+        return { id: b.id, x: b.x, bottom: b.bottom, lift: b.lift, w, h, lines: b.lines, style: b.style, px: { w, h, tx, ty, base } }
       })
     },
     // 탕 앞쪽 절반 + 물에 잠긴 몸 (캐릭터 허리 아래를 가린다)
