@@ -598,7 +598,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (gift && outcome !== 'fight' && !t.giftsGot.some((g) => g.id === gift.id)) {
       t.giftsGot.push({ id: gift.id, from: c.id, day: timeInfo(w.time).day })
     }
-    if ((idef.tags ?? []).includes('선물') && outcome !== 'fight') talk.recordEpisode(w, 'gift', [c, t], { item: idef.id, label: idef.label, gift: gift?.id ?? null, knownBy: seen })
+    if ((idef.tags ?? []).includes('선물') && outcome !== 'fight') talk.recordEpisode(w, 'gift', [c, t], { item: idef.id, label: gift?.label ?? idef.label, gift: gift?.id ?? null, knownBy: seen })
     // 조건이 맞는 대화가 있으면 여러 턴으로 주고받고, 없으면 한 줄씩
     const conv = talk.pickConversation(w, c, t, idef, outcome, timeInfo(w.time).slot)
     if (conv) talk.startConversation(w, conv, { slot: timeInfo(w.time).slot })

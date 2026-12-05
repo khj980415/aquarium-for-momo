@@ -41,3 +41,10 @@ test('받은 선물은 종류마다 한 번만 모음에 남고, 저장·불러�
   const snap = w2.snapshot()
   assert.ok(snap.chars.some((c) => c.giftsGot.length && c.giftsGot[0].fromName))
 })
+
+test('선물 일화를 AI 에 보낼 때 고른 물건 이름이 같이 간다', async () => {
+  const { readRequest } = await import('../api/_lib/special.js')
+  const d = data()
+  const r = readRequest({ conv: 'gift_thanks', a: 'tei', b: 'khice', episode: { kind: 'gift', item: 'give_gift', gift: 'flowers' } }, d)
+  assert.equal(r.episode.label, '꽃다발')
+})
