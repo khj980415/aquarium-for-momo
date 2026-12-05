@@ -18,6 +18,19 @@
         <path d="M0 0H120M0 18H120M70 0V18" stroke="#2a1608" stroke-opacity="0.22" stroke-width="1.2" fill="none" />
         <path d="M14 7q10 -3 22 0" stroke="#2a1608" stroke-opacity="0.1" fill="none" />
       </pattern>
+      <!-- 바닥·계단 나무 무늬: 거실 그림 바닥에서 잘라 온 판자 -->
+      <pattern id="plank-px" width="120" height="14" patternUnits="userSpaceOnUse">
+        <image :href="'bg/house/plank.png'" width="120" height="14" class="pixel" />
+      </pattern>
+      <!-- 집 바깥(지붕·땅) 시간대 색: 바깥 장소와 같은 값 -->
+      <filter v-if="exteriorTint" id="ext-tint" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" :values="exteriorTint" />
+      </filter>
+      <clipPath id="attic-clip"><polygon :points="atticPoints" /></clipPath>
+      <!-- 나무집 테마: 돌방 그림을 나무색으로 물들인다 -->
+      <filter id="wood-tone" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="0.62 0.3 0.08 0 0.04  0.42 0.36 0.06 0 0.01  0.26 0.2 0.08 0 0  0 0 0 1 0" />
+      </filter>
       <clipPath id="house"><rect x="40" y="70" width="920" height="530" /><polygon :points="atticPoints" /></clipPath>
     </defs>
 
@@ -29,15 +42,34 @@
         <circle v-else :cx="d.x" :cy="d.y" r="2.2" :style="{ animationDelay: d.delay }" />
       </template>
     </g>
-    <rect x="0" :y="GROUND_Y" :width="STAGE.w" :height="STAGE.top + STAGE.h - GROUND_Y" fill="#2b2622" />
-    <path :d="`M0 ${GROUND_Y}H${STAGE.w}`" :stroke="pal.groundLine" stroke-width="3" />
+    <g v-if="pixelRooms" :filter="exteriorTint ? 'url(#ext-tint)' : null">
+      <!-- 땅: 그림 한 장 + 좌우 반전 한 장 (이음매가 안 보이게), 그 아래는 흙색 -->
+      <rect x="0" :y="GROUND_Y" :width="STAGE.w" :height="STAGE.top + STAGE.h - GROUND_Y" fill="#261914" />
+      <image :href="'bg/house/ground.png'" x="0" :y="GROUND_Y - 8" width="500" height="189" preserveAspectRatio="none" class="pixel" />
+      <image :href="'bg/house/ground.png'" x="-1000" :y="GROUND_Y - 8" width="500" height="189" preserveAspectRatio="none" class="pixel" transform="scale(-1,1)" />
+    </g>
+    <template v-else>
+      <rect x="0" :y="GROUND_Y" :width="STAGE.w" :height="STAGE.top + STAGE.h - GROUND_Y" fill="#2b2622" />
+      <path :d="`M0 ${GROUND_Y}H${STAGE.w}`" :stroke="pal.groundLine" stroke-width="3" />
+    </template>
 
     <!-- 지붕 -->
-    <polygon :points="`20,74 500,${ROOF_PEAK} 980,74`" :fill="pal.roof" />
-    <polygon :points="`20,74 500,${ROOF_PEAK} 500,${ROOF_PEAK + 14} 44,74`" :fill="pal.roofEdge" />
+    <g v-if="pixelRooms" :filter="exteriorTint ? 'url(#ext-tint)' : null"><g :filter="woodFilter">
+      <!-- 지붕: 왼쪽 반 그림 + 좌우 반전 -->
+      <!-- 그림 속 지붕 아랫단(213px)이 처마(74)에, 오른쪽 끝(488px)이 꼭대기(500)에 오게 1:1 로 놓는다 -->
+      <image :href="'bg/house/roof.png'" x="12" y="-139" width="500" height="224" class="pixel" />
+      <image :href="'bg/house/roof.png'" x="-988" y="-139" width="500" height="224" class="pixel" transform="scale(-1,1)" />
+    </g></g>
+    <template v-else>
+      <polygon :points="`20,74 500,${ROOF_PEAK} 980,74`" :fill="pal.roof" />
+      <polygon :points="`20,74 500,${ROOF_PEAK} 500,${ROOF_PEAK + 14} 44,74`" :fill="pal.roofEdge" />
+    </template>
     <!-- 다락방 (지붕 밑 공간) -->
     <polygon :points="atticPoints" :fill="roomFill('attic')" />
     <polygon :points="atticPoints" :fill="pal.texture" />
+    <!-- 다락방 그림은 박공(지붕 모양 오각형) 전체: 위는 지붕선, 아래는 바닥(60) -->
+    <image v-if="pixelRooms" :href="'bg/house/attic.png'" :x="ROOMS.attic.x" :y="ATTIC_TOP" :width="ROOMS.attic.w" :height="60 - ATTIC_TOP"
+           preserveAspectRatio="none" class="pixel" clip-path="url(#attic-clip)" :filter="woodFilter" />
     <text :x="ROOMS.attic.x + 10" :y="ROOMS.attic.y + 20" class="room-label" :style="{ fontSize: `${15 * uiScale}px` }">{{ roomLabels.attic }}</text>
 
     <!-- 벽 · 방 -->
@@ -45,25 +77,39 @@
     <g v-for="(r, id) in boxRooms" :key="id">
       <rect :x="r.x" :y="r.y" :width="r.w" :height="r.h" :fill="roomFill(id)" />
       <rect :x="r.x" :y="r.y" :width="r.w" :height="r.h" :fill="pal.texture" />
+      <!-- 방 그림 (PixelLab 픽셀아트, 방 크기 그대로 1:1) -->
+      <image v-if="pixelRooms" :href="`bg/house/${id}.png`" :x="r.x" :y="r.y" :width="r.w" :height="r.h"
+             preserveAspectRatio="none" class="pixel" :filter="woodFilter" />
       <text :x="r.x + 10" :y="r.y + 20" class="room-label" :style="{ fontSize: `${15 * uiScale}px` }">{{ roomLabels[id] }}</text>
     </g>
     <!-- 계단실 -->
     <rect :x="STAIR.x" y="70" :width="STAIR.w" height="530" :fill="pal.stair" />
-    <path :d="stairPath(60, 240, 6)" class="stairs ladder" />
-    <path :d="stairPath(240, 420)" class="stairs" />
-    <path :d="stairPath(420, 600)" class="stairs" />
+    <g v-if="pixelRooms" :filter="woodFilter">
+      <!-- 계단실 벽 (층마다 한 장) + 나무 계단 덩어리 -->
+      <image v-for="(y, i) in [70, 250, 430]" :key="`sw${i}`" :href="`bg/house/stairwell${i + 1}.png`" :x="STAIR.x" :y="y"
+             :width="STAIR.w" height="170" preserveAspectRatio="none" class="pixel" :class="{ basement: i === 2 }" />
+      <path :d="stairPath(60, 240, 6)" class="stairs ladder pixel-ladder" />
+      <path v-for="[t, b] in [[240, 420], [420, 600]]" :key="`st${t}`" :d="stairBlock(t, b)" fill="url(#plank-px)" class="stair-block" />
+    </g>
+    <template v-else>
+      <path :d="stairPath(60, 240, 6)" class="stairs ladder" />
+      <path :d="stairPath(240, 420)" class="stairs" />
+      <path :d="stairPath(420, 600)" class="stairs" />
+    </template>
     <!-- 층 슬래브 -->
-    <rect v-for="y in [240, 420, 600]" :key="y" x="34" :y="y" width="932" height="10" :fill="pal.slab" />
-    <rect :x="ROOMS.attic.x - 6" y="60" :width="ROOMS.attic.w + 12" height="10" :fill="pal.slab" />
+    <g :filter="woodFilter">
+      <rect v-for="y in [240, 420, 600]" :key="y" x="34" :y="y" width="932" height="10" :fill="pixelRooms ? 'url(#plank-px)' : pal.slab" class="slab" />
+      <rect :x="ROOMS.attic.x - 6" y="60" :width="ROOMS.attic.w + 12" height="10" :fill="pixelRooms ? 'url(#plank-px)' : pal.slab" class="slab" />
+    </g>
 
-    <!-- 장식 창문 -->
-    <g v-for="dw in DECOR_WINDOWS" :key="dw.room">
+    <!-- 장식 창문 (방 그림이 없을 때만: 그림 안에 창문·가구가 들어 있다) -->
+    <g v-for="dw in pixelRooms ? [] : DECOR_WINDOWS" :key="dw.room">
       <rect :x="dw.x - 24" :y="ROOMS[dw.room].y + 34" width="48" height="52" rx="22" fill="#2a2724" />
       <rect :x="dw.x - 19" :y="ROOMS[dw.room].y + 39" width="38" height="42" rx="18" :fill="windowFill" />
     </g>
 
     <!-- 가구 -->
-    <g v-for="o in furniture" :key="o.key" :transform="`translate(${o.x},${o.fy})`">
+    <g v-for="o in pixelRooms ? [] : furniture" :key="o.key" :transform="`translate(${o.x},${o.fy})`">
       <template v-if="o.kind === 'bed'">
         <rect :x="-o.w / 2" y="-30" :width="o.w" height="22" rx="4" fill="#6d5a48" />
         <rect :x="-o.w / 2 + 4" y="-38" :width="o.w - 8" height="12" rx="5" fill="#cfc6b8" />
@@ -205,6 +251,11 @@ import { ICON_TEXT } from '../stage/icons.js'
 import { placeBubbles } from '../stage/overlap.js'
 import { CHAR_COLORS, spriteFor } from '../sprites.js'
 
+// 방 그림을 쓸지 (public/bg/house/<방 id>.png). false 면 예전 SVG 가구로 그린다
+const PIXEL_ROOMS = true
+// 다락방 오각형 꼭대기 (지붕선에서 12px 안쪽)
+const ATTIC_TOP = ROOF_PEAK + 12
+const EXT_TINT = { 아침: [1.05, 0.98, 0.9, 0.03, 0.02, 0], 저녁: [1, 0.78, 0.7, 0.02, 0, 0.02], 밤: [0.32, 0.36, 0.55, 0.01, 0.02, 0.05] }
 const SKY = {
   아침: ['#f2c98f', '#a9c7d6'],
   낮: ['#7fb0d6', '#bcd6e4'],
@@ -261,10 +312,18 @@ export default {
   },
   emits: ['select'],
   data() {
-    return { STAGE, STAIR, GROUND_Y, ROOMS, DECOR_WINDOWS, ROOF_PEAK }
+    return { STAGE, STAIR, GROUND_Y, ROOMS, DECOR_WINDOWS, ROOF_PEAK, ATTIC_TOP }
   },
   computed: {
     time() { return this.snapshot.time },
+    pixelRooms() { return PIXEL_ROOMS },
+    exteriorTint() {
+      const m = EXT_TINT[this.time.slot]
+      if (!m) return null
+      const [r, g, b, ar, ag, ab] = m
+      return `${r} 0 0 0 ${ar}  0 ${g} 0 0 ${ag}  0 0 ${b} 0 ${ab}  0 0 0 1 0`
+    },
+    woodFilter() { return this.theme === 'wood' ? 'url(#wood-tone)' : null },
     pal() { return THEMES[this.theme] ?? THEMES.stone },
     // 다락방은 지붕 모양을 따른 오각형으로 그린다 (지붕선에서 12px 안쪽)
     atticPoints() {
@@ -374,6 +433,14 @@ export default {
       const t = this.pal
       return t.rooms ? t.rooms[id] ?? t.base : ROOM_FILL[id] ?? '#5b5650'
     },
+    // 계단을 속이 찬 덩어리로 (계단 아래 삼각형까지 채운다)
+    stairBlock(top, bottom, steps = 8) {
+      const x0 = STAIR.x + 6, x1 = STAIR.x + STAIR.w - 6
+      const dx = (x1 - x0) / steps, dy = (bottom - top) / steps
+      let d = `M${x0} ${bottom}`
+      for (let i = 0; i < steps; i++) d += `v${-dy}h${dx}`
+      return `${d}V${bottom}Z`
+    },
     stairPath(top, bottom, steps = 8) {
       const x0 = STAIR.x + 6, x1 = STAIR.x + STAIR.w - 6
       const dx = (x1 - x0) / steps, dy = (bottom - top) / steps
@@ -387,9 +454,14 @@ export default {
 
 <style scoped lang="scss">
 .stage { display: block; width: 100%; height: 100%; }
+.pixel { image-rendering: pixelated; }
 .room-label { font: 15px 'Gowun Dodum', sans-serif; fill: #e9e1d4; opacity: 0.55; }
 .stairs { fill: none; stroke: #6e675f; stroke-width: 4; }
 .ladder { stroke-dasharray: 6 3; }
+.pixel-ladder { stroke: #8a6a48; stroke-dasharray: none; stroke-width: 3; }
+.stair-block { stroke: #2a1c12; stroke-width: 2; shape-rendering: crispEdges; }
+.slab { shape-rendering: crispEdges; }
+.basement { filter: brightness(0.7) saturate(0.8) hue-rotate(10deg); }
 .overlay { pointer-events: none; transition: fill 4s ease; }
 .lamp { opacity: 0; transition: opacity 1.2s ease; pointer-events: none; mix-blend-mode: screen; }
 .lamp.on { opacity: 1; }

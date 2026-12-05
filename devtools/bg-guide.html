@@ -1,0 +1,23 @@
+<!DOCTYPE html><html><head><base href="/"></head><body style="margin:0;background:#000"><div id="app"></div>
+<script type="module">
+import { createApp, h } from 'vue'
+import OutsideStage from '../src/components/OutsideStage.vue'
+import StoneStage from '../src/components/StoneStage.vue'
+const q = new URLSearchParams(location.search)
+const spot = q.get('spot'), slot = q.get('slot') ?? '낮'
+const weather = q.get('weather') ?? '맑음'
+const withChars = q.has('chars')
+const snapshot = { time: { slot, weather }, chars: withChars ? [
+  { id: 'khice', short: '키체', where: spot, activity: { label: '외출' } },
+  { id: 'tei', short: '테이', where: spot, activity: { label: '외출' } }] : [],
+  npcs: withChars ? { [spot]: { people: [{ id: 'estinien', short: '에스티니앙', look: { size: 1.1, hair: 'long', color: '#3a3f55' } }] } } : {} }
+const houseSnap = { time: { slot, weather }, chars: withChars ? [
+  { id: 'khice', short: '키체', node: 'room_couple' }, { id: 'tei', short: '테이', node: 'hall' },
+  { id: 'thancred', short: '산크레드', node: 'room_thancred' }, { id: 'momo', short: '모모', node: 'attic' }] : [] }
+const housePos = withChars ? {
+  khice: { x: 140, y: 210, pose: 'lie', facing: 1 }, tei: { x: 312, y: 406, pose: 'sit', facing: 1 },
+  thancred: { x: 880, y: 210, pose: 'lie', facing: -1 }, momo: { x: 640, y: 30, pose: 'lie', facing: 1 } } : {}
+createApp({ render: () => spot === 'house'
+  ? h('div', { style: 'width:1000px;height:790px' }, h(StoneStage, { snapshot: houseSnap, positions: housePos, theme: q.get('theme') ?? 'stone', roomLabels: { attic: '다락방', room_couple: '부부 방', room_thancred: '산크레드 방', entrance: '현관', hall: '거실', kitchen: '부엌', meeting: '회의실', storage: '창고', training: '훈련실' } }))
+  : h('div', { style: 'width:1000px;height:560px' }, h(OutsideStage, { spot: { id: spot, label: spot }, snapshot })) }).mount('#app')
+</script></body></html>

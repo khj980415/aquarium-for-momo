@@ -22,15 +22,15 @@ export const BASEMENT = ['storage', 'training']
 // 오브젝트: 방마다 id가 겹칠 수 있어서 "방:오브젝트"로 찾는다
 export const OBJECTS = {
   'attic:bed_small': { x: 640, w: 96, h: 30, kind: 'bed' },
-  'attic:easel': { x: 370, w: 44, h: 70, kind: 'easel' },
+  'attic:easel': { x: 345, w: 44, h: 70, kind: 'easel' },
   'attic:window_round': { x: 445, w: 40, h: 40, kind: 'roundwin', wall: true },
   'room_couple:bed_double': { x: 140, w: 150, h: 30, kind: 'bed' },
   'room_couple:sewing_table': { x: 300, w: 70, h: 36, kind: 'sewing' },
   'room_couple:wash_basin': { x: 425, w: 46, h: 46, kind: 'basin' },
   'room_thancred:bed': { x: 880, w: 110, h: 30, kind: 'bed' },
   'room_thancred:desk': { x: 660, w: 80, h: 38, kind: 'desk' },
-  'hall:fireplace': { x: 185, w: 70, h: 84, kind: 'fireplace' },
-  'hall:sofa': { x: 290, w: 110, h: 36, kind: 'sofa' },
+  'hall:fireplace': { x: 192, w: 70, h: 84, kind: 'fireplace' },
+  'hall:sofa': { x: 312, w: 110, h: 36, kind: 'sofa' },
   'hall:window': { x: 410, w: 60, h: 64, kind: 'window', wall: true },
   'kitchen:stove': { x: 605, w: 60, h: 56, kind: 'stove' },
   'kitchen:dining_table': { x: 715, w: 90, h: 34, kind: 'table' },
