@@ -105,6 +105,7 @@ button { font: inherit; color: inherit; }
   .bundle { color: $ink-dim; }
   .say { color: $lamp; }
   .say.silent, .say.gesture { color: #c9b9a3; font-style: italic; }
+  .say .ai { margin-left: 0.35em; font-size: 0.75em; opacity: 0.55; font-style: normal; }
 }
 .diary {
   article { padding: 12px 0; border-bottom: 1px solid $line; }

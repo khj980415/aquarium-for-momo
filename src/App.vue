@@ -43,6 +43,7 @@ import { computeTargets } from './stage/positions.js'
 import { frameRoute, pointOnRoute, routeLength, remainingRoute, destOf, WALK_PX_PER_MIN } from './stage/routes.js'
 import { loadSave, writeSave, clearSave, exportSave, parseSave, storeSave } from './game/save.js'
 import { loadSettings, writeSettings, BUBBLE_PRESETS } from './game/settings.js'
+import { createSpecialLines } from './game/specialLines.js'
 import StoneStage from './components/StoneStage.vue'
 import LogPanel from './components/LogPanel.vue'
 import CharacterCard from './components/CharacterCard.vue'
@@ -55,6 +56,8 @@ const FEED_MAX = 400
 const SAVE_EVERY_MS = 60 * 1000
 // 현실 시각 모드에서 화면 속 걷는 속도 (px/실제 초) — 게임 1x 와 같은 빠르기
 const FAST_WALK_PX_PER_S = WALK_PX_PER_MIN
+// 특별한 순간 AI 대사 서버 (같은 사이트의 Vercel 함수 api/line.js). 없으면 정해 둔 대사만 나온다
+const LINE_API = './api/line'
 
 export default {
   name: 'App',
@@ -149,6 +152,8 @@ export default {
     },
     attach(world) {
       this.world = world
+      this.specialLines ??= createSpecialLines({ endpoint: LINE_API, enabled: () => this.settings.aiLines === 'on' })
+      world.onSpecial = this.specialLines.hook(world)
       this.vis = {}
       this.realSynced = false
       this.feed = world.logs.slice(-120)

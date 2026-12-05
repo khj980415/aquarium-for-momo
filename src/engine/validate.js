@@ -16,7 +16,7 @@ const KEYS = {
   action: ['id', 'label', 'place', 'object', 'duration', 'effects', 'effectsPerMin', 'traits', 'tags', 'time', 'mods', 'interruptible', 'owner',
     'lines', 'log', 'icon', 'sleep', 'multiDay', 'progressGoal', 'roomOwnersOnly', 'returnLines', 'returnItem', 'virtual', 'requiresFlag',
     'requiresOverworker', 'whenTargetOut', 'listenerEffects', 'weight', 'cooldown', 'triggerOnly', 'episode'],
-  conversation: ['id', 'label', 'interactions', 'outcomes', 'a', 'b', 'either', 'when', 'recall', 'turns', 'weight', 'cooldown', 'note'],
+  conversation: ['id', 'label', 'interactions', 'outcomes', 'a', 'b', 'either', 'when', 'recall', 'turns', 'weight', 'cooldown', 'special', 'note'],
   when: ['time', 'weather', 'affectionMin', 'affectionMax', 'relation', 'mood', 'outfitMin'],
   recall: ['kind', 'involves', 'knownBy', 'item', 'only', 'ordered', 'withinMinutes'],
   interaction: ['id', 'label', 'duration', 'base', 'effects', 'traits', 'tags', 'pair', 'pairMode', 'lines', 'log', 'icon', 'place', 'object',

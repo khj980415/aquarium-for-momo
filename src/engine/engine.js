@@ -99,6 +99,9 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   w.talks = []
   w.talkCooldowns = {}
   w.recordEpisode = (kind, who, opts) => talk.recordEpisode(w, kind, who, opts)
+  /** 특별한 순간 AI 대사 훅 (App 이 넣는다. 저장하지 않음) — talk.js 참고 */
+  w.onSpecial = null
+  w.resolveSpecial = (id, turns) => talk.resolveSpecial(w, id, turns)
   w.everyoneHome = () => talk.everyoneHome(w)
   w.stat = (c, key, sub) => {
     const s = w.stats.chars[c.id]
@@ -125,9 +128,14 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const picker = opts.variant != null ? { pick: (arr) => arr[opts.variant % arr.length] } : w.rng
     const text = pickLine(w.data.lines, picker, key, c.id, { name: c.short, nickname, ...tokens }, to?.id)
     if (text == null) return null
+    return w.speak(c, text, opts)
+  }
+  /** 정해진 문장을 그대로 말풍선으로. opts.ai: AI 가 쓴 대사 표시 */
+  w.speak = (c, text, opts = {}) => {
     // "(…)" 로 쓴 문장은 행동 묘사 → 제스처 말풍선
     const gesture = text.match(/^\((.+)\)$/)
     let speech = gesture ? { speaker: c.id, text: gesture[1], style: 'gesture' } : { speaker: c.id, text, style: 'say' }
+    if (opts.ai) speech.ai = true
     if (!opts.raw) speech = { speaker: c.id, ...w.quirkChain(c, 'lineFilter', speech) }
     if (speech.text === '…') speech.style = 'silent'
     w.stats.chars[c.id].lines[speech.style === 'say' ? 'spoken' : speech.style] += 1
@@ -434,7 +442,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if ((idef.tags ?? []).includes('선물') && outcome !== 'fight') talk.recordEpisode(w, 'gift', [c, t], { item: idef.id, label: idef.label, knownBy: seen })
     // 조건이 맞는 대화가 있으면 여러 턴으로 주고받고, 없으면 한 줄씩
     const conv = talk.pickConversation(w, c, t, idef, outcome, timeInfo(w.time).slot)
-    if (conv) talk.startConversation(w, conv)
+    if (conv) talk.startConversation(w, conv, { slot: timeInfo(w.time).slot })
     else {
       const lk = idef.lines ?? {}
       w.say(c, lk.start, { target: t.short, _to: t.id }, 0.6)
@@ -793,7 +801,9 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const collected = []
     const listener = (e, kind) => { if (kind !== 'speech') collected.push(e) }
     w.listeners.push(listener)
-    w.tick(ticks)
+    const hook = w.onSpecial
+    w.onSpecial = null // 지나간 시간은 정해 둔 대사로만
+    try { w.tick(ticks) } finally { w.onSpecial = hook }
     w.listeners.splice(w.listeners.indexOf(listener), 1)
     const n = Math.max(3, Math.min(5, Math.round(ticks / 1440) + 3))
     return { ticks, capped: ms > MAX_CATCHUP_MS, highlights: pickHighlights(collected, n) }

@@ -105,6 +105,8 @@ export default {
         { key: 'logDetail', label: '로그', options: [{ v: 'all', label: '전부' }, { v: 'important', label: '중요한 것만' }] },
         { key: 'nameTags', label: '이름표', options: [{ v: 'always', label: '항상' }, { v: 'select', label: '누른 사람만' }] },
         { key: 'motion', label: '움직임', options: [{ v: 'auto', label: '기기 설정대로' }, { v: 'reduce', label: '줄이기' }, { v: 'full', label: '전부' }] },
+        { key: 'aiLines', label: '특별한 순간 AI 대사', options: [{ v: 'on', label: '켜기' }, { v: 'off', label: '끄기' }],
+          hint: '화해·선물·사건처럼 최근 일을 꺼낼 때 AI 가 대사를 새로 써요. 연결이 안 되면 정해 둔 대사가 나와요.' },
       ],
       clockOptions: [{ v: 'game', label: '게임 시간' }, { v: 'real', label: '현실 시각에 맞추기' }],
       speedOptions: [{ v: 'last', label: '마지막 속도' }, { v: '0', label: '일시정지' }, { v: '1', label: '1x' }, { v: '3', label: '3x' }],

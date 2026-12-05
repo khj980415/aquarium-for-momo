@@ -7,6 +7,10 @@
 // 대화(conversation, data/conversations.json): 상호작용이 시작될 때 조건이 맞으면
 //   한 줄짜리 대사 대신 a → b → a … 순서로 몇 분에 걸쳐 주고받는다.
 //   문장은 lines.json 의 "conv_<대화id>_<n>" 키 (n = 1부터, 말하는 캐릭터별) — 노션 대사 DB 로 고칠 수 있다.
+//
+// 특별한 순간(일화를 꺼내는 대화): w.onSpecial(요청) 이 true 를 돌려주면 대화를 잠깐 멈춰 두고 AI 대사를 기다린다.
+//   w.resolveSpecial(id, turns) 로 대사가 오면 그걸 말하고, null 이 오거나 SPECIAL_WAIT 분이 지나면 정해 둔 대사로 간다.
+//   엔진은 네트워크를 모른다. 요청·응답은 App.vue(src/game/specialLines.js)가 맡는다.
 import { moodOf } from './needs.js'
 import { MIN_PER_DAY } from './clock.js'
 import { rel, relationLabel } from './social.js'
@@ -18,6 +22,9 @@ export const TURN_GAP = 3 // 턴 사이 게임 분 (1x 에서 3초 — 말풍선
 export const DEFAULT_CHANCE = 0.5 // 조건이 맞는 일반 대화가 실제로 나올 확률
 export const RECALL_CHANCE = 0.85 // 일화를 꺼내는 대화가 나올 확률
 export const DEFAULT_COOLDOWN = 360 // 같은 사람이 같은 대화를 다시 꺼내기까지 (게임 분)
+export const SPECIAL_WAIT = 8 // 특별한 순간: AI 대사를 기다리는 최대 게임 분. 넘기면 정해 둔 대사로 간다
+export const SPECIAL_MAX_TURNS = 4
+export const SPECIAL_MAX_CHARS = 60
 
 export const convKey = (id, n) => `conv_${id}_${n}`
 
@@ -130,7 +137,39 @@ export function pickConversation(w, initiator, target, idef, outcome, slot) {
 
 // ─── 대화 진행 ───
 
-export function startConversation(w, { conv, a, b, episode }) {
+/** 일화를 꺼내는 대화가 특별한 순간. 대화 정의에 special: false 면 뺀다 */
+export function isSpecial({ conv, episode }) {
+  return !!episode && conv.special !== false
+}
+
+/** AI 대사 요청에 담는 것: 누가, 무슨 일을, 어떤 분위기에서. 문장(프롬프트)은 서버가 만든다 */
+export function specialRequest(w, { conv, a, b, episode }, slot) {
+  return {
+    conv: conv.id,
+    a: a.id,
+    b: b.id,
+    episode: episode ? { kind: episode.kind, item: episode.item ?? null } : null,
+    slot: slot ?? null,
+    weather: w.weather?.current ?? null,
+    relation: relationLabel(rel(w, a, b)),
+    mood: { a: moodOf(a, w.time).label, b: moodOf(b, w.time).label },
+  }
+}
+
+/** AI 가 준 턴을 믿을 수 있는 모양으로 다듬는다. 못 쓰면 null */
+export function cleanTurns(turns) {
+  if (!Array.isArray(turns)) return null
+  const out = []
+  for (const t of turns.slice(0, SPECIAL_MAX_TURNS)) {
+    if (!t || (t.speaker !== 'a' && t.speaker !== 'b')) return null
+    const text = String(t.text ?? '').replace(/\s+/g, ' ').trim().slice(0, SPECIAL_MAX_CHARS)
+    if (!text) return null
+    out.push({ who: t.speaker, text })
+  }
+  return out.length >= 2 ? out : null
+}
+
+export function startConversation(w, { conv, a, b, episode }, { slot = null } = {}) {
   if (episode) episode.usedBy.push(a.id)
   ;(w.talkCooldowns ??= {})[`${conv.id}:${a.id}`] = w.time + (conv.cooldown ?? DEFAULT_COOLDOWN)
   w.stats.conversations ??= {}
@@ -138,9 +177,38 @@ export function startConversation(w, { conv, a, b, episode }) {
   const turns = conv.turns.map((who, i) => ({ who, key: convKey(conv.id, i + 1), at: w.time + i * TURN_GAP }))
   // 한 대화 안에서는 각 턴의 같은 번째 문장끼리 이어지게 쓴다 (턴마다 문장이 2개면 1번끼리, 2번끼리)
   const talk = { conv: conv.id, a: a.id, b: b.id, item: episode?.label ?? episode?.item ?? null, variant: w.rng.int(0, 99), turns }
+  if (w.onSpecial && isSpecial({ conv, episode })) {
+    const id = ++w.seq
+    let wants = false
+    try { wants = w.onSpecial({ id, ...specialRequest(w, { conv, a, b, episode }, slot) }) === true } catch { wants = false }
+    if (wants) { talk.special = id; talk.holdUntil = w.time + SPECIAL_WAIT }
+  }
   ;(w.talks ??= []).push(talk)
   stepTalks(w) // 첫 턴은 바로
   return talk
+}
+
+/** 기다리던 대화를 지금부터 다시 굴린다 (턴 간격은 그대로) */
+function release(w, talk, turns = talk.turns) {
+  delete talk.holdUntil
+  talk.turns = turns.map((t, i) => ({ ...t, at: w.time + i * TURN_GAP }))
+}
+
+/**
+ * AI 대사가 도착했다. turns = [{ speaker: 'a'|'b', text }] 또는 null(실패 → 정해 둔 대사).
+ * 이미 늦었거나 대화가 끝났으면 false.
+ */
+export function resolveSpecial(w, id, turns) {
+  const talk = (w.talks ?? []).find((t) => t.special === id && t.holdUntil != null)
+  if (!talk) return false
+  const clean = cleanTurns(turns)
+  if (clean) {
+    release(w, talk, clean)
+    talk.ai = true
+    w.stats.aiTalks = (w.stats.aiTalks ?? 0) + 1
+  } else release(w, talk)
+  stepTalks(w)
+  return !!clean
 }
 
 /** 매 틱: 차례가 된 턴을 말한다. 한쪽이 자리를 뜨거나 잠들면 대화는 거기서 끝 */
@@ -153,10 +221,15 @@ export function stepTalks(w) {
     const together = a && b && ((a.activity?.partner === b.id && b.activity?.partner === a.id) || a.node === b.node)
     const apart = !together || w.isAsleep(a) || w.isAsleep(b)
     if (apart) { talk.turns = []; continue }
+    if (talk.holdUntil != null) {
+      if (w.time < talk.holdUntil) continue // AI 대사를 기다리는 중
+      release(w, talk) // 안 왔다 → 정해 둔 대사
+    }
     while (talk.turns.length && talk.turns[0].at <= w.time) {
       const t = talk.turns.shift()
       const [sp, to] = t.who === 'a' ? [a, b] : [b, a]
-      w.say(sp, t.key, { target: to.short, _to: to.id, item: talk.item ?? '' }, 1, { raw: true, variant: talk.variant })
+      if (t.text != null) w.speak(sp, t.text, { raw: true, ai: true })
+      else w.say(sp, t.key, { target: to.short, _to: to.id, item: talk.item ?? '' }, 1, { raw: true, variant: talk.variant })
     }
   }
   w.talks = w.talks.filter((t) => t.turns.length)
