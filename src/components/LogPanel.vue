@@ -32,6 +32,15 @@
       <p v-if="!diary.length" class="empty">하루가 끝나면 그날의 하이라이트 세 가지가 여기 적힌다.</p>
     </div>
 
+    <div v-show="tab === 'notes'" class="notes">
+      <article v-for="n in notesDesc" :key="n.key" class="note-card">
+        <h3>{{ n.from }} <span>→ {{ n.to }}</span></h3>
+        <p>{{ n.text }}</p>
+        <footer><time>{{ n.day }}일째 {{ n.hhmm }}</time><span v-if="n.readBy.length"> · 읽음: {{ n.readBy.join(', ') }}</span></footer>
+      </article>
+      <p v-if="!notes.length" class="empty">혈맹 사람들이 가끔 쪽지를 보낸다. 받은 쪽지는 여기 모인다.</p>
+    </div>
+
     <p class="sr-only" aria-live="polite">{{ announce }}</p>
   </section>
 </template>
@@ -46,6 +55,7 @@ export default {
   props: {
     entries: { type: Array, required: true },
     diary: { type: Array, required: true },
+    notes: { type: Array, default: () => [] },
     open: { type: Boolean, default: false },
     minImportance: { type: Number, default: 1 },
   },
@@ -53,7 +63,7 @@ export default {
   data() {
     return {
       tab: 'log',
-      tabs: [{ id: 'log', label: '로그' }, { id: 'diary', label: '일기' }],
+      tabs: [{ id: 'log', label: '로그' }, { id: 'diary', label: '일기' }, { id: 'notes', label: '쪽지' }],
       PAGE,
       limit: PAGE,
       announce: '',
@@ -61,6 +71,7 @@ export default {
     }
   },
   computed: {
+    notesDesc() { return [...this.notes].reverse() },
     bundled() {
       const min = this.minImportance
       return bundleEntries(this.entries.filter((e) => (e.kind !== 'speech' || e.speech) && (e.importance ?? 1) >= min))
@@ -105,6 +116,7 @@ export default {
   },
   methods: {
     speechText(s) {
+      if (s.style === 'note') return `✉ ${s.text}`
       return s.style === 'gesture' ? `(${s.text})` : `「${s.text}」`
     },
   },

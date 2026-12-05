@@ -1,0 +1,38 @@
+{
+  "_note": "새벽의 혈맹 쪽지. from 은 places.json npcs 의 id, to 는 캐릭터 id 또는 \"all\". 말투는 docs/npc-voices.md 기준.",
+  "everyDays": [3, 7],
+  "hours": [10, 17],
+  "notes": [
+    { "id": "tataru_budget", "from": "tataru", "to": "all", "text": "다들 잘 지내시나용? 돌의 집 장부를 보니 식비가 또 늘었더라고용…… 맛있는 건 좋지만 조금만 아껴 주세용!" },
+    { "id": "tataru_cloth", "from": "tataru", "to": "khice", "text": "키체 님, 지난번에 부탁하신 천은 구해 뒀어용. 다음에 들르시면 드릴게용!" },
+    { "id": "tataru_repair", "from": "tataru", "to": "momo", "text": "모모 님! 마법 연습하다 또 뭔가 태우셨다는 소문이 들려용…… 수리비는 장부에 적어 둘게용." },
+
+    { "id": "estinien_spear", "from": "estinien", "to": "tei", "text": "근처를 지나다 들렀는데 다들 없더군. 창은 매일 닦아 둬라." },
+    { "id": "estinien_tab", "from": "estinien", "to": "all", "text": "이 쪽지를 봤으면 저번 술값은 잊어라. 그럼." },
+    { "id": "estinien_lunch", "from": "estinien", "to": "khice", "text": "네가 준 도시락, 나쁘지 않았다. ……또 있으면 받아 주지." },
+
+    { "id": "krile_rain", "from": "krile", "to": "all", "text": "다들 잘 지내? 샬레이안은 요즘 비가 자주 와. 돌의 집 소식도 가끔 들려줘." },
+    { "id": "krile_momo", "from": "krile", "to": "momo", "text": "모모, 편지 잘 받았어. 산크레드 이야기만 잔뜩이라 본론이 어디 있는지 한참 찾았네. 풉." },
+    { "id": "krile_thancred", "from": "krile", "to": "thancred", "text": "산크레드, 모모가 보낸 편지에 당신 이야기가 가득하던데. 알고 있었어?" },
+
+    { "id": "graha_tower", "from": "graha", "to": "all", "text": "다들 잘 지내지? 이번에 오래된 탑 자료를 찾았는데, 정말 대단하다니까. 다음에 만나면 실컷 들려줄게." },
+    { "id": "graha_song", "from": "graha", "to": "khice", "text": "키체, 지난번에 불러 준 노래가 아직도 귀에 맴돌아. 다음엔 나도 같이 부를 수 있게 가사 좀 알려 줘." },
+    { "id": "graha_dragoon", "from": "graha", "to": "tei", "text": "테이, 용기사 이야기 더 듣고 싶어. 말로 하기 어려우면 몸짓으로라도 괜찮다니까." },
+
+    { "id": "yshtola_rest", "from": "yshtola", "to": "all", "text": "다들 무리하지 않고 지내고 있겠죠? 누군가 또 혼자 떠맡고 있다면, 이번엔 꼭 말려 주세요." },
+    { "id": "yshtola_tease", "from": "yshtola", "to": "thancred", "text": "산크레드, 모모를 너무 놀리지 마세요. 당신 반응을 보고 웃는 거니까요." },
+    { "id": "yshtola_spa", "from": "yshtola", "to": "khice", "text": "키체, 쉬는 법도 연습이 필요해요. 온천이라도 다녀오는 게 어때요?" },
+
+    { "id": "urianger_stars", "from": "urianger", "to": "all", "text": "평안하십니까. 별의 흐름이 잔잔하니, 당분간은 집에서 편히 지내셔도 좋을 것입니다." },
+    { "id": "urianger_tome", "from": "urianger", "to": "momo", "text": "모모 님, 부탁하신 마법서는 다음 달에 보내 드리겠습니다. 부디 실내에서는 쓰지 마십시오." },
+    { "id": "urianger_reply", "from": "urianger", "to": "tei", "text": "테이 님, 말수가 적으신 만큼 답장도 짧으시겠지요. 그래도 기다리겠습니다." },
+
+    { "id": "lyse_run", "from": "lyse", "to": "all", "text": "다들 잘 지내? 나는 요즘 아침마다 호숫가를 달려! 다음에 오면 같이 뛰자!" },
+    { "id": "lyse_food", "from": "lyse", "to": "khice", "text": "키체! 맛있는 가게 찾았어. 다음에 꼭 같이 가자, 약속이야!" },
+    { "id": "lyse_kick", "from": "lyse", "to": "momo", "text": "모모, 저번에 가르쳐 준 발차기 연습하고 있어? 대신 나한테도 마법 하나만 가르쳐 줘!" },
+
+    { "id": "erenville_herbs", "from": "erenville", "to": "all", "text": "시장에 좋은 약초가 들어왔어. 필요하면 말해. 싸게 넘겨 줄게." },
+    { "id": "erenville_spice", "from": "erenville", "to": "khice", "text": "부탁한 향신료, 구했어. 다음에 들러." },
+    { "id": "erenville_road", "from": "erenville", "to": "thancred", "text": "그쪽 길에 수상한 녀석들이 보여. 조심해." }
+  ]
+}

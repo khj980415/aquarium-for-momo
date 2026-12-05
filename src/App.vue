@@ -37,7 +37,7 @@
       </p>
     </main>
 
-    <LogPanel :entries="feed" :diary="diary" :open="sheetOpen" :min-importance="settings.logDetail === 'important' ? 2 : 1"
+    <LogPanel :entries="feed" :diary="diary" :notes="snapshot?.inbox ?? []" :open="sheetOpen" :min-importance="settings.logDetail === 'important' ? 2 : 1"
               @toggle="sheetOpen = !sheetOpen" />
 
     <CharacterCard v-if="selected" :c="selected" @close="selectedId = null" />

@@ -126,6 +126,30 @@ test('바깥 인물 상태는 저장했다 불러와도 그대로', () => {
   assert.deepEqual(w2.snapshot().npcs, w.snapshot().npcs)
 })
 
+test('혈맹 쪽지가 며칠에 한 번 낮에 오고, 받는 사람이 읽는다', () => {
+  const d = data()
+  const w = world().tick(1440 * 30)
+  const n = w.stats.notes ?? 0
+  assert.ok(n >= 3 && n <= 10, `30일 동안 쪽지 ${n}통`)
+  const [from, to] = d.notes.hours
+  for (const l of w.logs.filter((e) => e.kind === 'note')) {
+    const h = Number(l.hhmm.slice(0, 2))
+    assert.ok(h >= from && h <= to, `쪽지가 ${l.hhmm} 에 왔다`)
+    assert.ok(l.speech?.text)
+  }
+  const read = w.list.reduce((s, c) => s + w.stats.chars[c.id].notesRead, 0)
+  assert.ok(read >= n, `읽은 횟수 ${read} < 받은 쪽지 ${n}`)
+  assert.equal(w.snapshot().inbox.length, Math.min(30, w.inbox.length))
+})
+
+test('쪽지 상태는 저장했다 불러와도 그대로', () => {
+  const w = world().tick(1440 * 9)
+  const w2 = world()
+  w2.importState(clone(w.exportState()))
+  w.tick(1440 * 5); w2.tick(1440 * 5)
+  assert.deepEqual(w2.snapshot().inbox, w.snapshot().inbox)
+})
+
 test('테이→키체 상호작용에서 투닥거림이 나오지 않는다', () => {
   const w = world().tick(1440 * 7)
   assert.equal(w.stats.chars.tei.initiated.khice?.fight ?? 0, 0)
