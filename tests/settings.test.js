@@ -6,8 +6,9 @@ import { world } from './helpers.js'
 
 test('설정: 모르는 값·빈 값은 기본값으로 돌아간다', () => {
   assert.deepEqual(normalizeSettings(null), DEFAULT_SETTINGS)
-  const s = normalizeSettings({ theme: 'wood', bubbles: 'loud', startSpeed: 3, extra: 1 })
-  assert.equal(s.theme, 'wood')
+  const s = normalizeSettings({ ui: 'light', theme: 'wood', bubbles: 'loud', startSpeed: 3, extra: 1 })
+  assert.equal(s.ui, 'light')
+  assert.equal('theme' in s, false) // 없앤 설정(나무집)은 버린다
   assert.equal(s.bubbles, 'normal')
   assert.equal(s.startSpeed, '3')
   assert.equal('extra' in s, false)

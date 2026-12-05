@@ -18,6 +18,6 @@ const housePos = withChars ? {
   khice: { x: 140, y: 210, pose: 'lie', facing: 1 }, tei: { x: 312, y: 406, pose: 'sit', facing: 1 },
   thancred: { x: 880, y: 210, pose: 'lie', facing: -1 }, momo: { x: 640, y: 30, pose: 'lie', facing: 1 } } : {}
 createApp({ render: () => spot === 'house'
-  ? h('div', { style: 'width:1000px;height:790px' }, h(StoneStage, { snapshot: houseSnap, positions: housePos, theme: q.get('theme') ?? 'stone', roomLabels: { attic: '다락방', room_couple: '부부 방', room_thancred: '산크레드 방', entrance: '현관', hall: '거실', kitchen: '부엌', meeting: '회의실', storage: '창고', training: '훈련실' } }))
+  ? h('div', { style: 'width:1000px;height:790px' }, h(StoneStage, { snapshot: houseSnap, positions: housePos, roomLabels: { attic: '다락방', room_couple: '부부 방', room_thancred: '산크레드 방', entrance: '현관', hall: '거실', kitchen: '부엌', meeting: '회의실', storage: '창고', training: '훈련실' } }))
   : h('div', { style: 'width:1000px;height:560px' }, h(OutsideStage, { spot: { id: spot, label: spot }, snapshot })) }).mount('#app')
 </script></body></html>

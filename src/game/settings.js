@@ -2,7 +2,6 @@
 export const SETTINGS_KEY = 'aquarium-settings-v1'
 
 export const DEFAULT_SETTINGS = {
-  theme: 'stone', // stone | wood
   ui: 'dark', // dark | light
   bubbles: 'normal', // off | few | normal | many
   logDetail: 'all', // all | important
@@ -14,7 +13,6 @@ export const DEFAULT_SETTINGS = {
 }
 
 export const CHOICES = {
-  theme: ['stone', 'wood'],
   ui: ['dark', 'light'],
   bubbles: ['off', 'few', 'normal', 'many'],
   logDetail: ['all', 'important'],
