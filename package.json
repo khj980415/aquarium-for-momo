@@ -13,7 +13,9 @@
     "validate": "node scripts/validate-data.js",
     "lines-todo": "node scripts/lines-todo.js",
     "sprites:check": "node scripts/check-sprites.js",
-    "walk-minutes": "node scripts/gen-walk-minutes.js"
+    "walk-minutes": "node scripts/gen-walk-minutes.js",
+    "lines:pull": "node scripts/notion-lines.js pull",
+    "lines:push": "node scripts/notion-lines.js push"
   },
   "engines": {
     "node": ">=20"

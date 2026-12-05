@@ -30,6 +30,8 @@ npm test                           # node:test
 npm run validate                   # 데이터 검증
 npm run lines-todo                 # 써야 할 대사 목록 → lines-todo.md
 node scripts/gen-lines-skeleton.js # 새 상황 키를 lines.json 에 "(임시)"로 추가
+npm run lines:pull                 # 노션 "어항 대사" → data/lines.json (docs/notion-lines.md)
+npm run lines:push                 # lines.json 에만 있는 줄을 노션에 추가
 ```
 
 ## 구조

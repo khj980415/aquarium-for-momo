@@ -1,0 +1,44 @@
+# 노션 "어항 대사" ↔ data/lines.json. Actions 탭에서 "노션 대사 동기화" → Run workflow.
+#   pull: 노션 → lines.json (바뀌면 고른 브랜치에 커밋)   push: lines.json 에만 있는 줄을 노션에 추가
+# 저장소 Settings → Secrets and variables → Actions 에 NOTION_TOKEN, NOTION_LINES_DB 를 넣어 두어야 한다.
+name: 노션 대사 동기화
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'pull = 노션 → 게임, push = 게임 → 노션'
+        type: choice
+        options: [pull, push]
+        default: pull
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 노션 동기화 (${{ inputs.mode }})
+        run: npm run lines:${{ inputs.mode }}
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_LINES_DB: ${{ secrets.NOTION_LINES_DB }}
+      - if: inputs.mode == 'pull'
+        run: npm run validate
+      - if: inputs.mode == 'pull'
+        run: npm test
+      - name: 바뀐 게 있으면 커밋
+        if: inputs.mode == 'pull'
+        run: |
+          if git diff --quiet data/lines.json; then echo "바뀐 대사 없음"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898899+github-actions[bot]@users.noreply.github.com"
+          git commit -am "대사: 노션에서 가져오기"
+          git push
