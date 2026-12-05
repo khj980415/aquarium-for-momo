@@ -6,7 +6,7 @@
       <ol>
         <li v-for="h in highlights" :key="h.id">
           <time>{{ h.day }}일째 {{ h.hhmm }}</time>
-          <span>{{ h.text }}</span>
+          <span><GiftIcon v-if="h.gift" :id="h.gift" standalone :size="24" />{{ h.text }}</span>
         </li>
       </ol>
       <button ref="ok" type="button" class="primary" @click="$emit('close')">계속 지켜보기</button>
@@ -15,8 +15,11 @@
 </template>
 
 <script>
+import GiftIcon from './GiftIcon.vue'
+
 export default {
   name: 'CatchUpModal',
+  components: { GiftIcon },
   props: { highlights: { type: Array, required: true }, ticks: { type: Number, required: true }, capped: Boolean },
   emits: ['close'],
   computed: {

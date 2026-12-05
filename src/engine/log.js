@@ -3,7 +3,7 @@ import { timeInfo } from './clock.js'
 import { fillTokens } from './lines.js'
 
 /** 로그 한 줄을 만든다. score = 상호작용 결과 강도 + 행동 희귀도 */
-export function makeEntry(w, { kind, importance = 1, actors = [], text, tokens = {}, intensity = 0, key = null, speech = null, rareKey = null }) {
+export function makeEntry(w, { kind, importance = 1, actors = [], text, tokens = {}, intensity = 0, key = null, speech = null, rareKey = null, gift = null }) {
   const info = timeInfo(w.time)
   const rk = rareKey ?? key ?? kind
   const seen = (w.rarity[rk] = (w.rarity[rk] ?? 0) + 1)
@@ -18,6 +18,7 @@ export function makeEntry(w, { kind, importance = 1, actors = [], text, tokens =
     actors,
     text: fillTokens(text, tokens),
     speech,
+    ...(gift ? { gift } : {}),
     score: Math.round((intensity + rarity) * 100) / 100,
   }
 }
