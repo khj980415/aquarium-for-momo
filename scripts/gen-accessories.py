@@ -67,7 +67,7 @@ ANCHORS = {
         'walk1': {'ribbon': (21, 49), 'hairpin': (23, 51), 'brooch': (35, 74), 'scarf': (73, 14, 50, 18)},
         'walk2': {'ribbon': (21, 48), 'hairpin': (23, 50), 'brooch': (35, 73), 'scarf': (72, 14, 50, 18)},
         'sit':   {'ribbon': (35, 55), 'hairpin': (13, 59), 'brooch': (29, 80), 'scarf': (76, 10, 54, 38)},
-        'lie':   {'ribbon': (19, 64), 'hairpin': (6, 66)},
+        'lie':   {'ribbon': (19, 64), 'hairpin': (6, 69)},
     },
     'tei': {
         'stand': {'ribbon': (36, 49), 'hairpin': (13, 55), 'brooch': (29, 74), 'scarf': (73, 8, 56, 38)},
