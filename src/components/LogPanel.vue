@@ -15,7 +15,7 @@
         <div>
           <p v-if="e.bundle" class="bundle">{{ e.bundle.join(' · ') }}</p>
           <p v-else>{{ e.text }}</p>
-          <p v-if="e.speech" class="say" :class="e.speech.style">{{ speechText(e.speech) }}</p>
+          <p v-if="e.speech" class="say" :class="e.speech.style">{{ speechText(e.speech) }}<span v-if="e.speech.ai" class="ai" title="AI 가 쓴 대사" aria-label="AI 대사">✦</span></p>
         </div>
       </li>
       <li v-if="!bundled.length" class="empty">{{ minImportance > 1 ? '아직 눈에 띄는 일은 없다.' : '아직 조용하다.' }}</li>

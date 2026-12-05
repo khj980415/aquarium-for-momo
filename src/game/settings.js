@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   motion: 'auto', // auto | reduce | full
   startSpeed: 'last', // last | 0 | 1 | 3
   clock: 'game', // game (1초 = 게임 1분) | real (현실 시각과 같이 흐름)
+  aiLines: 'on', // on | off — 특별한 순간 AI 대사 (서버가 있을 때만)
 }
 
 export const CHOICES = {
@@ -21,6 +22,7 @@ export const CHOICES = {
   motion: ['auto', 'reduce', 'full'],
   startSpeed: ['last', '0', '1', '3'],
   clock: ['game', 'real'],
+  aiLines: ['on', 'off'],
 }
 
 // 말풍선 양 → 동시에 뜨는 개수, 떠 있는 시간 배율, 몸짓·침묵 표시 여부
