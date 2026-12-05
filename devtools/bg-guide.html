@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><base href="/"></head><body style="margin:0;background:#000"><div id="app"></div>
+<script type="module">
+import { createApp, h } from 'vue'
+import OutsideStage from '../src/components/OutsideStage.vue'
+import StoneStage from '../src/components/StoneStage.vue'
+const q = new URLSearchParams(location.search)
+const spot = q.get('spot'), slot = q.get('slot') ?? '낮'
+const weather = q.get('weather') ?? '맑음'
+const withChars = q.has('chars')
+const snapshot = { time: { slot, weather }, chars: withChars ? [
+  { id: 'khice', short: '키체', where: spot, activity: { label: '외출' } },
+  { id: 'tei', short: '테이', where: spot, activity: { label: '외출' } }] : [],
+  npcs: withChars ? { [spot]: { people: [{ id: 'estinien', short: '에스티니앙', look: { size: 1.1, hair: 'long', color: '#3a3f55' } }] } } : {} }
+createApp({ render: () => spot === 'house'
+  ? h('div', { style: 'width:1000px;height:790px' }, h(StoneStage, { snapshot, positions: {} }))
+  : h('div', { style: 'width:1000px;height:560px' }, h(OutsideStage, { spot: { id: spot, label: spot }, snapshot })) }).mount('#app')
+</script></body></html>
