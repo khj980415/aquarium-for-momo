@@ -604,7 +604,10 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const intensity = { great: 2.5, good: 1.5, awkward: 1, fight: 3 }[outcome]
     // 선물이면 주는 사람 취향대로 물건을 하나 고른다 (말풍선·기록에 픽셀 아이콘으로 보인다)
     const gift = (idef.tags ?? []).includes('선물') ? pickGift(c) : null
-    const resultText = idef.log?.[outcome] ?? `{name}이(가) {target}와(과) ${idef.label} — ${social.RESULT_LABEL[outcome]}${half ? ' (건성으로)' : ''}`
+    // targetJosa: 한쪽이 상대에게 하는 행동은 '에게'·'을(를)' (기본 '와(과)'), 빈 문자열이면 라벨에 이미 상대가 들어 있어 생략
+    const josa = idef.targetJosa ?? '와(과)'
+    const who = josa === '' ? '' : `{target}${josa} `
+    const resultText = idef.log?.[outcome] ?? `{name}이(가) ${who}${idef.label} — ${social.RESULT_LABEL[outcome]}${half ? ' (건성으로)' : ''}`
     w.log({ kind: 'interaction', importance: outcome === 'fight' || outcome === 'great' ? 3 : 2, actors: [c.id, t.id], intensity,
       key: idef.id, rareKey: `${c.id}>${t.id}:${idef.id}`, text: resultText, tokens: { name: c.short, target: t.short, item: gift?.label ?? '선물' },
       gift: gift?.id ?? null })
