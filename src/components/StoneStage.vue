@@ -206,7 +206,13 @@
       <rect class="hit" x="-30" :y="-c.h - 34" width="60" :height="c.h + 54" fill="transparent" />
       <ellipse cx="0" cy="1" :rx="c.pose === 'lie' ? 28 : 16" ry="4" fill="#000" opacity="0.28" />
       <g :class="c.pose === 'walk' ? `step${c.frame}` : 'breathe'" :style="{ animationDuration: c.breath }">
-        <image v-if="c.sprite" :href="c.sprite" style="image-rendering: pixelated" :x="-32" :y="-96" width="64" height="96" :transform="c.facing < 0 && (c.pose === 'walk' || c.pose === 'lie') ? 'scale(-1,1)' : ''" />
+        <g v-if="c.sprite" :transform="c.facing < 0 && (c.pose === 'walk' || c.pose === 'lie') ? 'scale(-1,1)' : ''">
+          <image :href="c.sprite" style="image-rendering: pixelated" :x="-32" :y="-96" width="64" height="96" />
+          <!-- 받은 악세사리 (그림 칸 1칸 = 1) -->
+          <g v-if="c.acc.length" transform="translate(-32,-96)" shape-rendering="crispEdges">
+            <rect v-for="(r, i) in c.acc" :key="i" :x="r[0]" :y="r[1]" :width="r[2]" height="1" :fill="r[3]" />
+          </g>
+        </g>
         <template v-else>
           <rect :x="c.box.x" :y="c.box.y" :width="c.box.w" :height="c.box.h" :rx="c.pose === 'lie' ? 8 : 9" :fill="c.color" />
           <rect :x="c.box.x" :y="c.box.y" :width="c.box.w" :height="Math.min(10, c.box.h / 3)" :rx="c.pose === 'lie' ? 8 : 9" fill="#fff" opacity="0.22" />
@@ -253,6 +259,7 @@ import GiftIcon from './GiftIcon.vue'
 
 const GIFT_BUBBLE_H = 32
 import { CHAR_COLORS, spriteFor } from '../sprites.js'
+import { accessoryRuns } from '../stage/accessories.js'
 
 // 방 그림을 쓸지 (public/bg/house/<방 id>.png). false 면 예전 SVG 가구로 그린다
 const PIXEL_ROOMS = true
@@ -424,6 +431,7 @@ export default {
             id: c.id, short: c.short, pose, x: p.x, y: p.y, frame: p.frame ?? 0, facing,
             box, h, eye, color: CHAR_COLORS[c.id] ?? '#e8e2d8',
             sprite,
+            acc: sprite ? accessoryRuns(c.id, pose, p.frame ?? 0, c.wearing) : [],
             label: c.asleep ? '자는 중' : a?.label ?? '쉬는 중',
             icon, gift, iconW: gift ? 36 : icon ? Math.max(28, [...icon].length * 14 + 16) : 0,
             tagW: c.short.length * 14 + 18,

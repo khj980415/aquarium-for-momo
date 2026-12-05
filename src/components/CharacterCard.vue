@@ -92,6 +92,11 @@ export default {
       if (this.c.obsession) out.push(`요즘 '${this.c.obsession}'에 꽂혀 있다`)
       if (this.c.carrying === 'food') out.push('사 온 음식을 들고 있다')
       if (this.c.outfit) out.push(`직접 지은 옷 ${this.c.outfit}벌째`)
+      if (this.c.wearing) {
+        const name = giftById(this.c.wearing)?.label ?? this.c.wearing
+        const josa = (name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '을' : '를'
+        out.push(`오늘은 ${name}${josa} 하고 있다`)
+      }
       return out.join(' · ')
     },
   },

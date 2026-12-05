@@ -10,6 +10,7 @@ import { makeEntry, pickHighlights } from './log.js'
 import { pickLine } from './lines.js'
 import { QUIRKS } from './quirks/index.js'
 import * as talk from './talk.js'
+import { wearingFor } from './wear.js'
 
 export const SAVE_VERSION = 1
 export const MAX_CATCHUP_MS = 8 * 60 * 60 * 1000
@@ -955,6 +956,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
           }),
           outfit: c.outfit, carrying: c.carrying,
           giftsGot: c.giftsGot.map((g) => ({ ...g, fromName: w.chars[g.from]?.short ?? g.from })),
+          wearing: wearingFor(c.id, c.giftsGot, timeInfo(w.time).day),
           bubble: c.bubble ? { ...c.bubble } : null,
           // 쓰다듬기·간식이 지금 안 되는 이유 (되면 null)
           touch: { pet: w.canTouch(c, 'pet'), snack: w.canTouch(c, 'snack'), toy: w.canTouch(c, 'toy'), wake: w.canTouch(c, 'wake') },
