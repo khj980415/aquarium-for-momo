@@ -483,6 +483,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     a.phase = 'do'
     a.startTick = w.time
     if (a.kind === 'sleep') {
+      stowCarrying(c)
       a.endTick = a.wakeAt ?? wakeTickFor(c)
       const def = w.actions.get('sleep') ?? w.actions.get(a.id)
       a.perMin = def?.effectsPerMin ?? { 기력: 0.28 }
@@ -512,6 +513,22 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       a.perMin = {}
     }
     recordStart(c, a)
+  }
+
+  /**
+   * 사 온 음식을 든 채로 잠들지 않게 한다. 배가 고프면 조금 먹고, 나머지는 부엌에 넣어 둔다.
+   * 같이 자기·옆에 눕기·밤잠 시작 등 모든 잠은 arrive() 를 거치므로 여기 한 곳에서 처리한다.
+   */
+  function stowCarrying(c) {
+    if (!c.carrying) return
+    const item = c.carrying
+    c.carrying = null
+    if (item !== 'food') return
+    const hungry = c.needs.배부름 < 60
+    if (hungry) addNeeds(c, { 배부름: 20 })
+    w.log({ kind: 'action', importance: 1, actors: [c.id], key: 'stow_food',
+      text: hungry ? '{name}이(가) 사 온 음식을 조금 먹고 나머지는 부엌에 넣어 둔다' : '{name}이(가) 사 온 음식을 부엌에 넣어 둔다',
+      tokens: { name: c.short } })
   }
 
   function perMinOf(effects, duration) {
@@ -859,6 +876,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       decay(c)
       w.quirk(c, 'onTick')
       if (!c.activity || c.activity.phase !== 'walk') readNotes(c)
+      if (c.carrying && w.isAsleep(c)) stowCarrying(c) // 예전 저장본: 음식을 든 채 자고 있던 경우
       const critical = checkCritical(c)
       mustJoinSleep(c, critical)
       const a = c.activity

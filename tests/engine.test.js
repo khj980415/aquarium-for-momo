@@ -210,3 +210,28 @@ test('1단계 완료 기준 (시드 고정 7일)', () => {
   const failed = checkCriteria(w).filter((c) => !c.ok)
   assert.deepEqual(failed, [], failed.map((f) => `${f.text} (${f.detail})`).join('\n'))
 })
+
+test('사 온 음식을 든 채로 잠들지 않는다', () => {
+  for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
+    const w = createWorld({ data: data(), seed })
+    let carried = 0
+    for (let i = 0; i < 1440 * 5; i++) {
+      w.tick(1)
+      for (const c of w.list) {
+        if (c.carrying) carried++
+        assert.ok(!(w.isAsleep(c) && c.carrying), `${seed} ${c.id} 가 ${c.carrying} 를 든 채 자고 있다 (t=${w.time})`)
+      }
+    }
+  }
+})
+
+test('음식을 든 채 자던 예전 저장본도 다음 틱에 내려놓는다', () => {
+  const w = world().tick(60)
+  const k = w.chars.khice
+  w.cancel(k, true)
+  k.activity = { kind: 'sleep', id: 'sleep', label: '잠자기', tags: ['잠'], phase: 'do', startTick: w.time, endTick: w.time + 300, perMin: {}, interruptible: false }
+  k.carrying = 'food'
+  w.tick(1)
+  assert.equal(k.carrying, null)
+  assert.ok(w.logs.some((e) => e.text.includes('사 온 음식을')))
+})
