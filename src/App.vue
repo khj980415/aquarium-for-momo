@@ -23,6 +23,9 @@
                   @select="selectedId = $event" />
       <p v-if="outsideNames" class="outside-note">밖에 나간 사람: {{ outsideNames }}</p>
       <p v-if="speed === 0 && !realClock" class="paused-note">일시정지</p>
+      <p class="build-note" :title="`마지막 업데이트 (한국 시간)${build.hash ? ' · ' + build.hash : ''}`">
+        업데이트 <time :datetime="build.iso">{{ build.label }}</time>
+      </p>
     </main>
 
     <LogPanel :entries="feed" :diary="diary" :open="sheetOpen" :min-importance="settings.logDetail === 'important' ? 2 : 1"
@@ -75,6 +78,7 @@ export default {
       settings: loadSettings(),
       settingsOpen: false,
       uiScale: 1,
+      build: __BUILD_INFO__,
       roomLabels: Object.fromEntries(data.places.rooms.map((r) => [r.id, r.label])),
     }
   },

@@ -78,6 +78,12 @@ button { font: inherit; color: inherit; }
 }
 .outside-note { left: max(20px, 2vw); bottom: 18px; color: $ink; }
 .paused-note { right: max(20px, 2vw); top: 6px; color: $lamp; }
+// 마지막 업데이트 시각: 무대 오른쪽 아래 구석에 작고 흐릿하게. 눌리지 않게 해서 무대 조작을 막지 않는다
+.build-note {
+  position: absolute; right: max(14px, 1.5vw); bottom: 4px; margin: 0;
+  font-size: 11px; line-height: 1.4; color: $ink-dim; opacity: 0.45;
+  font-variant-numeric: tabular-nums; pointer-events: none; user-select: none; white-space: nowrap;
+}
 
 /* ── 기록 패널 ── */
 .panel {
@@ -228,7 +234,8 @@ button { font: inherit; color: inherit; }
   .stage-wrap { display: block; overflow-x: auto; overflow-y: hidden; padding: 4px 0 8px; scrollbar-width: thin; }
   .stage-wrap .stage { height: 100%; width: auto; aspect-ratio: 1000 / 790; max-height: none; min-height: 360px; margin: 0; }
   .outside-note { position: sticky; left: 12px; bottom: auto; display: inline-block; margin: 6px 12px 0; }
-  .paused-note { position: fixed; top: auto; bottom: 76px; right: 12px; }
+  .paused-note { position: fixed; top: auto; bottom: 90px; right: 12px; }
+  .build-note { position: fixed; right: 10px; bottom: 68px; font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .panel, .bar span { transition: none; }
