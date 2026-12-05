@@ -6,6 +6,7 @@ import { QUIRK_IDS } from './quirks/index.js'
 import { eventList } from './events.js'
 import { collectLineKeys } from './lineKeys.js'
 import { fixJosa } from './lines.js'
+import { conversationsOf, EPISODE_KINDS } from './talk.js'
 
 const KEYS = {
   character: ['id', 'name', 'short', 'nameEn', 'realName', 'gender', 'room', 'traits', 'needRates', 'likes', 'dislikes', 'routine', 'quirks', 'signature', 'neverDo', 'nicknames'],
@@ -14,7 +15,10 @@ const KEYS = {
   pairOverride: ['pair', 'compat'],
   action: ['id', 'label', 'place', 'object', 'duration', 'effects', 'effectsPerMin', 'traits', 'tags', 'time', 'mods', 'interruptible', 'owner',
     'lines', 'log', 'icon', 'sleep', 'multiDay', 'progressGoal', 'roomOwnersOnly', 'returnLines', 'returnItem', 'virtual', 'requiresFlag',
-    'requiresOverworker', 'whenTargetOut', 'listenerEffects', 'weight', 'cooldown', 'triggerOnly'],
+    'requiresOverworker', 'whenTargetOut', 'listenerEffects', 'weight', 'cooldown', 'triggerOnly', 'episode'],
+  conversation: ['id', 'label', 'interactions', 'outcomes', 'a', 'b', 'either', 'when', 'recall', 'turns', 'weight', 'cooldown', 'note'],
+  when: ['time', 'weather', 'affectionMin', 'affectionMax', 'relation', 'mood', 'outfitMin'],
+  recall: ['kind', 'involves', 'knownBy', 'item', 'only', 'ordered', 'withinMinutes'],
   interaction: ['id', 'label', 'duration', 'base', 'effects', 'traits', 'tags', 'pair', 'pairMode', 'lines', 'log', 'icon', 'place', 'object',
     'time', 'requires', 'consumesCarrying', 'weight', 'cooldown', 'sleep', 'outside', 'fixedOutcome', 'replaces', 'triggerOnly', 'note', 'listenerEffects', 'forceAccept', 'joinChance'],
   event: ['id', 'label', 'weight', 'time', 'weather', 'place', 'object', 'react', 'lines', 'log', 'icon'],
@@ -258,6 +262,39 @@ export function validateData(data) {
       if (e.react.max != null) checkNum(e.react.max, 1, 10, `${where}.react.max`)
       if (e.react.duration) checkRange(e.react.duration, 1, 600, `${where}.react.duration`)
     }
+  }
+
+  // ── conversations ──
+  {
+    const interIds = new Set(data.interactions.map((x) => x.id))
+    const ids = (arr, where) => { for (const id of arr ?? []) if (!charIds.has(id)) err(`${where}: 없는 캐릭터 "${id}"`) }
+    const seen = new Set()
+    for (const [i, cv] of conversationsOf(data).list.entries()) {
+      const where = `conversations.json [${i}]${cv?.id ? ` (${cv.id})` : ''}`
+      checkKeys(cv, KEYS.conversation, where)
+      if (!cv.id || !/^[a-z0-9_]+$/.test(cv.id)) err(`${where}: id 는 영문 소문자·숫자·_ 만 (대사 키 conv_<id>_<n> 에 쓰임)`)
+      if (seen.has(cv.id)) err(`${where}: id 가 겹칩니다`)
+      seen.add(cv.id)
+      for (const it of cv.interactions ?? []) if (!interIds.has(it)) err(`${where}.interactions: 없는 상호작용 "${it}"`)
+      for (const o of cv.outcomes ?? []) if (!OUTCOMES.includes(o)) err(`${where}.outcomes: "${o}" (가능: ${OUTCOMES.join(', ')})`)
+      ids(cv.a, `${where}.a`)
+      ids(cv.b, `${where}.b`)
+      if (!Array.isArray(cv.turns) || cv.turns.length < 2 || cv.turns.some((t) => t !== 'a' && t !== 'b')) err(`${where}.turns: "a"/"b" 를 두 개 이상 나열해야 합니다`)
+      if (cv.when) {
+        checkKeys(cv.when, KEYS.when, `${where}.when`)
+        checkSlots(cv.when.time, `${where}.when.time`)
+        for (const wv of cv.when.weather ?? []) if (!WEATHERS.includes(wv)) err(`${where}.when.weather: 없는 날씨 "${wv}"`)
+        for (const side of ['a', 'b']) for (const m of cv.when.mood?.[side] ?? []) if (!MOODS.includes(m)) err(`${where}.when.mood.${side}: 없는 기분 "${m}"`)
+      }
+      if (cv.recall) {
+        checkKeys(cv.recall, KEYS.recall, `${where}.recall`)
+        if (!EPISODE_KINDS.includes(cv.recall.kind)) err(`${where}.recall.kind: "${cv.recall.kind}" (가능: ${EPISODE_KINDS.join(', ')})`)
+        for (const r of cv.recall.involves ?? []) if (r !== 'a' && r !== 'b') err(`${where}.recall.involves: "a"/"b" 만`)
+        if (cv.recall.knownBy && !['a', 'b', 'both', 'any'].includes(cv.recall.knownBy)) err(`${where}.recall.knownBy: a / b / both / any`)
+      }
+      if (cv.weight != null) checkNum(cv.weight, 0, 100, `${where}.weight`)
+    }
+    for (const a of data.actions) if (a.episode && !EPISODE_KINDS.includes(a.episode)) err(`actions.json (${a.id}).episode: "${a.episode}" (가능: ${EPISODE_KINDS.join(', ')})`)
   }
 
   // ── lines ──

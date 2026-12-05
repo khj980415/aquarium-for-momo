@@ -1,0 +1,511 @@
+{
+  "chance": 0.5,
+  "conversations": [
+    {
+      "id": "kt_day_recap",
+      "label": "하루 이야기",
+      "interactions": [
+        "chat",
+        "sleep_together"
+      ],
+      "a": [
+        "khice"
+      ],
+      "b": [
+        "tei"
+      ],
+      "when": {
+        "time": [
+          "저녁",
+          "밤"
+        ]
+      },
+      "weight": 2,
+      "turns": [
+        "a",
+        "b",
+        "a"
+      ]
+    },
+    {
+      "id": "tk_gaze",
+      "label": "빤히 보기",
+      "interactions": [
+        "chat",
+        "listen_song",
+        "eat_together"
+      ],
+      "a": [
+        "tei"
+      ],
+      "b": [
+        "khice"
+      ],
+      "weight": 2,
+      "turns": [
+        "a",
+        "b",
+        "a"
+      ]
+    },
+    {
+      "id": "kt_meal_talk",
+      "label": "밥상 이야기",
+      "interactions": [
+        "eat_together"
+      ],
+      "a": [
+        "khice"
+      ],
+      "b": [
+        "tei"
+      ],
+      "either": true,
+      "turns": [
+        "a",
+        "b",
+        "a",
+        "b"
+      ]
+    },
+    {
+      "id": "km_sisters",
+      "label": "언니 동생 수다",
+      "interactions": [
+        "sister_chat",
+        "chat"
+      ],
+      "a": [
+        "momo"
+      ],
+      "b": [
+        "khice"
+      ],
+      "either": true,
+      "weight": 2,
+      "turns": [
+        "a",
+        "b",
+        "a",
+        "b"
+      ]
+    },
+    {
+      "id": "km_feed_momo",
+      "label": "밥은 먹었어?",
+      "interactions": [
+        "sister_chat",
+        "chat"
+      ],
+      "a": [
+        "khice"
+      ],
+      "b": [
+        "momo"
+      ],
+      "when": {
+        "time": [
+          "낮",
+          "저녁"
+        ]
+      },
+      "turns": [
+        "a",
+        "b",
+        "a"
+      ]
+    },
+    {
+      "id": "mt_follow",
+      "label": "졸졸 따라가기",
+      "interactions": [
+        "follow_thancred"
+      ],
+      "a": [
+        "momo"
+      ],
+      "b": [
+        "thancred"
+      ],
+      "outcomes": [
+        "good",
+        "great",
+        "awkward"
+      ],
+      "weight": 2,
+      "turns": [
+        "a",
+        "b",
+        "a",
+        "b"
+      ],
+      "cooldown": 720
+    },
+    {
+      "id": "mt_show_off",
+      "label": "칭찬받기",
+      "interactions": [
+        "show_off_thancred"
+      ],
+      "a": [
+        "momo"
+      ],
+      "b": [
+        "thancred"
+      ],
+      "turns": [
+        "a",
+        "b",
+        "a"
+      ],
+      "cooldown": 720
+    },
+    {
+      "id": "tm_check",
+      "label": "잠은 잘 자나",
+      "interactions": [
+        "check_on_momo"
+      ],
+      "a": [
+        "thancred"
+      ],
+      "b": [
+        "momo"
+      ],
+      "outcomes": [
+        "good",
+        "great",
+        "awkward"
+      ],
+      "turns": [
+        "a",
+        "b",
+        "a",
+        "b"
+      ]
+    },
+    {
+      "id": "st_one_way",
+      "label": "혼자 하는 대화",
+      "interactions": [
+        "one_way_talk",
+        "chat"
+      ],
+      "a": [
+        "thancred"
+      ],
+      "b": [
+        "tei"
+      ],
+      "outcomes": [
+        "good",
+        "great",
+        "awkward"
+      ],
+      "turns": [
+        "a",
+        "b",
+        "a"
+      ]
+    },
+    {
+      "id": "sk_overwork",
+      "label": "반씩 하기",
+      "interactions": [
+        "stop_each_other"
+      ],
+      "a": [
+        "thancred"
+      ],
+      "b": [
+        "khice"
+      ],
+      "either": true,
+      "turns": [
+        "a",
+        "b",
+        "a",
+        "b"
+      ]
+    },
+    {
+      "id": "mt_tease_tei",
+      "label": "포즈 대결",
+      "interactions": [
+        "tease_tei"
+      ],
+      "a": [
+        "momo"
+      ],
+      "b": [
+        "tei"
+      ],
+      "turns": [
+        "a",
+        "b",
+        "a"
+      ],
+      "cooldown": 720
+    },
+    {
+      "id": "st_spar",
+      "label": "대련 뒤",
+      "interactions": [
+        "spar"
+      ],
+      "a": [
+        "thancred"
+      ],
+      "b": [
+        "tei"
+      ],
+      "either": true,
+      "turns": [
+        "a",
+        "b",
+        "a"
+      ],
+      "cooldown": 720
+    },
+    {
+      "id": "makeup",
+      "label": "화해",
+      "interactions": [
+        "chat",
+        "eat_together",
+        "help",
+        "give_gift"
+      ],
+      "recall": {
+        "kind": "fight",
+        "involves": [
+          "a",
+          "b"
+        ],
+        "only": true
+      },
+      "weight": 3,
+      "note": "투닥거린 뒤 다시 만나면 사과",
+      "turns": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "id": "gift_thanks",
+      "label": "선물 고마워",
+      "interactions": [
+        "chat",
+        "eat_together",
+        "help"
+      ],
+      "recall": {
+        "kind": "gift",
+        "involves": [
+          "b",
+          "a"
+        ],
+        "ordered": true,
+        "withinMinutes": 2880
+      },
+      "note": "선물 받은 사람(a)이 준 사람(b)에게",
+      "turns": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "id": "fall_worry",
+      "label": "또 떨어졌다며",
+      "interactions": [
+        "chat",
+        "eat_together",
+        "tease"
+      ],
+      "a": [
+        "momo",
+        "thancred",
+        "tei"
+      ],
+      "b": [
+        "khice"
+      ],
+      "recall": {
+        "kind": "fall",
+        "involves": [
+          "b"
+        ],
+        "only": true
+      },
+      "turns": [
+        "a",
+        "b",
+        "a"
+      ]
+    },
+    {
+      "id": "cat_again",
+      "label": "그 고양이",
+      "interactions": [
+        "chat",
+        "eat_together"
+      ],
+      "recall": {
+        "kind": "event",
+        "item": "stray_cat",
+        "knownBy": "both"
+      },
+      "turns": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "id": "roof_again",
+      "label": "비 샌 날",
+      "interactions": [
+        "chat",
+        "eat_together"
+      ],
+      "recall": {
+        "kind": "event",
+        "item": "roof_leak",
+        "knownBy": "both"
+      },
+      "turns": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "id": "where_been",
+      "label": "어디 다녀왔어?",
+      "interactions": [
+        "chat"
+      ],
+      "recall": {
+        "kind": "outing",
+        "involves": [
+          "b"
+        ],
+        "knownBy": "b",
+        "withinMinutes": 240
+      },
+      "note": "막 돌아온 사람(b)에게 묻기",
+      "turns": [
+        "a",
+        "b",
+        "a"
+      ]
+    },
+    {
+      "id": "fun_again",
+      "label": "아까 재밌었지",
+      "interactions": [
+        "chat",
+        "eat_together"
+      ],
+      "recall": {
+        "kind": "great",
+        "involves": [
+          "a",
+          "b"
+        ],
+        "only": true,
+        "withinMinutes": 720
+      },
+      "turns": [
+        "a",
+        "b"
+      ],
+      "cooldown": 2880,
+      "weight": 1
+    },
+    {
+      "id": "ryne_letter",
+      "label": "린 이야기",
+      "interactions": [
+        "chat",
+        "eat_together"
+      ],
+      "a": [
+        "thancred"
+      ],
+      "b": [
+        "khice",
+        "momo"
+      ],
+      "recall": {
+        "kind": "letter",
+        "involves": [
+          "a"
+        ]
+      },
+      "turns": [
+        "a",
+        "b",
+        "a"
+      ]
+    },
+    {
+      "id": "new_clothes",
+      "label": "새 옷",
+      "interactions": [
+        "chat",
+        "eat_together"
+      ],
+      "a": [
+        "tei",
+        "momo",
+        "thancred"
+      ],
+      "b": [
+        "khice"
+      ],
+      "recall": {
+        "kind": "made",
+        "item": "sew_clothes",
+        "involves": [
+          "b"
+        ]
+      },
+      "turns": [
+        "a",
+        "b",
+        "a"
+      ]
+    },
+    {
+      "id": "rainy_day",
+      "label": "비 오는 날",
+      "interactions": [
+        "chat"
+      ],
+      "when": {
+        "weather": [
+          "비"
+        ]
+      },
+      "turns": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "id": "late_night",
+      "label": "늦은 밤",
+      "interactions": [
+        "chat"
+      ],
+      "when": {
+        "time": [
+          "밤"
+        ]
+      },
+      "turns": [
+        "a",
+        "b"
+      ]
+    }
+  ]
+}

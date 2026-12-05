@@ -9,6 +9,7 @@ import { maybeEvent, eventList, eventsPerDay } from './events.js'
 import { makeEntry, pickHighlights } from './log.js'
 import { pickLine } from './lines.js'
 import { QUIRKS } from './quirks/index.js'
+import * as talk from './talk.js'
 
 export const SAVE_VERSION = 1
 export const MAX_CATCHUP_MS = 8 * 60 * 60 * 1000
@@ -94,6 +95,11 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     c.activity?.phase === 'do' && (c.activity.tags ?? []).includes('일') && c.needs.기력 < OVERWORK_ENERGY
   w.addNeeds = (c, eff, scale) => addNeeds(c, eff, scale)
   w.addMemory = (c, kind, withId, value) => social.addMemory(w, c, kind, withId, value)
+  w.episodes = []
+  w.talks = []
+  w.talkCooldowns = {}
+  w.recordEpisode = (kind, who, opts) => talk.recordEpisode(w, kind, who, opts)
+  w.everyoneHome = () => talk.everyoneHome(w)
   w.stat = (c, key, sub) => {
     const s = w.stats.chars[c.id]
     if (sub) s[key][sub] = (s[key][sub] ?? 0) + 1
@@ -111,14 +117,18 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   /** 말풍선. chance 확률로만 말한다. 로그 마지막 줄에 붙인다 */
   /** 말하는 사람이 상대를 부르는 이름 (별명 특성이 있으면 별명) */
   w.callName = (c, other) => w.quirkChain(c, 'callName', other.short, other)
-  w.say = (c, key, tokens = {}, chance = 0.4) => {
+  // opts.raw: 대화 스크립트처럼 쓴 그대로 말한다 (말투 특성 필터를 건너뜀)
+  w.say = (c, key, tokens = {}, chance = 0.4, opts = {}) => {
     if (!key || !w.rng.chance(chance)) return null
     const to = tokens._to ? w.chars[tokens._to] : null
     const nickname = to ? w.callName(c, to) : tokens.target
-    const text = pickLine(w.data.lines, w.rng, key, c.id, { name: c.short, nickname, ...tokens }, to?.id)
+    const picker = opts.variant != null ? { pick: (arr) => arr[opts.variant % arr.length] } : w.rng
+    const text = pickLine(w.data.lines, picker, key, c.id, { name: c.short, nickname, ...tokens }, to?.id)
     if (text == null) return null
-    let speech = { speaker: c.id, text, style: 'say' }
-    speech = { speaker: c.id, ...w.quirkChain(c, 'lineFilter', speech) }
+    // "(…)" 로 쓴 문장은 행동 묘사 → 제스처 말풍선
+    const gesture = text.match(/^\((.+)\)$/)
+    let speech = gesture ? { speaker: c.id, text: gesture[1], style: 'gesture' } : { speaker: c.id, text, style: 'say' }
+    if (!opts.raw) speech = { speaker: c.id, ...w.quirkChain(c, 'lineFilter', speech) }
     if (speech.text === '…') speech.style = 'silent'
     w.stats.chars[c.id].lines[speech.style === 'say' ? 'spoken' : speech.style] += 1
     c.bubble = { ...speech, tick: w.time }
@@ -128,8 +138,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       last.speech = speech
       for (const fn of w.listeners) fn(last, 'speech')
     } else w.log({ kind: 'speech', importance: 1, actors: [c.id], text: '{name}', tokens: { name: c.short }, speech })
-    // 같은 방 사람들이 듣는다 (흉내 내기 등). 들은 말에 대한 반응이 다시 반응을 부르지 않게 한 번만
-    if (!w.hearing && c.node !== OUTSIDE) {
+    // 같은 방 사람들이 듣는다 (흉내 내기 등). 들은 말에 대한 반응이 다시 반응을 부르지 않게 한 번만. 대화 중 턴은 끼어들지 않게 뺀다
+    if (!w.hearing && !opts.raw && c.node !== OUTSIDE) {
       w.hearing = true
       for (const o of w.occupants(c.node, c)) w.quirk(o, 'onHeard', c, speech)
       w.hearing = false
@@ -385,6 +395,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const answer = social.rollAccept(w, c, t, idef)
     if (answer === 'refuse') {
       social.applyRefusal(w, c, t)
+      talk.recordEpisode(w, 'refused', [c, t], { item: idef.id, label: idef.label })
       bump(c, t, 'refused')
       const lk = idef.lines?.refuse
       w.log({ kind: 'refuse', importance: 2, actors: [c.id, t.id], intensity: 1.5, key: lk, rareKey: `${c.id}>${t.id}:refuse`,
@@ -417,10 +428,19 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const resultText = idef.log?.[outcome] ?? `{name}이(가) {target}와(과) ${idef.label} — ${social.RESULT_LABEL[outcome]}${half ? ' (건성으로)' : ''}`
     w.log({ kind: 'interaction', importance: outcome === 'fight' || outcome === 'great' ? 3 : 2, actors: [c.id, t.id], intensity,
       key: idef.id, rareKey: `${c.id}>${t.id}:${idef.id}`, text: resultText, tokens: { name: c.short, target: t.short } })
-    const lk = idef.lines ?? {}
-    w.say(c, lk.start, { target: t.short, _to: t.id }, 0.6)
-    const resKey = outcome === 'great' ? lk.good : lk[outcome]
-    w.say(t, resKey, { target: c.short, _to: c.id }, 0.5)
+    const seen = talk.witnesses(w, c, t)
+    if (outcome === 'fight') talk.recordEpisode(w, 'fight', [c, t], { item: idef.id, label: idef.label, knownBy: seen })
+    if (outcome === 'great') talk.recordEpisode(w, 'great', [c, t], { item: idef.id, label: idef.label, knownBy: seen })
+    if ((idef.tags ?? []).includes('선물') && outcome !== 'fight') talk.recordEpisode(w, 'gift', [c, t], { item: idef.id, label: idef.label, knownBy: seen })
+    // 조건이 맞는 대화가 있으면 여러 턴으로 주고받고, 없으면 한 줄씩
+    const conv = talk.pickConversation(w, c, t, idef, outcome, timeInfo(w.time).slot)
+    if (conv) talk.startConversation(w, conv)
+    else {
+      const lk = idef.lines ?? {}
+      w.say(c, lk.start, { target: t.short, _to: t.id }, 0.6)
+      const resKey = outcome === 'great' ? lk.good : lk[outcome]
+      w.say(t, resKey, { target: c.short, _to: c.id }, 0.5)
+    }
     w.quirk(c, 'onInteraction', { other: t, role: 'initiator', interaction: idef, outcome })
     w.quirk(t, 'onInteraction', { other: c, role: 'target', interaction: idef, outcome })
     if (idef.consumesCarrying) c.carrying = null
@@ -535,7 +555,10 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
         w.log({ kind: 'complete', importance: 3, actors: [c.id], intensity: 2.5, key: `${def.id}_done`,
           text: `{name}이(가) ${def.label}을(를) 마쳤다! (옷차림 ${c.outfit}번)`, tokens: { name: c.short } })
         w.say(c, `${def.id}_done`, {}, 1)
+        if (def.episode) talk.recordEpisode(w, def.episode, [c], { item: def.id, label: def.label, knownBy: talk.everyoneHome(w) })
       }
+    } else if (def.episode) {
+      talk.recordEpisode(w, def.episode, [c], { item: def.id, label: def.label, knownBy: def.episode === 'letter' ? [] : talk.witnesses(w, c) })
     }
     if (def.requiresFlag) {
       c.flags[def.requiresFlag] = false
@@ -555,6 +578,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (def?.returnItem) c.carrying = def.returnItem
     if (def?.cooldown) c.cooldowns[def.id] = w.time + def.cooldown
     if (a.partner && a.role === 'target') return
+    talk.recordEpisode(w, def?.episode ?? 'outing', [c, ...(a.partner ? [w.chars[a.partner]] : [])], { item: a.id, label: a.label })
     let key = def?.returnLines ?? idef?.lines?.return ?? 'return_default'
     key = w.quirkChain(c, 'returnLines', key, a)
     const who = a.partner ? `{name}이(가) ${w.chars[a.partner].short}와(과) 함께` : '{name}이(가)'
@@ -675,6 +699,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
         if (cand) startCandidate(c, cand)
       }
     }
+    talk.stepTalks(w)
     accumulateStats(info)
   }
 
@@ -732,6 +757,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   w.exportState = () => JSON.parse(JSON.stringify({
     version: SAVE_VERSION, seed: w.seed, time: w.time, rng: rng.getState(), seq: w.seq, rarity: w.rarity,
     weather: w.weather, relations: w.relations, logs: w.logs.slice(-500), diary: w.diary, stats: w.stats,
+    episodes: w.episodes, talks: w.talks, talkCooldowns: w.talkCooldowns,
     chars: w.list.map((c) => ({
       id: c.id, needs: c.needs, node: c.node, prevNode: c.prevNode, path: c.path, hopLeft: c.hopLeft, hopTotal: c.hopTotal, activity: c.activity,
       history: c.history, lastTags: c.lastTags, memories: c.memories, tried: c.tried, obsession: c.obsession, carrying: c.carrying,
@@ -743,6 +769,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (!s || s.version !== SAVE_VERSION) throw new Error(`저장 데이터 버전이 맞지 않습니다 (기대: ${SAVE_VERSION}, 받음: ${s?.version})`)
     w.time = s.time; rng.setState(s.rng); w.seq = s.seq; w.rarity = s.rarity
     w.weather = s.weather; w.logs = s.logs; w.diary = s.diary; w.stats = s.stats
+    w.episodes = s.episodes ?? []; w.talks = s.talks ?? []; w.talkCooldowns = s.talkCooldowns ?? {} // 대화 기능 전 세이브도 열린다
     // 저장 뒤에 새로 들어온 캐릭터·통계 항목은 빈 값으로 채운다
     for (const c of w.list) w.stats.chars[c.id] = { ...emptyStats(), ...(w.stats.chars[c.id] ?? {}) }
     for (const [from, tos] of Object.entries(s.relations)) {

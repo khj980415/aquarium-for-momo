@@ -1,6 +1,7 @@
 // 엔진이 쓰는 대사 상황 키 목록. 검증기·lines-todo 생성기가 함께 쓴다.
 import { MOODS } from './needs.js'
 import { eventList } from './events.js'
+import { conversationsOf, rolesOf, convKey } from './talk.js'
 
 const add = (map, key, who, why) => {
   if (!key) return
@@ -41,6 +42,13 @@ export function collectLineKeys(data) {
       if (q.id === 'mimic') add(map, 'mimic', [c.id], '같은 방 사람 말투 흉내 ({item}=원래 대사, {target}=말한 사람)')
       if (q.id === 'surprise_mage') add(map, 'surprise_mage', ids.filter((x) => x !== c.id), `${c.short ?? c.name}의 흑마법을 처음 보고 놀람`)
     }
+  }
+  for (const conv of conversationsOf(data).list) {
+    const roles = rolesOf(conv, ids)
+    conv.turns?.forEach((who, i) => {
+      const speakers = roles[who] ?? [] // either 여도 a 자리는 늘 conv.a 사람 (누가 먼저 걸었는지만 상관없음)
+      add(map, convKey(conv.id, i + 1), speakers, `대화 "${conv.label ?? conv.id}" ${i + 1}번째 (${who === 'a' ? '꺼내는 쪽' : '받는 쪽'})`)
+    })
   }
   add(map, 'return_default', ids, '외출 귀가 (기본)')
   for (const m of MOODS) add(map, `thought_${m}`, ids, `캐릭터 카드 속마음: ${m}`)

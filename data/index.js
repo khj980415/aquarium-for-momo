@@ -5,5 +5,6 @@ import interactions from './interactions.json'
 import places from './places.json'
 import events from './events.json'
 import lines from './lines.json'
+import conversations from './conversations.json'
 
-export default { characters, actions, interactions, places, events, lines }
+export default { characters, actions, interactions, places, events, lines, conversations }

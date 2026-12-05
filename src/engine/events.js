@@ -31,6 +31,7 @@ export function triggerEvent(w, ev) {
   w.stats.events[ev.id] = (w.stats.events[ev.id] ?? 0) + 1
   w.log({ kind: 'event', importance: 3, actors: [], intensity: 2, key: ev.lines,
     text: ev.log ?? `[사건] ${ev.label}`, tokens: {} })
+  w.recordEpisode?.('event', [], { item: ev.id, label: ev.label, knownBy: w.everyoneHome?.() ?? [] })
   const candidates = w.list
     .filter((c) => w.isHome(c) && !w.isAsleep(c))
     .filter((c) => !c.activity || c.activity.interruptible !== false || w.quirkParam(c, 'vigilant'))

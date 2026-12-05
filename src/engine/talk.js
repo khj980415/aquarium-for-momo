@@ -1,0 +1,163 @@
+// 여러 턴 대화 · 일화(기억에 남는 일).
+//
+// 일화(episode): 집에서 있었던 일을 누가 알고 있는지와 함께 며칠 기억한다.
+//   { id, kind, who: [캐릭터 id], item, label, tick, knownBy: [id], usedBy: [id] }
+//   대화가 일화를 꺼내면(recall) 말한 사람(a)의 usedBy 에 들어가서 같은 사람이 같은 일을 또 꺼내지 않는다.
+//
+// 대화(conversation, data/conversations.json): 상호작용이 시작될 때 조건이 맞으면
+//   한 줄짜리 대사 대신 a → b → a … 순서로 몇 분에 걸쳐 주고받는다.
+//   문장은 lines.json 의 "conv_<대화id>_<n>" 키 (n = 1부터, 말하는 캐릭터별) — 노션 대사 DB 로 고칠 수 있다.
+import { moodOf } from './needs.js'
+import { MIN_PER_DAY } from './clock.js'
+import { rel, relationLabel } from './social.js'
+
+export const EPISODE_KINDS = ['fight', 'great', 'gift', 'refused', 'fall', 'event', 'outing', 'made', 'letter']
+export const EPISODE_MAX_AGE = 2 * MIN_PER_DAY
+const EPISODE_CAP = 40
+export const TURN_GAP = 3 // 턴 사이 게임 분 (1x 에서 3초 — 말풍선이 읽힐 만큼)
+export const DEFAULT_CHANCE = 0.5 // 조건이 맞는 일반 대화가 실제로 나올 확률
+export const RECALL_CHANCE = 0.85 // 일화를 꺼내는 대화가 나올 확률
+export const DEFAULT_COOLDOWN = 360 // 같은 사람이 같은 대화를 다시 꺼내기까지 (게임 분)
+
+export const convKey = (id, n) => `conv_${id}_${n}`
+
+export function conversationsOf(data) {
+  const c = data.conversations
+  if (!c) return { chance: DEFAULT_CHANCE, list: [] }
+  if (Array.isArray(c)) return { chance: DEFAULT_CHANCE, list: c }
+  return { chance: c.chance ?? DEFAULT_CHANCE, list: c.conversations ?? [] }
+}
+
+/** 대화 정의에서 a/b 자리에 올 수 있는 캐릭터 */
+export function rolesOf(conv, ids) {
+  return { a: conv.a ?? ids, b: conv.b ?? ids }
+}
+
+// ─── 일화 ───
+
+export function recordEpisode(w, kind, who, { item = null, label = null, knownBy = null } = {}) {
+  w.episodes = (w.episodes ?? []).filter((e) => w.time - e.tick <= EPISODE_MAX_AGE)
+  const ids = who.map((c) => c.id ?? c)
+  const ep = { id: ++w.seq, kind, who: ids, item, label, tick: w.time, knownBy: [...new Set([...ids, ...(knownBy ?? []).map((c) => c.id ?? c)])], usedBy: [] }
+  w.episodes.push(ep)
+  if (w.episodes.length > EPISODE_CAP) w.episodes.splice(0, w.episodes.length - EPISODE_CAP)
+  return ep
+}
+
+/** 같은 방에 깨어 있는 사람들 (일화를 보고 들은 사람) */
+export function witnesses(w, ...chars) {
+  const nodes = new Set(chars.map((c) => c.node))
+  return w.list.filter((o) => nodes.has(o.node) && w.isHome(o) && !w.isAsleep(o))
+}
+
+/** 집에 깨어 있는 사람 전부 (쿵 소리, 사건 등) */
+export function everyoneHome(w) {
+  return w.list.filter((o) => w.isHome(o) && !w.isAsleep(o))
+}
+
+function findEpisode(w, recall, a, b) {
+  const roles = { a, b }
+  const need = (recall.involves ?? []).map((r) => roles[r]?.id).filter(Boolean)
+  const knowers = recall.knownBy === 'any' ? [] : recall.knownBy === 'both' ? [a, b] : [roles[recall.knownBy ?? 'a']]
+  const maxAge = recall.withinMinutes ?? EPISODE_MAX_AGE
+  const pool = (w.episodes ?? []).filter((e) =>
+    e.kind === recall.kind &&
+    w.time - e.tick <= maxAge &&
+    (!recall.item || e.item === recall.item) &&
+    (recall.ordered ? need.every((id, i) => e.who[i] === id) : need.every((id) => e.who.includes(id))) &&
+    (!recall.only || e.who.length === need.length) &&
+    knowers.every((k) => e.knownBy.includes(k.id)) &&
+    !e.usedBy.includes(a.id),
+  )
+  return pool.length ? pool[pool.length - 1] : null // 가장 최근 일
+}
+
+// ─── 대화 고르기 ───
+
+function inList(list, v) {
+  return !list || list.includes(v)
+}
+
+/** 대화 정의의 a/b 를 이번 두 사람에 맞춘다. 안 맞으면 null */
+function castRoles(conv, initiator, target) {
+  const okA = (c) => !conv.a || conv.a.includes(c.id)
+  const okB = (c) => !conv.b || conv.b.includes(c.id)
+  if (okA(initiator) && okB(target)) return { a: initiator, b: target }
+  if (conv.either && okA(target) && okB(initiator)) return { a: target, b: initiator }
+  return null
+}
+
+function whenOk(w, when = {}, a, b, slot) {
+  if (!inList(when.time, slot)) return false
+  if (!inList(when.weather, w.weather.current)) return false
+  const r = rel(w, a, b)
+  if (when.affectionMin != null && r.affection < when.affectionMin) return false
+  if (when.affectionMax != null && r.affection > when.affectionMax) return false
+  if (when.relation && !when.relation.includes(relationLabel(r))) return false
+  if (when.mood?.a && !when.mood.a.includes(moodOf(a, w.time).label)) return false
+  if (when.mood?.b && !when.mood.b.includes(moodOf(b, w.time).label)) return false
+  if (when.outfitMin != null && a.outfit < when.outfitMin && b.outfit < when.outfitMin) return false
+  return true
+}
+
+/**
+ * 상호작용 하나에 맞는 대화를 고른다 → { conv, a, b, episode } | null
+ * outcome: 'great' 은 'good' 으로도 맞는다.
+ */
+export function pickConversation(w, initiator, target, idef, outcome, slot) {
+  const { chance, list } = conversationsOf(w.data)
+  const recall = []
+  const plain = []
+  for (const conv of list) {
+    if (conv.interactions && !conv.interactions.includes(idef.id)) continue
+    const outs = conv.outcomes ?? ['good', 'great']
+    if (!outs.includes(outcome) && !(outcome === 'great' && outs.includes('good'))) continue
+    const cast = castRoles(conv, initiator, target)
+    if (!cast) continue
+    if (!whenOk(w, conv.when, cast.a, cast.b, slot)) continue
+    if ((w.talkCooldowns?.[`${conv.id}:${cast.a.id}`] ?? -Infinity) > w.time) continue
+    let episode = null
+    if (conv.recall) {
+      episode = findEpisode(w, conv.recall, cast.a, cast.b)
+      if (!episode) continue
+    }
+    ;(episode ? recall : plain).push({ conv, ...cast, episode })
+  }
+  if (recall.length && w.rng.chance(RECALL_CHANCE)) return w.rng.weighted(recall, (x) => x.conv.weight ?? 1)
+  if (plain.length && w.rng.chance(chance)) return w.rng.weighted(plain, (x) => x.conv.weight ?? 1)
+  return null
+}
+
+// ─── 대화 진행 ───
+
+export function startConversation(w, { conv, a, b, episode }) {
+  if (episode) episode.usedBy.push(a.id)
+  ;(w.talkCooldowns ??= {})[`${conv.id}:${a.id}`] = w.time + (conv.cooldown ?? DEFAULT_COOLDOWN)
+  w.stats.conversations ??= {}
+  w.stats.conversations[conv.id] = (w.stats.conversations[conv.id] ?? 0) + 1
+  const turns = conv.turns.map((who, i) => ({ who, key: convKey(conv.id, i + 1), at: w.time + i * TURN_GAP }))
+  // 한 대화 안에서는 각 턴의 같은 번째 문장끼리 이어지게 쓴다 (턴마다 문장이 2개면 1번끼리, 2번끼리)
+  const talk = { conv: conv.id, a: a.id, b: b.id, item: episode?.label ?? episode?.item ?? null, variant: w.rng.int(0, 99), turns }
+  ;(w.talks ??= []).push(talk)
+  stepTalks(w) // 첫 턴은 바로
+  return talk
+}
+
+/** 매 틱: 차례가 된 턴을 말한다. 한쪽이 자리를 뜨거나 잠들면 대화는 거기서 끝 */
+export function stepTalks(w) {
+  if (!w.talks?.length) return
+  for (const talk of w.talks) {
+    const a = w.chars[talk.a]
+    const b = w.chars[talk.b]
+    // 같이 하는 중이면(함께 걸어가는 중 포함) 계속, 아니면 같은 방에 있어야 한다
+    const together = a && b && ((a.activity?.partner === b.id && b.activity?.partner === a.id) || a.node === b.node)
+    const apart = !together || w.isAsleep(a) || w.isAsleep(b)
+    if (apart) { talk.turns = []; continue }
+    while (talk.turns.length && talk.turns[0].at <= w.time) {
+      const t = talk.turns.shift()
+      const [sp, to] = t.who === 'a' ? [a, b] : [b, a]
+      w.say(sp, t.key, { target: to.short, _to: to.id, item: talk.item ?? '' }, 1, { raw: true, variant: talk.variant })
+    }
+  }
+  w.talks = w.talks.filter((t) => t.turns.length)
+}

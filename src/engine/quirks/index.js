@@ -70,6 +70,7 @@ export const QUIRKS = {
         text: `{name}이(가) 침대에서 굴러떨어졌다${beside ? ' (옆에서 막아줬는데도)' : ''}`, tokens: { name: self.short } })
       w.say(self, 'fall_off_bed', {}, 1)
       w.addMemory(self, 'fall', null, -3)
+      w.recordEpisode('fall', [self], { knownBy: w.everyoneHome() })
       w.injury(self)
     },
   },

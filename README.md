@@ -23,7 +23,7 @@
 npm install                        # 처음 한 번
 npm run dev                        # 개발 서버 (브라우저에서 보기)
 npm run build                      # dist/ 에 배포용 빌드
-node sim.js [seed] [days]          # 텍스트 로그 + 통계 + 완료 기준 점검 (기본: momo 7, 테스트 기준 시드는 a)
+node sim.js [seed] [days]          # 텍스트 로그 + 통계 + 완료 기준 점검 (기본: momo 7, 테스트 기준 시드는 c)
 node sim.js momo 7 --quiet         # 통계만
 node sim.js momo 1 --min-importance=2   # 중요한 로그만
 npm test                           # node:test
