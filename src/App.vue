@@ -27,7 +27,7 @@
       <StoneStage v-if="view === 'home'" :ui-scale="uiScale" :snapshot="snapshot" :positions="positions" :bubbles="bubbles" :reduced-motion="calm"
                   :room-labels="roomLabels" :theme="settings.theme" :name-tags="settings.nameTags" :selected-id="selectedId"
                   @select="selectedId = $event" />
-      <OutsideStage v-else-if="viewSpot" :spot="viewSpot" :snapshot="snapshot" :ui-scale="uiScale" :reduced-motion="calm"
+      <OutsideStage v-else-if="viewSpot" :spot="viewSpot" :snapshot="snapshot" :ui-scale="uiScale" :reduced-motion="calm" :bubbles="bubbles"
                     @select="selectedId = $event" />
       <p v-if="view === 'home' && outsideNames" class="outside-note">밖에 나간 사람: {{ outsideNames }}</p>
       <p v-else-if="viewSpot" class="outside-note">{{ viewSpot.label }}: {{ spotPeople || '지금은 아무도 없다' }}</p>

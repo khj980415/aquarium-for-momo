@@ -14,9 +14,10 @@ export const STATUS = {
 const DEFAULT_LABEL = '공통'
 
 /** characters.json → { idToName, nameToId } ('default' ↔ '공통' 포함) */
-export function nameMaps(characters) {
+export function nameMaps(characters, npcs = []) {
   const idToName = { default: DEFAULT_LABEL }
   for (const c of characters.characters) idToName[c.id] = c.short ?? c.name
+  for (const n of npcs) idToName[n.id] = n.short ?? n.name // 바깥 인물 (places.json npcs)
   const nameToId = Object.fromEntries(Object.entries(idToName).map(([id, n]) => [n, id]))
   return { idToName, nameToId }
 }

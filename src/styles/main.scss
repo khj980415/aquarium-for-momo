@@ -98,7 +98,12 @@ button { font: inherit; color: inherit; }
   .no-pointer { pointer-events: none; }
   .steam path { animation: steam-rise 4s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom; }
   .steam.calm path { animation: none; }
+  .firefly { animation: firefly 3s ease-in-out infinite alternate; }
+  .butterfly { animation: flutter 0.5s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  &.calm .firefly, &.calm .butterfly { animation: none; }
 }
+@keyframes firefly { from { opacity: 0.2; transform: translate(0, 0); } to { opacity: 1; transform: translate(6px, -8px); } }
+@keyframes flutter { from { transform: scaleX(1); } to { transform: scaleX(0.3); } }
 @keyframes steam-rise {
   0% { opacity: 0; transform: translateY(10px) scaleY(0.8); }
   40% { opacity: 1; }
