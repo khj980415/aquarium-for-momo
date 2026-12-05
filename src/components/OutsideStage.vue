@@ -81,9 +81,11 @@
       <rect class="hit" x="-34" y="-110" width="68" height="130" fill="transparent" />
       <ellipse v-if="!c.inWater" cx="0" cy="1" rx="16" ry="4" fill="#000" opacity="0.28" />
       <g class="breathe">
-        <image v-if="c.sprite" :href="c.sprite" style="image-rendering: pixelated" x="-32" y="-96" width="64" height="96" />
-        <g v-if="c.sprite && c.acc.length" transform="translate(-32,-96)" shape-rendering="crispEdges">
-          <rect v-for="(r, i) in c.acc" :key="i" :x="r[0]" :y="r[1]" :width="r[2]" height="1" :fill="r[3]" />
+        <g v-if="c.sprite">
+          <image :href="c.sprite" style="image-rendering: pixelated" x="-32" y="-96" width="64" height="96" />
+          <g v-if="c.acc.length" transform="translate(-32,-96)" shape-rendering="crispEdges">
+            <rect v-for="(r, i) in c.acc" :key="i" :x="r[0]" :y="r[1]" :width="r[2]" height="1" :fill="r[3]" />
+          </g>
         </g>
         <template v-else>
           <rect x="-15" y="-60" width="30" height="60" rx="9" :fill="c.color" />
