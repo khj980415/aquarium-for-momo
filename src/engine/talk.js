@@ -140,19 +140,23 @@ export function pickConversation(w, initiator, target, idef, outcome, slot) {
 // ─── 대화 진행 ───
 
 /** 일화를 꺼내는 대화가 특별한 순간. 대화 정의에 special: false 면 뺀다 */
-// 일화가 없는 평범한 대화도 이 짝이면 가끔 AI 대사로 (마: 테이·키체는 다른 조합보다 아주 조금 더)
-export const AI_PAIR_BONUS = { 'khice+tei': 0.2 }
+// 짝마다 AI 대사를 부르는 확률 (마: 테이·키체는 더, 모모·산크레드는 덜)
+//   recall: 일화를 꺼내는 대화가 AI 로 갈 확률 (기본 1), plain: 평범한 대화가 AI 로 갈 확률 (기본 0)
+export const AI_PAIRS = {
+  'khice+tei': { plain: 0.4 },
+  'momo+thancred': { recall: 0.5 },
+}
 const pairKey = (a, b) => [a, b].sort().join('+')
 
 /**
- * AI 대사를 부를 순간인가. 일화를 꺼내는 대화는 늘, AI_PAIR_BONUS 짝은 평범한 대화도 그 확률로.
+ * AI 대사를 부를 순간인가. 일화를 꺼내는 대화는 기본적으로 늘, 평범한 대화는 AI_PAIRS 에 있는 짝만.
  * roll: 0~99 (대화마다 이미 뽑아 둔 variant). 새로 난수를 뽑지 않아서 AI 를 켜고 끄든 시뮬레이션은 같다.
  */
-export function isSpecial({ conv, episode, a, b }, roll = 100) {
+export function isSpecial({ conv, episode, a, b }, roll = 0) {
   if (conv.special === false) return false
-  if (episode) return true
-  const bonus = a && b ? AI_PAIR_BONUS[pairKey(a.id, b.id)] ?? 0 : 0
-  return roll < bonus * 100
+  const pair = (a && b && AI_PAIRS[pairKey(a.id, b.id)]) || {}
+  const p = episode ? pair.recall ?? 1 : pair.plain ?? 0
+  return roll < p * 100
 }
 
 /** AI 대사 요청에 담는 것: 누가, 무슨 일을, 어떤 분위기에서. 문장(프롬프트)은 서버가 만든다 */
