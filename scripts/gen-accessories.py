@@ -60,11 +60,11 @@ ART = {
 # flip: True 면 그림을 좌우 반전해서 얹는다.
 ANCHORS = {
     'khice': {
-        'stand': {'ribbon': (37, 47), 'hairpin': (16, 54), 'brooch': (29, 74), 'scarf': (73, 12, 52, 38)},
-        'walk1': {'ribbon': (21, 47), 'hairpin': (24, 52), 'brooch': (35, 74), 'scarf': (73, 14, 50, 18)},
-        'walk2': {'ribbon': (21, 46), 'hairpin': (24, 51), 'brooch': (35, 73), 'scarf': (72, 14, 50, 18)},
-        'sit':   {'ribbon': (37, 53), 'hairpin': (14, 60), 'brooch': (29, 80), 'scarf': (76, 10, 54, 38)},
-        'lie':   {'ribbon': (16, 57), 'hairpin': (12, 63)},
+        'stand': {'ribbon': (36, 50), 'hairpin': (16, 54), 'brooch': (29, 74), 'scarf': (73, 12, 52, 38)},
+        'walk1': {'ribbon': (22, 50), 'hairpin': (24, 52), 'brooch': (35, 74), 'scarf': (73, 14, 50, 18)},
+        'walk2': {'ribbon': (22, 49), 'hairpin': (24, 51), 'brooch': (35, 73), 'scarf': (72, 14, 50, 18)},
+        'sit':   {'ribbon': (36, 56), 'hairpin': (14, 60), 'brooch': (29, 80), 'scarf': (76, 10, 54, 38)},
+        'lie':   {'ribbon': (17, 60), 'hairpin': (12, 63)},
     },
     'tei': {
         'stand': {'ribbon': (37, 50), 'hairpin': (14, 56), 'brooch': (29, 74), 'scarf': (73, 8, 56, 38)},
