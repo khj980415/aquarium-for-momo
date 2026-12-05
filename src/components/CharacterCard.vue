@@ -13,6 +13,11 @@
       <p v-if="c.thought" class="thought">“{{ c.thought }}”</p>
       <p v-if="extras" class="extras">{{ extras }}</p>
 
+      <div class="touch" role="group" aria-label="손 내밀기">
+        <button v-for="b in buttons" :key="b.kind" type="button" :disabled="!!b.why" :title="b.why ?? ''" @click="$emit('touch', b.kind)">{{ b.label }}</button>
+        <span v-if="note" class="touch-note">{{ note }}</span>
+      </div>
+
       <h3>욕구</h3>
       <ul class="needs">
         <li v-for="(v, k) in c.needs" :key="k">
@@ -41,7 +46,7 @@ import { CHAR_COLORS } from '../sprites.js'
 export default {
   name: 'CharacterCard',
   props: { c: { type: Object, required: true } },
-  emits: ['close'],
+  emits: ['close', 'touch'],
   computed: {
     color() { return CHAR_COLORS[this.c.id] ?? '#e8e2d8' },
     doing() {
@@ -51,6 +56,16 @@ export default {
       if (!c.activity) return '뭘 할지 고르는 중'
       if (c.activity.phase === 'walk') return `${c.activity.label} — 가는 중`
       return `지금: ${c.activity.label}`
+    },
+    // 자는 중이면 쓰다듬기·깨우기, 깨어 있으면 쓰다듬기·간식·장난감
+    buttons() {
+      const t = this.c.touch ?? {}
+      const kinds = this.c.asleep ? [['pet', '쓰다듬기'], ['wake', '깨우기']] : [['pet', '쓰다듬기'], ['snack', '간식 주기'], ['toy', '장난감 주기']]
+      return kinds.map(([kind, label]) => ({ kind, label, why: t[kind] ?? null }))
+    },
+    // 막힌 버튼의 이유를 한 줄로 (터치 화면에선 title이 안 보이니까)
+    note() {
+      return [...new Set(this.buttons.filter((x) => x.why).map((x) => x.why))].join(' · ')
     },
     extras() {
       const out = []
