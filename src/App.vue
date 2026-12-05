@@ -43,6 +43,7 @@
 import data from '../data/index.js'
 import { createWorld } from './engine/engine.js'
 import { computeTargets } from './stage/positions.js'
+import { spreadOffsets } from './stage/overlap.js'
 import { frameRoute, pointOnRoute, routeLength, remainingRoute, destOf, WALK_PX_PER_MIN } from './stage/routes.js'
 import { loadSave, writeSave, clearSave, exportSave, parseSave, storeSave } from './game/save.js'
 import { loadSettings, writeSettings, BUBBLE_PRESETS } from './game/settings.js'
@@ -246,10 +247,11 @@ export default {
           const f = this.fastWalk(id, a, b, old, ts)
           if (f) ({ x: p.x, y: p.y, pose } = f), baseY = f.y
         }
-        const dx = old ? p.x - old.x : 0
+        const dx = old ? p.x - (old.rawX ?? old.x) : 0
         pos[id] = {
           ...b,
           x: p.x,
+          rawX: p.x, // 겹침 벌리기 전 위치 (방향·빠른 걷기 계산용)
           y: p.y,
           baseY,
           pose,
@@ -257,6 +259,7 @@ export default {
           frame: pose === 'walk' ? this.walkFrame : 0,
         }
       }
+      this.spread(pos, dt)
       this.positions = pos
       const now = performance.now()
       if (this.bubbles.some((b) => b.until <= now)) this.bubbles = this.bubbles.filter((b) => b.until > now)
@@ -268,13 +271,13 @@ export default {
     fastWalk(id, a, b, old, ts) {
       let v = this.vis[id]
       if (b.hidden || !old || old.hidden) { delete this.vis[id]; return null }
-      const here = { x: old.x, y: old.y }
+      const here = { x: old.rawX ?? old.x, y: old.y }
       if (b.move) {
         const dest = destOf(b.move)
         if (!v || v.dest !== dest || v.settle) {
           const rest = remainingRoute(b.move)
           // 지금 화면 위치에서 길로 들어선다: 같은 층이면 바닥을 따라, 다른 층이면(경로가 도중에 바뀐 드문 경우) 그 자리로 옮김
-          const floor = { x: old.x, y: old.baseY ?? old.y }
+          const floor = { x: old.rawX ?? old.x, y: old.baseY ?? old.y }
           const sameFloor = Math.abs(floor.y - rest[0].y) < 1
           const route = sameFloor ? [here, floor, ...rest] : rest
           v = this.vis[id] = { route, start: ts, dur: Math.max(400, (routeLength(route) / FAST_WALK_PX_PER_S) * 1000), dest }
@@ -292,6 +295,19 @@ export default {
       const t = Math.min(1, (ts - v.settle.start) / v.settle.dur)
       if (t >= 1 && !a.move) { delete this.vis[id]; return null }
       return { ...pointOnRoute(v.settle.route, t), pose: t < 1 ? 'walk' : b.pose }
+    },
+    // 같은 바닥에서 겹친 캐릭터를 옆으로 벌린다 (같이 걸어갈 때 한 명이 가려지지 않게). 화면 전용, 부드럽게 따라간다
+    spread(pos, dt) {
+      const items = Object.entries(pos).filter(([, p]) => !p.hidden).map(([id, p]) => ({ id, x: p.x, y: p.baseY ?? p.y }))
+      const want = spreadOffsets(items)
+      const k = Math.min(1, (dt || 16) / 140)
+      const offs = (this.offs ??= {})
+      for (const id of Object.keys(pos)) {
+        const cur = offs[id] ?? 0
+        const next = cur + ((want[id] ?? 0) - cur) * k
+        offs[id] = Math.abs(next) < 0.05 ? 0 : next
+        pos[id].x += offs[id]
+      }
     },
     userPanned() { this.lastPan = performance.now(); this.camX = null },
     // 모바일: 손을 떼고 6초가 지나면 깨어 있는 캐릭터들 쪽으로 천천히 따라간다

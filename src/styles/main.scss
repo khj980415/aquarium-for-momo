@@ -102,6 +102,7 @@ button { font: inherit; color: inherit; }
 .log, .diary { flex: 1; overflow-y: auto; margin: 0; padding: 8px 16px 24px; overscroll-behavior: contain; }
 .log {
   list-style: none;
+  overflow-anchor: none; // 새 기록이 위에 생길 때 읽던 자리 보정은 LogPanel 이 직접 한다 (브라우저마다 다르지 않게)
   li { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 8px; padding: 6px 0; font-size: 15px; line-height: 1.6; border-bottom: 1px solid var(--line-soft); }
   time { color: $ink-dim; font-variant-numeric: tabular-nums; }
   p { margin: 0; }
@@ -112,6 +113,14 @@ button { font: inherit; color: inherit; }
   .say { color: $lamp; }
   .say.silent, .say.gesture { color: #c9b9a3; font-style: italic; }
   .say .ai { margin-left: 0.35em; font-size: 0.75em; opacity: 0.55; font-style: normal; }
+  li.more {
+    display: block; border-bottom: 0; padding: 12px 0 4px; text-align: center;
+    button {
+      min-height: 40px; padding: 0 18px; border: 1px solid $line; border-radius: 20px; background: transparent; color: $ink-dim; cursor: pointer; font: inherit;
+      &:hover { color: $lamp; border-color: $lamp; }
+      &:focus-visible { outline: 2px solid $lamp; }
+    }
+  }
 }
 .diary {
   article { padding: 12px 0; border-bottom: 1px solid $line; }

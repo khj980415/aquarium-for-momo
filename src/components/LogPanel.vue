@@ -9,8 +9,8 @@
               :class="{ on: tab === t.id }" @click="tab = t.id">{{ t.label }}</button>
     </div>
 
-    <ol v-show="tab === 'log'" ref="list" class="log" @scroll="onScroll">
-      <li v-for="e in bundled" :key="e.id" :class="`imp${e.importance}`">
+    <ol v-show="tab === 'log'" ref="list" class="log">
+      <li v-for="e in shown" :key="e.id" :class="`imp${e.importance}`">
         <time>{{ e.hhmm }}</time>
         <div>
           <p v-if="e.bundle" class="bundle">{{ e.bundle.join(' · ') }}</p>
@@ -19,6 +19,9 @@
         </div>
       </li>
       <li v-if="!bundled.length" class="empty">{{ minImportance > 1 ? '아직 눈에 띄는 일은 없다.' : '아직 조용하다.' }}</li>
+      <li v-if="bundled.length > limit" class="more">
+        <button type="button" @click="limit += PAGE">이전 기록 더보기</button>
+      </li>
     </ol>
 
     <div v-show="tab === 'diary'" class="diary">
@@ -36,6 +39,8 @@
 <script>
 import { bundleEntries } from '../engine/log.js'
 
+const PAGE = 30 // 로그를 한 번에 보여 주는 줄 수 (더보기마다 이만큼 더)
+
 export default {
   name: 'LogPanel',
   props: {
@@ -49,7 +54,8 @@ export default {
     return {
       tab: 'log',
       tabs: [{ id: 'log', label: '로그' }, { id: 'diary', label: '일기' }],
-      stick: true,
+      PAGE,
+      limit: PAGE,
       announce: '',
       lastAnnounced: 0,
     }
@@ -59,6 +65,8 @@ export default {
       const min = this.minImportance
       return bundleEntries(this.entries.filter((e) => (e.kind !== 'speech' || e.speech) && (e.importance ?? 1) >= min))
     },
+    // 최신이 맨 위
+    shown() { return this.bundled.slice(-this.limit).reverse() },
     diaryDesc() { return [...this.diary].reverse() },
     peekText() {
       const last = [...this.entries].reverse().find((e) => e.kind !== 'speech')
@@ -67,9 +75,12 @@ export default {
   },
   watch: {
     entries() {
+      // 새 기록은 맨 위에 생긴다. 아래쪽을 읽는 중이면 읽던 자리가 밀려나지 않게 그만큼 내려 준다
+      const el = this.$refs.list
+      const before = el?.scrollHeight ?? 0
+      const reading = el && el.scrollTop > 8
       this.$nextTick(() => {
-        const el = this.$refs.list
-        if (el && this.stick) el.scrollTop = el.scrollHeight
+        if (reading && el) el.scrollTop += el.scrollHeight - before
       })
       // 화면 읽기: 중요한 일만, 15초에 한 번까지
       const last = this.entries[this.entries.length - 1]
@@ -81,10 +92,6 @@ export default {
     },
   },
   methods: {
-    onScroll() {
-      const el = this.$refs.list
-      this.stick = el.scrollHeight - el.scrollTop - el.clientHeight < 40
-    },
     speechText(s) {
       return s.style === 'gesture' ? `(${s.text})` : `「${s.text}」`
     },

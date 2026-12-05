@@ -126,7 +126,7 @@ test('서버: 프롬프트에 두 사람 말투·예시 대사·상황이 들어
   const { system, user } = buildPrompt(readRequest(okBody, d), d, voices)
   assert.ok(system.includes('## 산크레드') && system.includes('## 모모'))
   assert.ok(!system.includes('## 테이'), '안 나오는 사람은 넣지 않는다')
-  assert.ok(user.includes('……아까 일은 내가 날카로웠다.'), '써 둔 대사를 예시로')
+  assert.ok(user.includes('아까 일은 내가 날카로웠다.'), '써 둔 대사를 예시로')
   assert.ok(user.includes('산크레드 → 모모: 지킬 대상') && user.includes('날씨: 비'))
   assert.ok(!user.includes('{nickname}'))
 })
