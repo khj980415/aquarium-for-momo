@@ -57,15 +57,45 @@ test('관계 라벨 계산', () => {
   assert.equal(relationLabel({ familiarity: 0, affection: -90, label: '부부' }), '부부')
 })
 
-test('동시에 밖에 있는 사람은 1명 (같이 외출 제외)', () => {
+test('동시에 밖에 있는 사람은 1명 (같이 외출·따라나서기 제외)', () => {
   const w = world()
   for (let i = 0; i < 1440 * 4; i++) {
     w.tick(1)
     const out = w.list.filter((c) => c.node === 'outside')
     if (out.length > 1) {
-      assert.ok(out.every((c) => c.activity?.id === 'outing_together'), `${w.clock().hhmm} 밖: ${out.map((c) => c.id)}`)
+      const together = out.length === 2 && out[0].activity?.partner === out[1].id && out[1].activity?.partner === out[0].id
+      assert.ok(together, `${w.clock().hhmm} 밖: ${out.map((c) => c.id)}`)
+      assert.equal(w.whereIs(out[0]), w.whereIs(out[1]), '같이 나가면 같은 장소')
     }
   }
+})
+
+test('외출하면 장소가 정해진다: 온천은 spa, 물가는 lake. 집에 있으면 home', () => {
+  const w = world()
+  const seen = {}
+  for (let i = 0; i < 1440 * 7; i++) {
+    w.tick(1)
+    for (const c of w.list) {
+      const where = w.whereIs(c)
+      if (c.node !== 'outside') assert.equal(where, 'home')
+      else (seen[c.activity.id] ??= new Set()).add(where)
+    }
+  }
+  if (seen.long_bath) assert.deepEqual([...seen.long_bath], ['spa'])
+  if (seen.waterside_outing) assert.deepEqual([...seen.waterside_outing], ['lake'])
+  assert.ok(Object.keys(seen).length > 0, '7일 동안 아무도 안 나갔다')
+})
+
+test('키체가 혼자 나가면 테이가 가끔 따라나선다 (늘은 아님)', () => {
+  let follows = 0
+  let outs = 0
+  for (const seed of ['f1', 'f2', 'f3']) {
+    const w = world({ seed }).tick(1440 * 7)
+    follows += w.stats.chars.tei.follows
+    outs += w.stats.chars.khice.outings
+  }
+  assert.ok(follows > 0, '한 번도 안 따라갔다')
+  assert.ok(follows < outs, `${follows}/${outs}`)
 })
 
 test('테이→키체 상호작용에서 투닥거림이 나오지 않는다', () => {

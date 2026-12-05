@@ -17,7 +17,7 @@ export const MAX_CATCHUP_MS = 8 * 60 * 60 * 1000
 const emptyStats = () => ({
   actionMinutes: {}, actionCount: {}, tagMinutes: {}, roomMinutes: {}, awakeHomeMinutes: 0, aloneMinutes: 0, withMinutes: 0,
   sameRoomWith: {}, outings: 0, initiated: {}, received: {}, wakeTimes: [], falls: { alone: 0, withPartner: 0 },
-  lines: { spoken: 0, silent: 0, gesture: 0 }, obsessions: 0, firstReacts: 0, eventReacts: 0, letters: 0,
+  lines: { spoken: 0, silent: 0, gesture: 0 }, follows: 0, obsessions: 0, firstReacts: 0, eventReacts: 0, letters: 0,
   initiatedKinds: {}, outingsBy: {}, sleepJoins: 0, mimics: 0, magicSurprises: 0,
 })
 
@@ -224,6 +224,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       dest: out ? ENTRANCE : dest,
       object: out ? 'door' : resolveObject(dest, def.object),
       goesOut: out,
+      spot: out ? pickSpot(def) : undefined,
       interruptible: def.interruptible ?? !def.sleep,
       duration: def.sleep ? null : durationOf(rng, def.duration),
       perMin: null,
@@ -250,6 +251,50 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const act = activityFromAction(c, def, dest)
     if (cand.target) act.target = cand.target.id
     begin(c, act)
+    if (act.goesOut) tryFollowOut(c, act)
+  }
+
+  // ─── 바깥 장소 ───
+  const SPOTS = w.data.places.spots ?? []
+  const DEFAULT_SPOT = SPOTS.find((s) => s.default)?.id ?? SPOTS[0]?.id ?? null
+  /** 외출 행동이 가는 장소. spot 이 배열이면 그중 하나 */
+  function pickSpot(def) {
+    const sp = def.spot
+    if (Array.isArray(sp)) return sp.length ? rng.pick(sp) : DEFAULT_SPOT
+    return sp ?? DEFAULT_SPOT
+  }
+  /** 지금 어디 있나: 집이면 'home', 밖이면 장소 id */
+  w.whereIs = (c) => (c.node === OUTSIDE ? c.activity?.spot ?? DEFAULT_SPOT : 'home')
+  w.spots = SPOTS
+
+  /** f 가 c 의 외출을 따라나설 확률 (characters.json relations 의 followOutChance) */
+  function followChance(f, c) {
+    return (w.data.characters.relations ?? []).find((r) => r.from === f.id && r.to === c.id)?.followOutChance ?? 0
+  }
+
+  /**
+   * 혼자 나가려는 c 를 따라나설 사람이 있으면 같이 간다 (예: 키체가 나가면 테이가 따라감).
+   * 따라가는 쪽은 하던 일을 접는다. 잠들었거나 못 멈추는 일 중이면 안 따라간다
+   */
+  function tryFollowOut(c, act) {
+    for (const f of w.list) {
+      if (f === c) continue
+      const chance = followChance(f, c)
+      if (!chance) continue
+      if (!w.isHome(f) || w.isAsleep(f) || f.activity?.kind === 'sleep') continue
+      // 막 끝난 c 와의 상호작용(같은 틱에 c 가 먼저 끝냄)은 붙잡지 않는다. 다른 사람과 하던 일은 끊지 않는다
+      if (f.activity && f.activity.interruptible === false && f.activity.partner !== c.id) continue
+      if (!rng.chance(chance)) continue
+      const returnAt = w.time + 10 + act.duration
+      Object.assign(act, { partner: f.id, role: 'initiator', returnAt })
+      cancel(f, true)
+      begin(f, { ...act, partner: c.id, role: 'target', returnAt, path: undefined })
+      w.stat(f, 'follows')
+      w.log({ kind: 'outing', importance: 1, actors: [f.id, c.id], key: `follow_${act.id}`,
+        text: `{name}이(가) {target}을(를) 따라나선다`, tokens: { name: f.short, target: c.short } })
+      w.say(f, 'follow_out', { target: c.short, _to: c.id }, 0.7)
+      return
+    }
   }
 
   /** 졸려서 잘 생각이 있는가: 밤잠 시간대이거나 기력이 낮다 */
@@ -330,8 +375,9 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       ob[a.id] = (ob[a.id] ?? 0) + 1
       if (!a.partner || a.role === 'initiator') {
         const who = a.partner ? `{name}이(가) ${w.chars[a.partner].short}와(과) 함께` : '{name}이(가)'
+        const spot = SPOTS.find((x) => x.id === a.spot)
         w.log({ kind: 'outing', importance: 2, actors: [c.id, ...(a.partner ? [a.partner] : [])], intensity: 1,
-          key: a.id, text: `${who} 밖으로 나갔다 (${a.label})`, tokens: { name: c.short } })
+          key: a.id, text: `${who} ${spot ? `${spot.label}(으)로` : '밖으로'} 나갔다 (${a.label})`, tokens: { name: c.short } })
       }
       return
     }
@@ -466,11 +512,12 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     }
     const place = idef.outside ? ENTRANCE : idef.place ?? c.node
     const returnAt = idef.outside ? w.time + 10 + dur : null
+    const spot = idef.outside ? pickSpot(idef) : undefined
     for (const [x, role] of [[c, 'initiator'], [t, 'target']]) {
       begin(x, {
         kind: idef.outside ? 'action' : 'interaction', id: idef.id, label: idef.label, icon: idef.icon ?? null, tags: idef.tags ?? [],
         phase: 'walk', dest: place, object: resolveObject(place, idef.object), interruptible: false,
-        goesOut: !!idef.outside, returnAt, duration: dur, partner: role === 'initiator' ? t.id : c.id, role, outcome,
+        goesOut: !!idef.outside, spot, returnAt, duration: dur, partner: role === 'initiator' ? t.id : c.id, role, outcome,
         interaction: idef.id,
       })
       if (idef.outside) x.activity.perMin = null
@@ -735,6 +782,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     return {
       time: { ...info, weather: w.weather.current },
       outside: w.list.filter((c) => c.node === OUTSIDE).map((c) => c.id),
+      spots: SPOTS.map((sp) => ({ id: sp.id, label: sp.label })),
       chars: w.list.map((c) => {
         const mood = moodOf(c, w.time)
         const a = c.activity
@@ -743,6 +791,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
         return {
           id: c.id, name: c.def.name, short: c.short,
           node: c.node,
+          where: w.whereIs(c),
           moving: c.path.length ? { from: c.node, to: c.path[0], progress: 1 - c.hopLeft / (c.hopTotal || HOP_MINUTES), rest: c.path.slice(1) } : null,
           object: a?.phase === 'do' ? a.object : null,
           activity: a ? { id: a.id, kind: a.kind, label: a.label, icon: a.icon, phase: a.phase, partner: a.partner ?? null } : null,

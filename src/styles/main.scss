@@ -77,6 +77,33 @@ button { font: inherit; color: inherit; }
   position: absolute; margin: 0; font-size: 14px; padding: 4px 12px; border-radius: 999px; background: var(--note-bg);
 }
 .outside-note { left: max(20px, 2vw); bottom: 18px; color: $ink; }
+// 장소 탭: 무대 위쪽 왼편. 사람이 있는 장소에 숫자 점
+.place-tabs {
+  position: absolute; left: max(14px, 1.5vw); top: 6px; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px;
+  padding: 4px; border-radius: 999px; background: var(--note-bg);
+  button {
+    min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; cursor: pointer;
+    color: $ink-dim; font-size: 14px; display: inline-flex; align-items: center; gap: 6px;
+    &:hover { color: $ink; }
+    &.on { background: $lamp; color: var(--on-lamp); }
+    &:focus-visible { outline: 2px solid $lamp; outline-offset: 2px; }
+  }
+  .dot {
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #e0574a; color: #fff;
+    font-size: 11px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
+  }
+  .on .dot { background: rgba(0, 0, 0, 0.35); }
+}
+.outside-stage {
+  .no-pointer { pointer-events: none; }
+  .steam path { animation: steam-rise 4s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom; }
+  .steam.calm path { animation: none; }
+}
+@keyframes steam-rise {
+  0% { opacity: 0; transform: translateY(10px) scaleY(0.8); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-30px) scaleY(1.1); }
+}
 .paused-note { right: max(20px, 2vw); top: 6px; color: $lamp; }
 // 마지막 업데이트 시각: 무대 오른쪽 아래 구석에 작고 흐릿하게. 눌리지 않게 해서 무대 조작을 막지 않는다
 .build-note {
@@ -244,6 +271,7 @@ button { font: inherit; color: inherit; }
   .stage-wrap { display: block; overflow-x: auto; overflow-y: hidden; padding: 4px 0 8px; scrollbar-width: thin; }
   .stage-wrap .stage { height: 100%; width: auto; aspect-ratio: 1000 / 790; max-height: none; min-height: 360px; margin: 0; }
   .outside-note { position: sticky; left: 12px; bottom: auto; display: inline-block; margin: 6px 12px 0; }
+  .place-tabs { position: sticky; left: 0; top: 0; margin: 6px 8px 0; border-radius: 16px; button { min-height: 32px; padding: 0 10px; font-size: 13px; } }
   .paused-note { position: fixed; top: auto; bottom: 90px; right: 12px; }
   .build-note { position: fixed; right: 10px; bottom: 68px; font-size: 10px; }
 }

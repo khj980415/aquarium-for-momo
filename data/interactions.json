@@ -40,7 +40,7 @@
     "pair": ["khice", "tei"], "icon": "bowl", "note": "키체가 사 온 음식 나눠 먹기",
     "lines": { "start": "share_food_start", "good": "share_food_good", "awkward": "share_food_awkward", "refuse": "share_food_refuse" } },
   { "id": "outing_together", "label": "같이 외출", "duration": [150, 300], "base": { "호감": 4, "친숙도": 2 },
-    "effects": { "즐거움": 30, "교류": 25, "기력": -10 }, "traits": { "호기심": 0.4 }, "tags": ["외출"], "outside": true,
+    "effects": { "즐거움": 30, "교류": 25, "기력": -10 }, "traits": { "호기심": 0.4 }, "tags": ["외출"], "outside": true, "spot": ["market", "meadow", "lake", "spa"],
     "time": ["아침", "낮"], "weight": 0.3, "cooldown": 2880,
     "pair": ["khice", "tei"], "pairMode": "either", "icon": "door", "note": "낮은 확률, 긴 외출. 외출 인원 제한의 유일한 예외",
     "lines": { "start": "outing_together_start", "good": "outing_together_good", "refuse": "outing_together_refuse", "return": "return_together" } },

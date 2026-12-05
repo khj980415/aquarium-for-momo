@@ -11,19 +11,20 @@ import { conversationsOf, EPISODE_KINDS } from './talk.js'
 const KEYS = {
   character: ['id', 'name', 'short', 'nameEn', 'realName', 'gender', 'room', 'traits', 'needRates', 'likes', 'dislikes', 'routine', 'quirks', 'signature', 'neverDo', 'nicknames'],
   routine: ['wake', 'sleep', 'wash'],
-  relation: ['from', 'to', 'affection', 'familiarity', 'label', 'initiateMul'],
+  relation: ['from', 'to', 'affection', 'familiarity', 'label', 'initiateMul', 'followOutChance'],
   pairOverride: ['pair', 'compat'],
   action: ['id', 'label', 'place', 'object', 'duration', 'effects', 'effectsPerMin', 'traits', 'tags', 'time', 'mods', 'interruptible', 'owner',
     'lines', 'log', 'icon', 'sleep', 'multiDay', 'progressGoal', 'roomOwnersOnly', 'returnLines', 'returnItem', 'virtual', 'requiresFlag',
-    'requiresOverworker', 'whenTargetOut', 'listenerEffects', 'weight', 'cooldown', 'triggerOnly', 'episode'],
+    'requiresOverworker', 'whenTargetOut', 'listenerEffects', 'weight', 'cooldown', 'triggerOnly', 'episode', 'spot'],
   conversation: ['id', 'label', 'interactions', 'outcomes', 'a', 'b', 'either', 'chance', 'when', 'recall', 'turns', 'weight', 'cooldown', 'special', 'note'],
   when: ['time', 'weather', 'affectionMin', 'affectionMax', 'relation', 'mood', 'outfitMin'],
   recall: ['kind', 'involves', 'knownBy', 'item', 'only', 'ordered', 'withinMinutes'],
   interaction: ['id', 'label', 'duration', 'base', 'effects', 'traits', 'tags', 'pair', 'pairMode', 'lines', 'log', 'icon', 'place', 'object',
-    'time', 'requires', 'consumesCarrying', 'weight', 'cooldown', 'sleep', 'outside', 'fixedOutcome', 'replaces', 'triggerOnly', 'note', 'listenerEffects', 'forceAccept', 'joinChance'],
+    'time', 'requires', 'consumesCarrying', 'weight', 'cooldown', 'sleep', 'outside', 'fixedOutcome', 'replaces', 'triggerOnly', 'note', 'listenerEffects', 'forceAccept', 'joinChance', 'spot'],
   event: ['id', 'label', 'weight', 'time', 'weather', 'place', 'object', 'react', 'lines', 'log', 'icon'],
   react: ['traits', 'max', 'effects', 'duration', 'tags', 'lines'],
   room: ['id', 'label', 'floor', 'objects'],
+  spot: ['id', 'label', 'default', 'note'],
   mods: ['time', 'weather', 'company'],
   requires: ['initiatorCarrying', 'targetOverworking', 'targetBusyTag'],
 }
@@ -97,6 +98,20 @@ export function validateData(data) {
     if (!(data.places.links ?? []).some((l) => l.includes(r))) err(`places.json: 방 "${r}"이(가) 어디와도 연결되어 있지 않습니다`)
   }
   if (!rooms.has('entrance')) err('places.json: 외출에 필요한 "entrance" 방이 없습니다')
+  // 바깥 장소
+  const spotIds = new Set()
+  for (const [i, sp] of (data.places.spots ?? []).entries()) {
+    const where = `places.json spots[${i}]${sp?.id ? ` (${sp.id})` : ''}`
+    checkKeys(sp, KEYS.spot, where)
+    if (!sp.id || !/^[a-z0-9_]+$/.test(sp.id)) err(`${where}: id 는 영문 소문자·숫자·_ 만`)
+    if (sp.id === 'home') err(`${where}: "home" 은 집을 뜻해서 쓸 수 없습니다`)
+    if (spotIds.has(sp.id)) err(`${where}: id 중복`)
+    spotIds.add(sp.id)
+  }
+  const checkSpot = (v, where) => {
+    if (v == null) return
+    for (const id of Array.isArray(v) ? v : [v]) if (!spotIds.has(id)) err(`${where}.spot: places.json spots 에 없는 장소 "${id}"`)
+  }
   const roomHasObject = (room, obj) => (rooms.get(room)?.objects ?? []).some((o) => o === obj || o.startsWith(obj))
 
   // ── characters ──
@@ -148,6 +163,7 @@ export function validateData(data) {
   for (const [i, r] of (data.characters.relations ?? []).entries()) {
     const where = `characters.json relations[${i}]`
     checkKeys(r, KEYS.relation, where)
+    if (r.followOutChance != null) checkNum(r.followOutChance, 0, 1, `${where}.followOutChance`)
     if (!charIds.has(r.from)) err(`${where}: from "${r.from}"은(는) 없는 캐릭터입니다`)
     if (!charIds.has(r.to)) err(`${where}: to "${r.to}"은(는) 없는 캐릭터입니다`)
     if (r.affection != null) checkNum(r.affection, -100, 100, `${where}.affection`)
@@ -165,6 +181,8 @@ export function validateData(data) {
   for (const [i, a] of data.actions.entries()) {
     const where = `actions.json [${i}]${a?.id ? ` (${a.id})` : ''}`
     checkKeys(a, KEYS.action, where)
+    checkSpot(a.spot, where)
+    if (a.spot != null && a.place !== 'outside') err(`${where}: spot 은 place 가 "outside" 인 행동에만`)
     if (actionIds.has(a.id)) err(`${where}: id 중복`)
     actionIds.add(a.id)
     if (!a.label) err(`${where}: label 이 없습니다`)
@@ -210,6 +228,7 @@ export function validateData(data) {
   for (const [i, it] of data.interactions.entries()) {
     const where = `interactions.json [${i}]${it?.id ? ` (${it.id})` : ''}`
     checkKeys(it, KEYS.interaction, where)
+    checkSpot(it.spot, where)
     if (interIds.has(it.id) || actionIds.has(it.id)) err(`${where}: id 중복 (행동·상호작용 id는 서로 달라야 합니다)`)
     interIds.add(it.id)
     checkRange(it.duration, 1, 1440, `${where}.duration`)
