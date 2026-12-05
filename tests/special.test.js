@@ -231,20 +231,19 @@ test('브라우저: 꺼 두었거나 하루 상한이면 부르지 않는다, �
   assert.equal(hook({ id: 3 }), false, '상한 1')
 })
 
-test('짝별 AI 확률: 테이·키체는 평범한 대화도, 모모·산크레드는 일화 대화도 절반만', async () => {
+test('짝별 AI 확률: AI_PAIRS 대로, 순서 상관없이, 정해 두지 않은 건 일화만 늘', async () => {
   const { isSpecial, AI_PAIRS } = await import('../src/engine/talk.js')
   const conv = { id: 'x' }
   const ep = { kind: 'gift' }
-  const kt = { conv, episode: null, a: { id: 'tei' }, b: { id: 'khice' } }
-  const ms = { conv, episode: ep, a: { id: 'thancred' }, b: { id: 'momo' } }
-  const other = { conv, episode: null, a: { id: 'momo' }, b: { id: 'tei' } }
   const rate = (req) => Array.from({ length: 100 }, (_, r) => isSpecial(req, r)).filter(Boolean).length
-  assert.equal(rate(kt), Math.round(AI_PAIRS['khice+tei'].plain * 100))
-  assert.equal(rate({ ...kt, a: kt.b, b: kt.a }), rate(kt), '순서 상관없음')
-  assert.equal(rate({ ...kt, episode: ep }), 100, '테이·키체 일화는 늘')
-  assert.equal(rate(ms), Math.round(AI_PAIRS['momo+thancred'].recall * 100))
-  assert.equal(rate({ ...ms, episode: null }), 0)
-  assert.equal(rate(other), 0)
-  assert.equal(rate({ ...other, episode: ep }), 100, '다른 짝 일화는 늘')
-  assert.equal(rate({ ...kt, conv: { id: 'x', special: false } }), 0)
+  for (const [key, p] of Object.entries(AI_PAIRS)) {
+    const [x, y] = key.split('+')
+    const req = { conv, a: { id: y }, b: { id: x } }
+    assert.equal(rate({ ...req, episode: ep }), Math.round((p.recall ?? 1) * 100), `${key} 일화`)
+    assert.equal(rate({ ...req, episode: null }), Math.round((p.plain ?? 0) * 100), `${key} 평범`)
+  }
+  const unknown = { conv, a: { id: 'npc1' }, b: { id: 'npc2' } }
+  assert.equal(rate({ ...unknown, episode: ep }), 100)
+  assert.equal(rate({ ...unknown, episode: null }), 0)
+  assert.equal(rate({ conv: { id: 'x', special: false }, episode: ep, a: { id: 'tei' }, b: { id: 'khice' } }), 0)
 })

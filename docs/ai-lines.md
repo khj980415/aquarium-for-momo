@@ -1,7 +1,7 @@
 # 특별한 순간 AI 대사
 
 화해, 선물 고맙다는 말, 길고양이 이야기처럼 **최근에 있었던 일을 꺼내는 대화**(`data/conversations.json` 에서 `recall` 이 있는 대화)가 시작되면, AI 가 그 순간에 맞는 대사를 새로 쓴다.
-짝마다 확률을 따로 둔다 (`src/engine/talk.js` 의 `AI_PAIRS`): 테이·키체는 평범한 대화도 40% 는 AI, 모모·산크레드는 일화를 꺼내는 대화도 50% 만 AI.
+짝마다 확률을 따로 둔다 (`src/engine/talk.js` 의 `AI_PAIRS`). AI 대사가 많은 순서: 테이·키체 > 모모·산크레드 > 키체·모모 > 테이·모모 > 키체·산크레드 > 테이·산크레드.
 AI 를 못 쓰는 상황이면 지금처럼 정해 둔 대사가 나온다. 게임이 멈추거나 깨지는 일은 없다.
 
 - 모델: Google Gemini API **무료 등급**의 `gemini-3.5-flash-lite` (Vercel 환경 변수 `GEMINI_MODEL` 로 바꿀 수 있음)
