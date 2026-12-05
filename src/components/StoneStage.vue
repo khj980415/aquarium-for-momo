@@ -185,13 +185,16 @@
         <path d="M-4 9L0 15L4 9Z" fill="#f4efe6" />
         <text x="0" y="3" text-anchor="middle" class="icon-text">{{ c.icon }}</text>
       </g>
-      <!-- 말풍선 -->
-      <g v-if="c.bubble" :transform="`translate(0,${-c.h - 14}) scale(${uiScale})`" class="speech">
-        <rect :x="-c.bubble.w / 2" :y="-c.bubble.h" :width="c.bubble.w" :height="c.bubble.h" rx="10" fill="#fffaf0" />
-        <path d="M-6 0L0 9L6 0Z" fill="#fffaf0" />
-        <text v-for="(ln, i) in c.bubble.lines" :key="i" x="0" :y="-c.bubble.h + 20 + i * 18" text-anchor="middle"
-              class="speech-text" :class="c.bubble.style">{{ ln }}</text>
-      </g>
+    </g>
+
+    <!-- 말풍선: 캐릭터보다 위에 그리고, 서로 겹치면 위로 쌓는다 (꼬리는 말하는 사람 머리로) -->
+    <!-- 꼬리를 먼저 다 그려서, 위로 쌓인 풍선의 긴 꼬리가 아래 풍선 글자를 가리지 않게 한다 -->
+    <path v-for="b in bubbleLayer" :key="`t-${b.id}`" :d="b.tail" fill="#fffaf0" class="speech"
+          :transform="`translate(${b.x},${b.bottom}) scale(${uiScale})`" />
+    <g v-for="b in bubbleLayer" :key="`b-${b.id}`" :transform="`translate(${b.x},${b.bottom}) scale(${uiScale})`" class="speech">
+      <rect :x="-b.w / 2" :y="-b.h" :width="b.w" :height="b.h" rx="10" fill="#fffaf0" :stroke="b.lift > 0 ? '#5a4a3c' : 'none'" stroke-opacity="0.35" />
+      <text v-for="(ln, i) in b.lines" :key="i" x="0" :y="-b.h + 20 + i * 18" text-anchor="middle"
+            class="speech-text" :class="b.style">{{ ln }}</text>
     </g>
   </svg>
 </template>
@@ -199,6 +202,7 @@
 <script>
 import { STAGE, STAIR, GROUND_Y, ROOMS, OBJECTS, DECOR_WINDOWS, BASEMENT, ROOF_PEAK, floorY } from '../stage/layout.js'
 import { ICON_TEXT } from '../stage/icons.js'
+import { placeBubbles } from '../stage/overlap.js'
 import { CHAR_COLORS, spriteFor } from '../sprites.js'
 
 const SKY = {
@@ -239,7 +243,7 @@ function wrap(text, max = 16) {
     while (line.length > max) { out.push(line.slice(0, max)); line = line.slice(max) }
   }
   if (line) out.push(line)
-  return out.slice(0, 3)
+  return out.slice(0, 4)
 }
 
 export default {
@@ -307,6 +311,26 @@ export default {
       const m = {}
       for (const b of this.bubbles) m[b.speaker] = b
       return m
+    },
+    // 말풍선 자리 잡기. 크기는 uiScale 을 곱한 무대 px 로 계산하고, 그릴 때는 다시 나눈다
+    bubbleLayer() {
+      const s = this.uiScale
+      const list = this.actors.filter((c) => c.bubble).map((c) => ({
+        id: c.id, ax: c.x, x: c.x, bottom: c.y - c.h - 14, w: c.bubble.w * s, h: c.bubble.h * s, bubble: c.bubble,
+      }))
+      // 아이콘 풍선(…, Zz 등)은 제자리에 두고 말풍선이 피해 간다
+      const fixed = this.actors.filter((c) => c.icon && !c.bubble).map((c) => ({
+        id: `icon-${c.id}`, x: c.x + (c.pose === 'lie' ? 18 : 0), bottom: c.y - c.h - 3 * s, w: c.iconW * s, h: 28 * s,
+      }))
+      return placeBubbles(list, { minX: 4, maxX: STAGE.w - 4, minY: STAGE.top + 4, pad: 4 * s, fixed }).map((b) => {
+        const w = b.w / s
+        const h = b.h / s
+        const tx = (b.ax - b.x) / s // 꼬리 끝 (말하는 사람 머리 위)
+        const ty = b.lift / s + 9
+        const base = Math.min(Math.max(tx, -w / 2 + 12), w / 2 - 12)
+        return { id: b.id, x: b.x, bottom: b.bottom, lift: b.lift, w, h, lines: b.bubble.lines, style: b.bubble.style,
+          tail: `M${base - 6} -1L${tx} ${ty}L${base + 6} -1Z` }
+      })
     },
     actors() {
       return this.snapshot.chars

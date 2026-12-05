@@ -131,15 +131,37 @@ export function pickConversation(w, initiator, target, idef, outcome, slot) {
     ;(episode ? recall : plain).push({ conv, ...cast, episode })
   }
   if (recall.length && w.rng.chance(RECALL_CHANCE)) return w.rng.weighted(recall, (x) => x.conv.weight ?? 1)
-  if (plain.length && w.rng.chance(chance)) return w.rng.weighted(plain, (x) => x.conv.weight ?? 1)
+  // 대화마다 chance 로 따로 정할 수 있다 (예: 테이·키체 대화는 더 자주). 후보 중 가장 높은 것을 쓴다
+  const p = Math.max(...plain.map((x) => x.conv.chance ?? chance))
+  if (plain.length && w.rng.chance(p)) return w.rng.weighted(plain, (x) => x.conv.weight ?? 1)
   return null
 }
 
 // ─── 대화 진행 ───
 
 /** 일화를 꺼내는 대화가 특별한 순간. 대화 정의에 special: false 면 뺀다 */
-export function isSpecial({ conv, episode }) {
-  return !!episode && conv.special !== false
+// 짝마다 AI 대사를 부르는 확률. 마가 정한 순서: 테이·키체 > 모모·산크레드 > 키체·모모 > 테이·모모 > 키체·산크레드 > 테이·산크레드
+//   recall: 일화를 꺼내는 대화가 AI 로 갈 확률 (기본 1), plain: 평범한 대화가 AI 로 갈 확률 (기본 0)
+//   대화가 나오는 횟수 자체가 짝마다 달라서 (테이·키체는 많고 키체·산크레드는 적다) 확률로 순서를 맞춘다.
+export const AI_PAIRS = {
+  'khice+tei': { plain: 0.45 },
+  'momo+thancred': { recall: 0.8 },
+  'khice+momo': { plain: 0.55 },
+  'momo+tei': { recall: 0.9 },
+  'khice+thancred': { recall: 0.8 },
+  'tei+thancred': { recall: 0.45 },
+}
+const pairKey = (a, b) => [a, b].sort().join('+')
+
+/**
+ * AI 대사를 부를 순간인가. 일화를 꺼내는 대화는 기본적으로 늘, 평범한 대화는 AI_PAIRS 에 있는 짝만.
+ * roll: 0~99 (대화마다 이미 뽑아 둔 variant). 새로 난수를 뽑지 않아서 AI 를 켜고 끄든 시뮬레이션은 같다.
+ */
+export function isSpecial({ conv, episode, a, b }, roll = 0) {
+  if (conv.special === false) return false
+  const pair = (a && b && AI_PAIRS[pairKey(a.id, b.id)]) || {}
+  const p = episode ? pair.recall ?? 1 : pair.plain ?? 0
+  return roll < Math.round(p * 100)
 }
 
 /** AI 대사 요청에 담는 것: 누가, 무슨 일을, 어떤 분위기에서. 문장(프롬프트)은 서버가 만든다 */
@@ -177,7 +199,7 @@ export function startConversation(w, { conv, a, b, episode }, { slot = null } = 
   const turns = conv.turns.map((who, i) => ({ who, key: convKey(conv.id, i + 1), at: w.time + i * TURN_GAP }))
   // 한 대화 안에서는 각 턴의 같은 번째 문장끼리 이어지게 쓴다 (턴마다 문장이 2개면 1번끼리, 2번끼리)
   const talk = { conv: conv.id, a: a.id, b: b.id, item: episode?.label ?? episode?.item ?? null, variant: w.rng.int(0, 99), turns }
-  if (w.onSpecial && isSpecial({ conv, episode })) {
+  if (w.onSpecial && isSpecial({ conv, episode, a, b }, talk.variant)) {
     const id = ++w.seq
     let wants = false
     try { wants = w.onSpecial({ id, ...specialRequest(w, { conv, a, b, episode }, slot) }) === true } catch { wants = false }

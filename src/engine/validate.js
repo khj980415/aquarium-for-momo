@@ -16,7 +16,7 @@ const KEYS = {
   action: ['id', 'label', 'place', 'object', 'duration', 'effects', 'effectsPerMin', 'traits', 'tags', 'time', 'mods', 'interruptible', 'owner',
     'lines', 'log', 'icon', 'sleep', 'multiDay', 'progressGoal', 'roomOwnersOnly', 'returnLines', 'returnItem', 'virtual', 'requiresFlag',
     'requiresOverworker', 'whenTargetOut', 'listenerEffects', 'weight', 'cooldown', 'triggerOnly', 'episode'],
-  conversation: ['id', 'label', 'interactions', 'outcomes', 'a', 'b', 'either', 'when', 'recall', 'turns', 'weight', 'cooldown', 'special', 'note'],
+  conversation: ['id', 'label', 'interactions', 'outcomes', 'a', 'b', 'either', 'chance', 'when', 'recall', 'turns', 'weight', 'cooldown', 'special', 'note'],
   when: ['time', 'weather', 'affectionMin', 'affectionMax', 'relation', 'mood', 'outfitMin'],
   recall: ['kind', 'involves', 'knownBy', 'item', 'only', 'ordered', 'withinMinutes'],
   interaction: ['id', 'label', 'duration', 'base', 'effects', 'traits', 'tags', 'pair', 'pairMode', 'lines', 'log', 'icon', 'place', 'object',
@@ -293,6 +293,7 @@ export function validateData(data) {
         if (cv.recall.knownBy && !['a', 'b', 'both', 'any'].includes(cv.recall.knownBy)) err(`${where}.recall.knownBy: a / b / both / any`)
       }
       if (cv.weight != null) checkNum(cv.weight, 0, 100, `${where}.weight`)
+      if (cv.chance != null) checkNum(cv.chance, 0, 1, `${where}.chance`)
     }
     for (const a of data.actions) if (a.episode && !EPISODE_KINDS.includes(a.episode)) err(`actions.json (${a.id}).episode: "${a.episode}" (가능: ${EPISODE_KINDS.join(', ')})`)
   }

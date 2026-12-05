@@ -126,7 +126,7 @@ test('서버: 프롬프트에 두 사람 말투·예시 대사·상황이 들어
   const { system, user } = buildPrompt(readRequest(okBody, d), d, voices)
   assert.ok(system.includes('## 산크레드') && system.includes('## 모모'))
   assert.ok(!system.includes('## 테이'), '안 나오는 사람은 넣지 않는다')
-  assert.ok(user.includes('……아까 일은 내가 날카로웠다.'), '써 둔 대사를 예시로')
+  assert.ok(user.includes('아까 일은 내가 날카로웠다.'), '써 둔 대사를 예시로')
   assert.ok(user.includes('산크레드 → 모모: 지킬 대상') && user.includes('날씨: 비'))
   assert.ok(!user.includes('{nickname}'))
 })
@@ -229,4 +229,21 @@ test('브라우저: 꺼 두었거나 하루 상한이면 부르지 않는다, �
   await flush()
   assert.deepEqual(w.got, [[2, null]])
   assert.equal(hook({ id: 3 }), false, '상한 1')
+})
+
+test('짝별 AI 확률: AI_PAIRS 대로, 순서 상관없이, 정해 두지 않은 건 일화만 늘', async () => {
+  const { isSpecial, AI_PAIRS } = await import('../src/engine/talk.js')
+  const conv = { id: 'x' }
+  const ep = { kind: 'gift' }
+  const rate = (req) => Array.from({ length: 100 }, (_, r) => isSpecial(req, r)).filter(Boolean).length
+  for (const [key, p] of Object.entries(AI_PAIRS)) {
+    const [x, y] = key.split('+')
+    const req = { conv, a: { id: y }, b: { id: x } }
+    assert.equal(rate({ ...req, episode: ep }), Math.round((p.recall ?? 1) * 100), `${key} 일화`)
+    assert.equal(rate({ ...req, episode: null }), Math.round((p.plain ?? 0) * 100), `${key} 평범`)
+  }
+  const unknown = { conv, a: { id: 'npc1' }, b: { id: 'npc2' } }
+  assert.equal(rate({ ...unknown, episode: ep }), 100)
+  assert.equal(rate({ ...unknown, episode: null }), 0)
+  assert.equal(rate({ conv: { id: 'x', special: false }, episode: ep, a: { id: 'tei' }, b: { id: 'khice' } }), 0)
 })
