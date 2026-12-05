@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { world, data } from './helpers.js'
+import { world, data, clone } from './helpers.js'
 import { createWorld } from '../src/engine/engine.js'
 import { checkCriteria } from '../src/engine/stats.js'
 import { relationLabel } from '../src/engine/social.js'
@@ -96,6 +96,34 @@ test('키체가 혼자 나가면 테이가 가끔 따라나선다 (늘은 아님
   }
   assert.ok(follows > 0, '한 번도 안 따라갔다')
   assert.ok(follows < outs, `${follows}/${outs}`)
+})
+
+test('바깥에서 그 장소의 FF14 인물을 만난다. 에스티니앙은 어느 장소에서든', () => {
+  const npcs = data().places.npcs
+  const where = Object.fromEntries(npcs.map((n) => [n.id, n.spots]))
+  const met = new Set()
+  for (const seed of ['n1', 'n2', 'n3']) {
+    const w = world({ seed })
+    for (let t = 0; t < 1440 * 7; t++) {
+      w.tick(1)
+      const snap = w.snapshot()
+      for (const [spot, v] of Object.entries(snap.npcs)) {
+        for (const id of v.ids) assert.ok(where[id] === 'any' || where[id].includes(spot), `${id} 가 ${spot} 에`)
+        // 인물이 와 있는 장소에는 누군가 있다
+        assert.ok(snap.chars.some((c) => c.where === spot), `${spot} 에 아무도 없는데 인물만 있다`)
+      }
+    }
+    for (const l of w.logs) if (l.kind === 'npc') { assert.ok(l.speech?.text, '인물이 말을 안 했다'); met.add(l.speech.speaker) }
+  }
+  assert.ok(met.size >= 3, `만난 인물: ${[...met]}`)
+})
+
+test('바깥 인물 상태는 저장했다 불러와도 그대로', () => {
+  const w = world().tick(1440 * 2)
+  const w2 = world()
+  w2.importState(clone(w.exportState()))
+  w.tick(600); w2.tick(600)
+  assert.deepEqual(w2.snapshot().npcs, w.snapshot().npcs)
 })
 
 test('테이→키체 상호작용에서 투닥거림이 나오지 않는다', () => {

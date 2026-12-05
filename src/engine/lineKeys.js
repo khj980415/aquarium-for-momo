@@ -50,6 +50,8 @@ export function collectLineKeys(data) {
       add(map, convKey(conv.id, i + 1), speakers, `대화 "${conv.label ?? conv.id}" ${i + 1}번째 (${who === 'a' ? '꺼내는 쪽' : '받는 쪽'})`)
     })
   }
+  for (const n of data.places?.npcs ?? []) add(map, `npc_${n.id}`, [n.id], `바깥에서 ${n.short} 만남 (${n.short}의 말, {target}=만난 사람)`)
+  if (data.places?.npcs?.length) add(map, 'npc_meet_reply', ids, '바깥 인물에게 대꾸 ({target}=인물 이름)')
   add(map, 'return_default', ids, '외출 귀가 (기본)')
   for (const m of MOODS) add(map, `thought_${m}`, ids, `캐릭터 카드 속마음: ${m}`)
   return [...map.values()].map((e) => ({ key: e.key, speakers: [...e.speakers], why: [...e.why] }))

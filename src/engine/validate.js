@@ -25,6 +25,8 @@ const KEYS = {
   react: ['traits', 'max', 'effects', 'duration', 'tags', 'lines'],
   room: ['id', 'label', 'floor', 'objects'],
   spot: ['id', 'label', 'default', 'note'],
+  npc: ['id', 'name', 'short', 'spots', 'chance', 'look', 'note'],
+  look: ['size', 'hair', 'ears', 'color'],
   mods: ['time', 'weather', 'company'],
   requires: ['initiatorCarrying', 'targetOverworking', 'targetBusyTag'],
 }
@@ -107,6 +109,22 @@ export function validateData(data) {
     if (sp.id === 'home') err(`${where}: "home" 은 집을 뜻해서 쓸 수 없습니다`)
     if (spotIds.has(sp.id)) err(`${where}: id 중복`)
     spotIds.add(sp.id)
+  }
+  // 바깥 인물 (FF14 인물, 실루엣으로만)
+  const npcIds = new Set()
+  for (const [i, n] of (data.places.npcs ?? []).entries()) {
+    const where = `places.json npcs[${i}]${n?.id ? ` (${n.id})` : ''}`
+    checkKeys(n, KEYS.npc, where)
+    if (!n.id || !/^[a-z0-9_]+$/.test(n.id)) err(`${where}: id 는 영문 소문자·숫자·_ 만`)
+    if (npcIds.has(n.id)) err(`${where}: id 중복`)
+    npcIds.add(n.id)
+    if (!n.short) err(`${where}: short (부르는 이름) 이 필요합니다`)
+    if (n.spots !== 'any') {
+      if (!Array.isArray(n.spots) || !n.spots.length) err(`${where}: spots 는 장소 id 목록이나 "any"`)
+      else for (const id of n.spots) if (!spotIds.has(id)) err(`${where}.spots: places.json spots 에 없는 장소 "${id}"`)
+    }
+    if (n.chance != null && !(n.chance > 0 && n.chance <= 1)) err(`${where}: chance 는 0 초과 1 이하`)
+    if (n.look) checkKeys(n.look, KEYS.look, `${where}.look`)
   }
   const checkSpot = (v, where) => {
     if (v == null) return
@@ -324,8 +342,10 @@ export function validateData(data) {
       if (!isObj(entry)) { err(`lines.json "${key}": { 캐릭터id: [문장...] } 형태여야 합니다`); continue }
       for (const [who, arr] of Object.entries(entry)) {
         const [from, to] = who.split('>')
-        if (who !== 'default' && (!charIds.has(from) || (to != null && (!charIds.has(to) || to === from)))) {
-          err(`lines.json "${key}": 없는 캐릭터 "${who}" (캐릭터 id, "말하는id>듣는id", default 중 하나)`)
+        // 바깥 인물(npcs)도 말하는 쪽·듣는 쪽이 될 수 있다
+        const known = (id) => charIds.has(id) || npcIds.has(id)
+        if (who !== 'default' && (!known(from) || (to != null && (!known(to) || to === from)))) {
+          err(`lines.json "${key}": 없는 캐릭터 "${who}" (캐릭터·바깥 인물 id, "말하는id>듣는id", default 중 하나)`)
         }
         if (!Array.isArray(arr) || arr.some((s) => typeof s !== 'string')) err(`lines.json "${key}".${who}: 문장 배열이어야 합니다`)
         for (const s of arr ?? []) {

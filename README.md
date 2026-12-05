@@ -1,6 +1,7 @@
 # 어항 — 돌의 집
 
-**보러 가기:** https://khj980415.github.io/aquarium-for-momo/
+**보러 가기:** https://aquarium-for-momo.vercel.app
+(예전 GitHub Pages 주소도 열리지만, AI 대사는 Vercel 주소에서만 나온다)
 
 캐릭터들이 각자 성격대로 먹고 자고 놀고 부딪히는 모습을 어항처럼 지켜보는 개인용 웹게임.
 기획·설계 문서: [`docs/spec.md`](docs/spec.md)
@@ -90,8 +91,11 @@ data/            characters / actions / interactions / places / events / lines /
 - 저장: `localStorage['aquarium-save-v1']`, 1분마다 + 탭 숨김 + 페이지 떠날 때. 저장은 브라우저마다 따로라서 친구 화면과 내 화면의 어항은 서로 다르게 흐른다.
 - 모바일: 무대를 화면 높이에 맞추고 좌우로 넘겨 본다. 손 떼고 6초 지나면 깨어 있는 캐릭터 쪽으로 카메라가 따라간다.
 
-## 배포 (GitHub Pages)
+## 배포
 
-`.github/workflows/deploy-pages.yml` — `main` 또는 `claude/eloquent-johnson-l1ywck` 에 푸시하면 검증 → 테스트 → 빌드 → Pages 배포.
+**Vercel (기본)** — 기본 브랜치(`claude/eloquent-johnson-l1ywck`)에 머지되면 Vercel 이 알아서 빌드·배포한다. PR 마다 미리보기 주소도 생긴다.
+AI 대사 함수(`api/line.js`)는 Vercel 에서만 돈다. 설정은 [`docs/ai-lines.md`](docs/ai-lines.md).
+
+**GitHub Pages (예비)** — `.github/workflows/deploy-pages.yml` — `main` 또는 `claude/eloquent-johnson-l1ywck` 에 푸시하면 검증 → 테스트 → 빌드 → Pages 배포.
 저장소 Settings → Pages → Source 가 **GitHub Actions** 여야 한다. Actions 탭에서 수동 실행(workflow_dispatch)도 된다.
 `vite.config.js` 의 `base: './'` (상대 경로) 덕분에 `/aquarium-for-momo/` 하위 경로에서도 그대로 돈다.

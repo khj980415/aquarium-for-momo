@@ -130,6 +130,34 @@
       </template>
     </g>
 
+    <!-- 바깥 인물 (FF14): 2등신 실루엣 -->
+    <g v-for="n in guests" :key="`npc-${n.id}`" class="npc" :class="{ calm: reducedMotion }" :transform="`translate(${n.x},${n.y})`"
+       role="img" :aria-label="`${n.short}`">
+      <ellipse v-if="!inWater" cx="0" cy="1" :rx="16 * n.s" :ry="4" fill="#000" opacity="0.28" />
+      <g class="breathe" :transform="`scale(${n.s})`" :fill="n.fill">
+        <!-- 뒷머리 -->
+        <rect v-if="n.hair === 'long'" x="-17" y="-66" width="34" height="46" rx="12" />
+        <ellipse v-if="n.hair === 'ponytail'" :cx="-18 * n.face" cy="-50" rx="7" ry="16" :transform="`rotate(${20 * n.face} ${-18 * n.face} -50)`" />
+        <!-- 몸 (넉넉한 옷자락) -->
+        <path d="M-13 -36 Q0 -40 13 -36 L19 0 L-19 0Z" />
+        <!-- 머리 -->
+        <circle cx="0" cy="-54" r="19" />
+        <circle v-if="n.hair === 'bun'" cx="0" cy="-76" r="8" />
+        <path v-if="n.hair === 'bob'" d="M-21 -54 Q-22 -78 0 -76 Q22 -78 21 -54 L21 -42 L-21 -42Z" />
+        <path v-if="n.hair === 'hood'" d="M-22 -48 Q-24 -80 0 -82 Q24 -80 22 -48Z" />
+        <template v-if="n.ears === 'cat'">
+          <path d="M-16 -64 L-13 -84 L-3 -71Z" /><path d="M16 -64 L13 -84 L3 -71Z" />
+        </template>
+        <template v-if="n.ears === 'elf'">
+          <path d="M-18 -56 L-30 -64 L-17 -49Z" /><path d="M18 -56 L30 -64 L17 -49Z" />
+        </template>
+        <!-- 눈만 살짝 -->
+        <g :transform="`translate(${4 * n.face},-52)`" fill="#f4ead8" opacity="0.8">
+          <ellipse cx="-5" cy="0" rx="1.8" ry="2.6" /><ellipse cx="5" cy="0" rx="1.8" ry="2.6" />
+        </g>
+      </g>
+    </g>
+
     <!-- 캐릭터 -->
     <g v-for="c in actors" :key="c.id" class="actor" :class="{ calm: reducedMotion }" :transform="`translate(${c.x},${c.y})`"
        role="button" tabindex="0" :aria-label="`${c.short}: ${c.label}. 눌러서 상태 보기`"
@@ -159,12 +187,26 @@
       <rect :x="-c.tagW / 2" y="-12" :width="c.tagW" height="18" rx="9" fill="#14110f" opacity="0.78" />
       <text x="0" y="2" class="tag" text-anchor="middle">{{ c.short }}</text>
     </g>
+    <g v-for="n in guests" :key="`ntag-${n.id}`" :transform="`translate(${n.x},${n.y + 22 * uiScale}) scale(${uiScale})`" class="no-pointer">
+      <rect :x="-n.tagW / 2" y="-12" :width="n.tagW" height="18" rx="9" fill="#efe6d4" opacity="0.85" />
+      <text x="0" y="2" class="tag guest-tag" text-anchor="middle">{{ n.short }}</text>
+    </g>
+
+    <!-- 말풍선 -->
+    <path v-for="b in bubbleLayer" :key="`t-${b.id}`" :d="b.tail" fill="#fffaf0" class="speech"
+          :transform="`translate(${b.x},${b.bottom}) scale(${uiScale})`" />
+    <g v-for="b in bubbleLayer" :key="`b-${b.id}`" :transform="`translate(${b.x},${b.bottom}) scale(${uiScale})`" class="speech">
+      <rect :x="-b.w / 2" :y="-b.h" :width="b.w" :height="b.h" rx="10" fill="#fffaf0" :stroke="b.lift > 0 ? '#5a4a3c' : 'none'" stroke-opacity="0.35" />
+      <text v-for="(ln, i) in b.lines" :key="i" x="0" :y="-b.h + 20 + i * 18" text-anchor="middle"
+            class="speech-text" :class="b.style">{{ ln }}</text>
+    </g>
 
   </svg>
 </template>
 
 <script>
 import { spriteFor, CHAR_COLORS } from '../sprites.js'
+import { placeBubbles } from '../stage/overlap.js'
 
 const W = 1000
 const H = 560
@@ -176,6 +218,19 @@ const SKY = {
   저녁: ['#d9774f', '#6c5a86'],
   밤: ['#0d1228', '#232a4a'],
 }
+// 바깥 인물이 서는 자리 (캐릭터는 가운데, 인물은 양옆)
+const GUEST_X = [790, 210, 900]
+function wrap(text, max = 16) {
+  const out = []
+  let line = ''
+  for (const word of text.split(' ')) {
+    if ((line + ' ' + word).trim().length > max && line) { out.push(line); line = word }
+    else line = (line + ' ' + word).trim()
+    while (line.length > max) { out.push(line.slice(0, max)); line = line.slice(max) }
+  }
+  if (line) out.push(line)
+  return out.slice(0, 4)
+}
 // 그때그때 같은 모양이 나오게 고정된 의사 난수
 const seeded = (n, f) => Array.from({ length: n }, (_, i) => f(i, ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1))
 
@@ -186,6 +241,7 @@ export default {
     snapshot: { type: Object, required: true },
     uiScale: { type: Number, default: 1 },
     reducedMotion: { type: Boolean, default: false },
+    bubbles: { type: Array, default: () => [] },
   },
   emits: ['select'],
   data() {
@@ -227,10 +283,47 @@ export default {
         const x = W / 2 + (i - (list.length - 1) / 2) * gap
         return {
           id: c.id, short: c.short, activity: c.activity, label: c.activity?.label ?? '외출',
-          x, y: spa ? POOL.cy + 4 : this.spot.id === 'lake' ? GROUND + 150 : GROUND + 70, inWater: spa,
+          x, y: this.groundY, inWater: spa,
           sprite: spriteFor(c.id, 'stand', 0), color: CHAR_COLORS[c.id] ?? '#ccc',
           tagW: 16 + c.short.length * 13,
         }
+      })
+    },
+    inWater() { return this.spot.id === 'spa' },
+    groundY() { return this.inWater ? POOL.cy + 4 : this.spot.id === 'lake' ? GROUND + 150 : GROUND + 70 },
+    guests() {
+      const people = this.snapshot.npcs?.[this.spot.id]?.people ?? []
+      return people.slice(0, GUEST_X.length).map((n, i) => {
+        const x = GUEST_X[i]
+        return {
+          id: n.id, short: n.short, x, y: this.groundY, s: n.look?.size ?? 1, hair: n.look?.hair, ears: n.look?.ears,
+          fill: this.shade(n.look?.color ?? '#3a3a44'), face: x > W / 2 ? -1 : 1, // 가운데(캐릭터 쪽)를 본다
+          tagW: 16 + n.short.length * 13,
+        }
+      })
+    },
+    // 말풍선: 여기 있는 캐릭터와 인물의 말만
+    bubbleLayer() {
+      const s = this.uiScale
+      const heads = [
+        ...this.actors.map((c) => ({ id: c.id, x: c.x, top: c.y - 58 })),
+        ...this.guests.map((n) => ({ id: n.id, x: n.x, top: n.y - 80 * n.s })),
+      ]
+      const by = {}
+      for (const b of this.bubbles) by[b.speaker] = b
+      const list = heads.filter((h) => by[h.id]).map((h) => {
+        const b = by[h.id]
+        const lines = wrap(b.style === 'gesture' ? `(${b.text})` : b.text)
+        const w = Math.max(44, Math.max(...lines.map((l) => l.length)) * 14 + 22)
+        return { id: h.id, ax: h.x, x: h.x, bottom: h.top - 14, w: w * s, h: (lines.length * 18 + 14) * s, lines, style: b.style }
+      })
+      return placeBubbles(list, { minX: 4, maxX: W - 4, minY: 4, pad: 4 * s }).map((b) => {
+        const w = b.w / s
+        const h = b.h / s
+        const tx = (b.ax - b.x) / s
+        const ty = b.lift / s + 9
+        const base = Math.min(Math.max(tx, -w / 2 + 12), w / 2 - 12)
+        return { id: b.id, x: b.x, bottom: b.bottom, lift: b.lift, w, h, lines: b.lines, style: b.style, tail: `M${base - 6} -1L${tx} ${ty}L${base + 6} -1Z` }
       })
     },
     // 탕 앞쪽 절반 + 물에 잠긴 몸 (캐릭터 허리 아래를 가린다)
@@ -267,3 +360,12 @@ export default {
   },
 }
 </script>
+
+<style scoped>
+.speech { pointer-events: none; }
+.speech-text { font: 14px 'Gowun Dodum', sans-serif; fill: #231d18; }
+.speech-text.gesture { font-style: italic; fill: #5a4a3c; }
+.speech-text.silent { fill: #5a4a3c; letter-spacing: 0.1em; }
+.tag { font: 13px 'Gowun Dodum', sans-serif; fill: #f6f1e8; }
+.tag.guest-tag { fill: #2a221c; }
+</style>

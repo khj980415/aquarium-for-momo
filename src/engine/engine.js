@@ -17,7 +17,7 @@ export const MAX_CATCHUP_MS = 8 * 60 * 60 * 1000
 const emptyStats = () => ({
   actionMinutes: {}, actionCount: {}, tagMinutes: {}, roomMinutes: {}, awakeHomeMinutes: 0, aloneMinutes: 0, withMinutes: 0,
   sameRoomWith: {}, outings: 0, initiated: {}, received: {}, wakeTimes: [], falls: { alone: 0, withPartner: 0 },
-  lines: { spoken: 0, silent: 0, gesture: 0 }, follows: 0, obsessions: 0, firstReacts: 0, eventReacts: 0, letters: 0,
+  lines: { spoken: 0, silent: 0, gesture: 0 }, follows: 0, npcMeets: 0, obsessions: 0, firstReacts: 0, eventReacts: 0, letters: 0,
   initiatedKinds: {}, outingsBy: {}, sleepJoins: 0, mimics: 0, magicSurprises: 0,
 })
 
@@ -267,6 +267,44 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   w.whereIs = (c) => (c.node === OUTSIDE ? c.activity?.spot ?? DEFAULT_SPOT : 'home')
   w.spots = SPOTS
 
+  // ─── 바깥 인물 (places.json npcs) ───
+  const NPCS = w.data.places.npcs ?? []
+  w.npcs = NPCS
+  w.spotNpcs = {} // { 장소: { ids, until } } 그 장소에 지금 와 있는 인물. 누가 다녀갈 때마다 정한다
+  const npcCanBe = (n, spot) => n.spots === 'any' || (n.spots ?? []).includes(spot)
+  /** 장소에 와 있는 인물. 이미 누가 와서 정해 둔 게 있으면 그대로 (같이 간 두 사람이 같은 사람을 본다) */
+  function npcsAt(spot, until) {
+    const cur = w.spotNpcs[spot]
+    if (cur && cur.until > w.time) { cur.until = Math.max(cur.until, until); return cur.ids }
+    const ids = NPCS.filter((n) => npcCanBe(n, spot) && rng.chance(n.chance ?? 0.5)).map((n) => n.id)
+    w.spotNpcs[spot] = { ids, until }
+    return ids
+  }
+  /** 바깥에서 인물과 마주쳐 한마디씩 */
+  function meetNpc(c) {
+    const a = c.activity
+    a.meet.done = true
+    const n = NPCS.find((x) => x.id === a.meet.npc)
+    const here = w.spotNpcs[a.spot]
+    if (!n || !here?.ids.includes(n.id)) return
+    const spot = SPOTS.find((x) => x.id === a.spot)
+    const partner = a.partner ? w.chars[a.partner] : null
+    const text = pickLine(w.data.lines, rng, `npc_${n.id}`, n.id, { name: n.short, target: c.short }, c.id)
+    const gesture = text?.match(/^\((.+)\)$/)
+    const speech = text ? { speaker: n.id, npc: true, text: gesture ? gesture[1] : text, style: gesture ? 'gesture' : 'say' } : null
+    w.stat(c, 'npcMeets')
+    const npcMet = (w.stats.chars[c.id].npcMet ??= {})
+    npcMet[n.id] = (npcMet[n.id] ?? 0) + 1
+    w.log({ kind: 'npc', importance: 2, actors: [c.id, ...(partner ? [partner.id] : [])], intensity: 1.5, key: `npc_${n.id}`,
+      rareKey: `npc:${c.id}:${n.id}`, speech,
+      text: `{name}이(가) ${spot?.label ?? '밖'}에서 {target}을(를) 만났다`, tokens: { name: partner ? `${c.short}와(과) ${partner.short}` : c.short, target: n.short } })
+    // 대꾸: "khice>estinien" 처럼 인물별 대사가 있으면 그것, 없으면 캐릭터 기본
+    if (rng.chance(0.8)) {
+      const reply = pickLine(w.data.lines, rng, 'npc_meet_reply', c.id, { name: c.short, target: n.short }, n.id)
+      if (reply) w.speak(c, reply)
+    }
+  }
+
   /** f 가 c 의 외출을 따라나설 확률 (characters.json relations 의 followOutChance) */
   function followChance(f, c) {
     return (w.data.characters.relations ?? []).find((r) => r.from === f.id && r.to === c.id)?.followOutChance ?? 0
@@ -370,6 +408,11 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       a.endTick = a.returnAt ?? w.time + a.duration
       const def = w.actions.get(a.id) ?? w.interactions.get(a.id)
       a.perMin = perMinOf(effectiveEffects(def, a.outcome), a.endTick - w.time)
+      const npcIds = npcsAt(a.spot, a.endTick)
+      if (npcIds.length && (!a.partner || a.role === 'initiator')) {
+        const at = w.time + rng.int(5, 20)
+        if (at < a.endTick) a.meet = { npc: rng.pick(npcIds), at, done: false }
+      }
       w.stat(c, 'outings')
       const ob = (w.stats.chars[c.id].outingsBy ??= {})
       ob[a.id] = (ob[a.id] ?? 0) + 1
@@ -747,6 +790,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
         if (c.path.length > 0) {
           if (stepMove(c)) arrive(c)
         } else if (a.phase === 'do' && w.time >= a.endTick) finish(c)
+        else if (a.phase === 'out' && a.meet && !a.meet.done && w.time >= a.meet.at) meetNpc(c)
         else if (a.phase === 'out' && w.time >= a.endTick) returnHome(c)
       }
       if (!c.activity) {
@@ -783,6 +827,12 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       time: { ...info, weather: w.weather.current },
       outside: w.list.filter((c) => c.node === OUTSIDE).map((c) => c.id),
       spots: SPOTS.map((sp) => ({ id: sp.id, label: sp.label })),
+      now: w.time,
+      // 장소마다 와 있는 인물 (누가 그 장소에 있을 때만)
+      npcs: Object.fromEntries(Object.entries(w.spotNpcs).filter(([, v]) => v.until > w.time).map(([sp, v]) => [sp, {
+        ids: [...v.ids],
+        people: v.ids.map((id) => NPCS.find((n) => n.id === id)).filter(Boolean).map((n) => ({ id: n.id, short: n.short, look: { ...(n.look ?? {}) } })),
+      }])),
       chars: w.list.map((c) => {
         const mood = moodOf(c, w.time)
         const a = c.activity
@@ -814,7 +864,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   w.exportState = () => JSON.parse(JSON.stringify({
     version: SAVE_VERSION, seed: w.seed, time: w.time, rng: rng.getState(), seq: w.seq, rarity: w.rarity,
     weather: w.weather, relations: w.relations, logs: w.logs.slice(-500), diary: w.diary, stats: w.stats,
-    episodes: w.episodes, talks: w.talks, talkCooldowns: w.talkCooldowns,
+    episodes: w.episodes, talks: w.talks, talkCooldowns: w.talkCooldowns, spotNpcs: w.spotNpcs,
     chars: w.list.map((c) => ({
       id: c.id, needs: c.needs, node: c.node, prevNode: c.prevNode, path: c.path, hopLeft: c.hopLeft, hopTotal: c.hopTotal, activity: c.activity,
       history: c.history, lastTags: c.lastTags, memories: c.memories, tried: c.tried, obsession: c.obsession, carrying: c.carrying,
@@ -826,7 +876,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (!s || s.version !== SAVE_VERSION) throw new Error(`저장 데이터 버전이 맞지 않습니다 (기대: ${SAVE_VERSION}, 받음: ${s?.version})`)
     w.time = s.time; rng.setState(s.rng); w.seq = s.seq; w.rarity = s.rarity
     w.weather = s.weather; w.logs = s.logs; w.diary = s.diary; w.stats = s.stats
-    w.episodes = s.episodes ?? []; w.talks = s.talks ?? []; w.talkCooldowns = s.talkCooldowns ?? {} // 대화 기능 전 세이브도 열린다
+    w.episodes = s.episodes ?? []; w.talks = s.talks ?? []; w.talkCooldowns = s.talkCooldowns ?? {}; w.spotNpcs = s.spotNpcs ?? {} // 대화 기능 전 세이브도 열린다
     // 저장 뒤에 새로 들어온 캐릭터·통계 항목은 빈 값으로 채운다
     for (const c of w.list) w.stats.chars[c.id] = { ...emptyStats(), ...(w.stats.chars[c.id] ?? {}) }
     for (const [from, tos] of Object.entries(s.relations)) {

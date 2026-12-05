@@ -83,7 +83,7 @@ async function fetchRows(nameToId) {
 }
 
 const data = loadData()
-const { idToName, nameToId } = nameMaps(data.characters)
+const { idToName, nameToId } = nameMaps(data.characters, data.places.npcs)
 const current = JSON.parse(readFileSync(linesPath, 'utf8'))
 
 if (cmd === 'pull') {
