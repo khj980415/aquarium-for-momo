@@ -18,10 +18,19 @@
     </header>
 
     <main ref="stageWrap" class="stage-wrap" @pointerdown="userPanned" @wheel.passive="userPanned" @touchstart.passive="userPanned">
-      <StoneStage :ui-scale="uiScale" :snapshot="snapshot" :positions="positions" :bubbles="bubbles" :reduced-motion="calm"
+      <nav class="place-tabs" aria-label="장소">
+        <button v-for="p in placeTabs" :key="p.id" type="button" :aria-pressed="view === p.id" :class="{ on: view === p.id }"
+                @click="view = p.id">
+          {{ p.label }}<span v-if="p.count" class="dot" :aria-label="`${p.count}명 있음`">{{ p.count }}</span>
+        </button>
+      </nav>
+      <StoneStage v-if="view === 'home'" :ui-scale="uiScale" :snapshot="snapshot" :positions="positions" :bubbles="bubbles" :reduced-motion="calm"
                   :room-labels="roomLabels" :theme="settings.theme" :name-tags="settings.nameTags" :selected-id="selectedId"
                   @select="selectedId = $event" />
-      <p v-if="outsideNames" class="outside-note">밖에 나간 사람: {{ outsideNames }}</p>
+      <OutsideStage v-else-if="viewSpot" :spot="viewSpot" :snapshot="snapshot" :ui-scale="uiScale" :reduced-motion="calm"
+                    @select="selectedId = $event" />
+      <p v-if="view === 'home' && outsideNames" class="outside-note">밖에 나간 사람: {{ outsideNames }}</p>
+      <p v-else-if="viewSpot" class="outside-note">{{ viewSpot.label }}: {{ spotPeople || '지금은 아무도 없다' }}</p>
       <p v-if="speed === 0 && !realClock" class="paused-note">일시정지</p>
       <p class="build-note" :title="`마지막 업데이트 (한국 시간)${build.hash ? ' · ' + build.hash : ''}`">
         업데이트 <time :datetime="build.iso">{{ build.label }}</time>
@@ -49,6 +58,7 @@ import { loadSave, writeSave, clearSave, exportSave, parseSave, storeSave } from
 import { loadSettings, writeSettings, BUBBLE_PRESETS } from './game/settings.js'
 import { createSpecialLines } from './game/specialLines.js'
 import StoneStage from './components/StoneStage.vue'
+import OutsideStage from './components/OutsideStage.vue'
 import LogPanel from './components/LogPanel.vue'
 import CharacterCard from './components/CharacterCard.vue'
 import CatchUpModal from './components/CatchUpModal.vue'
@@ -65,10 +75,11 @@ const LINE_API = './api/line'
 
 export default {
   name: 'App',
-  components: { StoneStage, LogPanel, CharacterCard, CatchUpModal, SettingsPanel },
+  components: { StoneStage, OutsideStage, LogPanel, CharacterCard, CatchUpModal, SettingsPanel },
   data() {
     return {
       snapshot: null,
+      view: 'home', // 지켜보는 장소: 'home' 또는 바깥 장소 id
       positions: {},
       bubbles: [],
       feed: [],
@@ -91,8 +102,17 @@ export default {
     realClock() { return this.settings.clock === 'real' },
     calm() { return this.settings.motion === 'auto' ? this.reducedMotion : this.settings.motion === 'reduce' },
     selected() { return this.snapshot?.chars.find((c) => c.id === this.selectedId) ?? null },
+    placeTabs() {
+      const count = (id) => this.snapshot.chars.filter((c) => c.where === id).length
+      return [{ id: 'home', label: '돌의 집', count: 0 }, ...(this.snapshot.spots ?? []).map((sp) => ({ ...sp, count: count(sp.id) }))]
+    },
+    spotPeople() {
+      return this.snapshot.chars.filter((c) => c.where === this.view).map((c) => `${c.short}(${c.activity?.label ?? '외출'})`).join(', ')
+    },
+    viewSpot() { return (this.snapshot.spots ?? []).find((sp) => sp.id === this.view) ?? null },
     outsideNames() {
-      return this.snapshot.chars.filter((c) => c.node === 'outside').map((c) => `${c.short}(${c.activity?.label ?? '외출'})`).join(', ')
+      const label = (id) => this.snapshot.spots?.find((sp) => sp.id === id)?.label
+      return this.snapshot.chars.filter((c) => c.node === 'outside').map((c) => `${c.short}(${label(c.where) ?? c.activity?.label ?? '외출'})`).join(', ')
     },
   },
   created() {
@@ -129,6 +149,10 @@ export default {
     document.removeEventListener('visibilitychange', this.onVis)
     window.removeEventListener('resize', this.onResize)
     window.removeEventListener('pagehide', this.save)
+  },
+  watch: {
+    // 장소를 바꾸면 바로 그쪽으로 카메라를 맞춘다 (모바일)
+    view() { this.lastPan = -1e9; this.camX = null },
   },
   methods: {
     boot(fresh = false) {
@@ -315,12 +339,15 @@ export default {
       const el = this.$refs.stageWrap
       if (!el || el.scrollWidth <= el.clientWidth + 4) return
       if (ts - (this.lastPan ?? -1e9) < 6000) return
-      const all = Object.values(this.positions).filter((p) => !p.hidden)
-      const awake = all.filter((p) => p.pose !== 'lie')
-      const sel = this.selected && this.positions[this.selectedId] && !this.positions[this.selectedId].hidden
-        ? [this.positions[this.selectedId]] : awake.length ? awake : all
-      if (!sel.length) return
-      const cx = sel.reduce((a, p) => a + p.x, 0) / sel.length
+      let cx = 500 // 바깥 장소는 가운데에 사람이 모여 있다
+      if (this.view === 'home') {
+        const all = Object.values(this.positions).filter((p) => !p.hidden)
+        const awake = all.filter((p) => p.pose !== 'lie')
+        const sel = this.selected && this.positions[this.selectedId] && !this.positions[this.selectedId].hidden
+          ? [this.positions[this.selectedId]] : awake.length ? awake : all
+        if (!sel.length) return
+        cx = sel.reduce((a, p) => a + p.x, 0) / sel.length
+      }
       const max = el.scrollWidth - el.clientWidth
       const target = Math.max(0, Math.min(max, (cx / 1000) * el.scrollWidth - el.clientWidth / 2))
       // scrollLeft 는 정수로 반올림되므로 소수 위치를 따로 들고 간다

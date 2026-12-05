@@ -22,5 +22,12 @@
     ["hall", "stairs_down", 2],
     ["stairs_down", "storage", 2],
     ["stairs_down", "training", 3]
+  ],
+  "spots": [
+    { "id": "meadow", "label": "풀밭", "default": true, "note": "집 앞 풀밭. spot 이 없는 외출은 여기로" },
+    { "id": "spa", "label": "온천", "note": "키체 단골" },
+    { "id": "lake", "label": "호수", "note": "모모 물가" },
+    { "id": "forest", "label": "숲", "note": "산크레드 정찰" },
+    { "id": "market", "label": "시장", "note": "장보기" }
   ]
 }

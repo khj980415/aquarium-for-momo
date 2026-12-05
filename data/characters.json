@@ -100,7 +100,7 @@
   ],
   "relations": [
     { "from": "khice", "to": "tei", "affection": 95, "familiarity": 100, "label": "부부", "initiateMul": 1.5 },
-    { "from": "tei", "to": "khice", "affection": 95, "familiarity": 100, "label": "부부" },
+    { "from": "tei", "to": "khice", "affection": 95, "familiarity": 100, "label": "부부", "followOutChance": 0.6 },
     { "from": "thancred", "to": "khice", "affection": 60, "familiarity": 70 },
     { "from": "khice", "to": "thancred", "affection": 60, "familiarity": 70 },
     { "from": "thancred", "to": "tei", "affection": 50, "familiarity": 60 },
