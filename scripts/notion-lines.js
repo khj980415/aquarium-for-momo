@@ -16,7 +16,14 @@ const root = new URL('../', import.meta.url)
 const linesPath = new URL('data/lines.json', root)
 const draftsDir = new URL('data/drafts/', root)
 
-if (existsSync(new URL('.env', root)) && process.loadEnvFile) process.loadEnvFile(new URL('.env', root))
+// .env 읽기 (process.loadEnvFile 은 Node 20.12+ 라서 직접 읽는다). 이미 있는 환경 변수가 우선.
+const envFile = new URL('.env', root)
+if (existsSync(envFile)) {
+  for (const line of readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/)
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2')
+  }
+}
 
 const NOTION_VERSION = '2022-06-28'
 const token = process.env.NOTION_TOKEN
