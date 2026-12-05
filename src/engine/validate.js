@@ -27,6 +27,7 @@ const KEYS = {
   spot: ['id', 'label', 'default', 'note'],
   npc: ['id', 'name', 'short', 'spots', 'chance', 'look', 'note'],
   look: ['size', 'hair', 'ears', 'color'],
+  note: ['id', 'from', 'to', 'text', 'weight'],
   mods: ['time', 'weather', 'company'],
   requires: ['initiatorCarrying', 'targetOverworking', 'targetBusyTag'],
 }
@@ -125,6 +126,23 @@ export function validateData(data) {
     }
     if (n.chance != null && !(n.chance > 0 && n.chance <= 1)) err(`${where}: chance 는 0 초과 1 이하`)
     if (n.look) checkKeys(n.look, KEYS.look, `${where}.look`)
+  }
+  // 혈맹 쪽지 (notes.json, 없어도 된다)
+  if (data.notes) {
+    const charIdsAll = new Set((data.characters.characters ?? []).map((c) => c.id))
+    const noteIds = new Set()
+    const pair = (v, where) => (!Array.isArray(v) || v.length !== 2 || !(v[0] <= v[1])) && err(`${where}: [최소, 최대] 형태여야 합니다`)
+    if (data.notes.everyDays) pair(data.notes.everyDays, 'notes.json everyDays')
+    if (data.notes.hours) pair(data.notes.hours, 'notes.json hours')
+    for (const [i, n] of (data.notes.notes ?? []).entries()) {
+      const where = `notes.json notes[${i}]${n?.id ? ` (${n.id})` : ''}`
+      checkKeys(n, KEYS.note, where)
+      if (!n.id || noteIds.has(n.id)) err(`${where}: id 가 없거나 중복`)
+      noteIds.add(n.id)
+      if (!npcIds.has(n.from)) err(`${where}: from "${n.from}"이(가) places.json npcs 에 없습니다`)
+      if (n.to !== 'all' && !charIdsAll.has(n.to)) err(`${where}: to 는 캐릭터 id 또는 "all"`)
+      if (typeof n.text !== 'string' || !n.text.trim()) err(`${where}: text 가 비었습니다`)
+    }
   }
   const checkSpot = (v, where) => {
     if (v == null) return

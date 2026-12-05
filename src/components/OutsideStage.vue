@@ -368,4 +368,10 @@ export default {
 .speech-text.silent { fill: #5a4a3c; letter-spacing: 0.1em; }
 .tag { font: 13px 'Gowun Dodum', sans-serif; fill: #f6f1e8; }
 .tag.guest-tag { fill: #2a221c; }
+/* 비·눈 (무대와 같은 모양) */
+.weather line { stroke: #cfd8e3; stroke-opacity: 0.55; stroke-width: 1.4; animation: out-fall 0.9s linear infinite; }
+.weather circle { fill: #fff; opacity: 0.85; animation: out-drift 4s linear infinite; }
+.calm .weather line, .calm .weather circle { animation: none; }
+@keyframes out-fall { from { transform: translateY(-30px); } to { transform: translateY(40px); } }
+@keyframes out-drift { from { transform: translate(0, -20px); } to { transform: translate(8px, 30px); } }
 </style>

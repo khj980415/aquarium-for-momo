@@ -17,7 +17,7 @@ export const MAX_CATCHUP_MS = 8 * 60 * 60 * 1000
 const emptyStats = () => ({
   actionMinutes: {}, actionCount: {}, tagMinutes: {}, roomMinutes: {}, awakeHomeMinutes: 0, aloneMinutes: 0, withMinutes: 0,
   sameRoomWith: {}, outings: 0, initiated: {}, received: {}, wakeTimes: [], falls: { alone: 0, withPartner: 0 },
-  lines: { spoken: 0, silent: 0, gesture: 0 }, follows: 0, npcMeets: 0, obsessions: 0, firstReacts: 0, eventReacts: 0, letters: 0,
+  lines: { spoken: 0, silent: 0, gesture: 0 }, follows: 0, npcMeets: 0, notesRead: 0, obsessions: 0, firstReacts: 0, eventReacts: 0, letters: 0,
   initiatedKinds: {}, outingsBy: {}, sleepJoins: 0, mimics: 0, magicSurprises: 0,
 })
 
@@ -302,6 +302,53 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (rng.chance(0.8)) {
       const reply = pickLine(w.data.lines, rng, 'npc_meet_reply', c.id, { name: c.short, target: n.short }, n.id)
       if (reply) w.speak(c, reply)
+    }
+  }
+
+  // ─── 새벽의 혈맹 쪽지 (data/notes.json) ───
+  const NOTES = w.data.notes?.notes ?? []
+  const [noteMinDays, noteMaxDays] = w.data.notes?.everyDays ?? [3, 7]
+  const [noteFromH, noteToH] = w.data.notes?.hours ?? [10, 17]
+  w.inbox = [] // 받은 쪽지 { id, from, to, text, tick, readBy }
+  w.noteNext = null // 다음 쪽지가 오는 시각 (분)
+  const npcShort = (id) => NPCS.find((n) => n.id === id)?.short ?? id
+  /** 하루 시작에: 다음 쪽지 날짜가 안 정해졌으면 정한다 */
+  function scheduleNote(day) {
+    if (!NOTES.length || w.noteNext != null) return
+    // day 일째는 (day-1)*MIN_PER_DAY 에 시작한다 → day+k 일째 낮
+    const d = day + rng.int(noteMinDays, noteMaxDays)
+    w.noteNext = (d - 1) * MIN_PER_DAY + rng.int(noteFromH * 60, noteToH * 60)
+  }
+  /** 쪽지 도착. 최근에 온 쪽지는 피해서 고른다 */
+  function deliverNote() {
+    w.noteNext = null
+    scheduleNote(timeInfo(w.time).day) // 다음 쪽지는 받은 날부터 everyDays 뒤
+    const recent = new Set(w.inbox.slice(-Math.floor(NOTES.length / 2)).map((n) => n.id))
+    const pool = NOTES.filter((n) => !recent.has(n.id))
+    const note = rng.weighted(pool.length ? pool : NOTES, (n) => n.weight ?? 1)
+    const item = { id: note.id, from: note.from, to: note.to, text: note.text, tick: w.time, readBy: [] }
+    w.inbox.push(item)
+    if (w.inbox.length > 60) w.inbox.splice(0, w.inbox.length - 60)
+    w.stats.notes = (w.stats.notes ?? 0) + 1
+    const toChars = note.to === 'all' ? w.list : [w.chars[note.to]].filter(Boolean)
+    w.log({ kind: 'note', importance: 3, actors: toChars.map((c) => c.id), intensity: 2, key: `note_${note.id}`,
+      speech: { speaker: note.from, npc: true, text: note.text, style: 'note' },
+      text: note.to === 'all' ? '{name}에게서 모두에게 쪽지가 왔다' : '{name}에게서 {target}에게 쪽지가 왔다',
+      tokens: { name: npcShort(note.from), target: toChars[0]?.short ?? '' } })
+  }
+  /** 집에 있고 깨어 있으면 안 읽은 쪽지를 읽는다 */
+  function readNotes(c) {
+    if (!w.inbox.length || !w.isHome(c) || w.isAsleep(c)) return
+    const item = w.inbox.find((n) => (n.to === 'all' || n.to === c.id) && !n.readBy.includes(c.id))
+    if (!item) return
+    item.readBy.push(c.id)
+    addNeeds(c, { 즐거움: 6, 교류: 6 })
+    w.stat(c, 'notesRead')
+    const sender = npcShort(item.from)
+    w.log({ kind: 'note_read', importance: 1, actors: [c.id], text: `{name}이(가) {target}의 쪽지를 읽는다`, tokens: { name: c.short, target: sender } })
+    if (rng.chance(0.8)) {
+      const line = pickLine(w.data.lines, rng, 'note_read', c.id, { name: c.short, target: sender }, item.from)
+      if (line) w.speak(c, line)
     }
   }
 
@@ -746,6 +793,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       if (w.time - r.lastMet > 2 * MIN_PER_DAY) r.familiarity = Math.max(0, r.familiarity - 1)
     }
     for (const c of w.list) w.quirk(c, 'onDayStart')
+    scheduleNote(day)
   }
 
   function accumulateStats(info) {
@@ -779,10 +827,12 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       w.log({ kind: 'weather', importance: 1, actors: [], text: `날씨가 바뀌었다: ${w.weather.current}`, key: `weather_${w.weather.current}` })
     }
     maybeEvent(w, info)
+    if (w.noteNext != null && w.time >= w.noteNext) deliverNote()
     applyListeners()
     for (const c of w.list) {
       decay(c)
       w.quirk(c, 'onTick')
+      if (!c.activity || c.activity.phase !== 'walk') readNotes(c)
       const critical = checkCritical(c)
       mustJoinSleep(c)
       const a = c.activity
@@ -828,6 +878,12 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       outside: w.list.filter((c) => c.node === OUTSIDE).map((c) => c.id),
       spots: SPOTS.map((sp) => ({ id: sp.id, label: sp.label })),
       now: w.time,
+      // 받은 혈맹 쪽지 (최근 30통, 쪽지함 탭용)
+      inbox: w.inbox.slice(-30).map((n) => {
+        const t = timeInfo(n.tick)
+        return { key: `${n.id}-${n.tick}`, from: npcShort(n.from), to: n.to === 'all' ? '모두' : w.chars[n.to]?.short ?? n.to,
+          text: n.text, day: t.day, hhmm: t.hhmm, readBy: n.readBy.map((id) => w.chars[id]?.short ?? id) }
+      }),
       // 장소마다 와 있는 인물 (누가 그 장소에 있을 때만)
       npcs: Object.fromEntries(Object.entries(w.spotNpcs).filter(([, v]) => v.until > w.time).map(([sp, v]) => [sp, {
         ids: [...v.ids],
@@ -864,7 +920,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   w.exportState = () => JSON.parse(JSON.stringify({
     version: SAVE_VERSION, seed: w.seed, time: w.time, rng: rng.getState(), seq: w.seq, rarity: w.rarity,
     weather: w.weather, relations: w.relations, logs: w.logs.slice(-500), diary: w.diary, stats: w.stats,
-    episodes: w.episodes, talks: w.talks, talkCooldowns: w.talkCooldowns, spotNpcs: w.spotNpcs,
+    episodes: w.episodes, talks: w.talks, talkCooldowns: w.talkCooldowns, spotNpcs: w.spotNpcs, inbox: w.inbox, noteNext: w.noteNext,
     chars: w.list.map((c) => ({
       id: c.id, needs: c.needs, node: c.node, prevNode: c.prevNode, path: c.path, hopLeft: c.hopLeft, hopTotal: c.hopTotal, activity: c.activity,
       history: c.history, lastTags: c.lastTags, memories: c.memories, tried: c.tried, obsession: c.obsession, carrying: c.carrying,
@@ -876,7 +932,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (!s || s.version !== SAVE_VERSION) throw new Error(`저장 데이터 버전이 맞지 않습니다 (기대: ${SAVE_VERSION}, 받음: ${s?.version})`)
     w.time = s.time; rng.setState(s.rng); w.seq = s.seq; w.rarity = s.rarity
     w.weather = s.weather; w.logs = s.logs; w.diary = s.diary; w.stats = s.stats
-    w.episodes = s.episodes ?? []; w.talks = s.talks ?? []; w.talkCooldowns = s.talkCooldowns ?? {}; w.spotNpcs = s.spotNpcs ?? {} // 대화 기능 전 세이브도 열린다
+    w.episodes = s.episodes ?? []; w.talks = s.talks ?? []; w.talkCooldowns = s.talkCooldowns ?? {}; w.spotNpcs = s.spotNpcs ?? {}; w.inbox = s.inbox ?? []; w.noteNext = s.noteNext ?? null // 대화 기능 전 세이브도 열린다
     // 저장 뒤에 새로 들어온 캐릭터·통계 항목은 빈 값으로 채운다
     for (const c of w.list) w.stats.chars[c.id] = { ...emptyStats(), ...(w.stats.chars[c.id] ?? {}) }
     for (const [from, tos] of Object.entries(s.relations)) {
