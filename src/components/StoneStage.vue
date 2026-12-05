@@ -67,10 +67,10 @@
     <!-- 다락방 (지붕 밑 공간) -->
     <polygon :points="atticPoints" :fill="roomFill('attic')" />
     <polygon :points="atticPoints" :fill="pal.texture" />
-    <!-- 다락방 그림은 박공(지붕 모양 오각형) 전체: 위는 지붕선, 아래는 바닥(60) -->
-    <image v-if="pixelRooms" :href="'bg/house/attic.png'" :x="ROOMS.attic.x" :y="ATTIC_TOP" :width="ROOMS.attic.w" :height="60 - ATTIC_TOP"
+    <!-- 다락방 그림(박공 400×198)은 1:1 로 바닥(60)에 맞추고, 지붕 처마 판자 밑 오각형으로 잘라 낸다 -->
+    <image v-if="pixelRooms" :href="'bg/house/attic.png'" :x="ROOMS.attic.x" :y="60 - 198" :width="ROOMS.attic.w" height="198"
            preserveAspectRatio="none" class="pixel" clip-path="url(#attic-clip)" :filter="woodFilter" />
-    <text :x="ROOMS.attic.x + 10" :y="ROOMS.attic.y + 20" class="room-label" :style="{ fontSize: `${15 * uiScale}px` }">{{ roomLabels.attic }}</text>
+    <text :x="ROOMS.attic.x + 10" :y="atticWallTop + 20" class="room-label" :style="{ fontSize: `${15 * uiScale}px` }">{{ roomLabels.attic }}</text>
 
     <!-- 벽 · 방 -->
     <rect x="40" y="70" width="920" height="530" :fill="pal.wall" />
@@ -88,7 +88,8 @@
       <!-- 계단실 벽 (층마다 한 장) + 나무 계단 덩어리 -->
       <image v-for="(y, i) in [70, 250, 430]" :key="`sw${i}`" :href="`bg/house/stairwell${i + 1}.png`" :x="STAIR.x" :y="y"
              :width="STAIR.w" height="170" preserveAspectRatio="none" class="pixel" :class="{ basement: i === 2 }" />
-      <path :d="stairPath(60, 240, 6)" class="stairs ladder pixel-ladder" />
+      <!-- 다락 계단도 아래층 계단처럼 판자 덩어리로 (칸 수는 예전 사다리와 같은 6칸) -->
+      <path :d="stairBlock(60, 240, 6)" fill="url(#plank-px)" class="stair-block" />
       <path v-for="[t, b] in [[240, 420], [420, 600]]" :key="`st${t}`" :d="stairBlock(t, b)" fill="url(#plank-px)" class="stair-block" />
     </g>
     <template v-else>
@@ -256,8 +257,13 @@ import { CHAR_COLORS, spriteFor } from '../sprites.js'
 
 // 방 그림을 쓸지 (public/bg/house/<방 id>.png). false 면 예전 SVG 가구로 그린다
 const PIXEL_ROOMS = true
-// 다락방 오각형 꼭대기 (지붕선에서 12px 안쪽)
+// 다락방 오각형 꼭대기 (SVG 지붕일 때: 지붕선에서 12px 안쪽)
 const ATTIC_TOP = ROOF_PEAK + 12
+// 픽셀 지붕(roof.png)의 실제 지붕선: 그림에서 잰 값. 꼭대기 y, 가운데에서 1px 멀어질 때 내려가는 양
+// 수식 지붕선(ROOF_PEAK)보다 18px 낮고 기울기도 완만해서, 수식으로 다락방을 잡으면 처마 판자를 덮는다
+const ROOF_PX = { peak: -132.3, slope: 0.4055 }
+// 지붕 처마 판자 두께 (그림에서 잰 평균 23px) + 1: 다락방은 이 밑에서 시작한다
+const ROOF_PX_TRIM = 24
 const EXT_TINT = { 아침: [1.05, 0.98, 0.9, 0.03, 0.02, 0], 저녁: [1, 0.78, 0.7, 0.02, 0, 0.02], 밤: [0.32, 0.36, 0.55, 0.01, 0.02, 0.05] }
 const SKY = {
   아침: ['#f2c98f', '#a9c7d6'],
@@ -329,10 +335,15 @@ export default {
     },
     woodFilter() { return this.theme === 'wood' ? 'url(#wood-tone)' : null },
     pal() { return THEMES[this.theme] ?? THEMES.stone },
-    // 다락방은 지붕 모양을 따른 오각형으로 그린다 (지붕선에서 12px 안쪽)
+    // 다락방은 지붕 모양을 따른 오각형: 픽셀 지붕이면 처마 판자 바로 밑, 아니면 수식 지붕선에서 12px 안쪽
+    atticRoofY() {
+      if (this.pixelRooms) return (x) => ROOF_PX.peak + ROOF_PX.slope * Math.abs(x - 500) + ROOF_PX_TRIM
+      return (x) => 74 + ((ROOF_PEAK - 74) * (500 - Math.abs(x - 500))) / 480 + 12
+    },
+    atticWallTop() { return this.atticRoofY(ROOMS.attic.x) },
     atticPoints() {
       const a = ROOMS.attic
-      const roofY = (x) => 74 + ((ROOF_PEAK - 74) * (500 - Math.abs(x - 500))) / 480 + 12
+      const roofY = this.atticRoofY
       return `${a.x},60 ${a.x},${roofY(a.x)} 500,${roofY(500)} ${a.x + a.w},${roofY(a.x + a.w)} ${a.x + a.w},60`
     },
     boxRooms() { return Object.fromEntries(Object.entries(ROOMS).filter(([id]) => id !== 'attic')) },
