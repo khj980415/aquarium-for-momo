@@ -33,10 +33,10 @@
   "npcs": [
     { "id": "tataru", "name": "타타루 타루", "short": "타타루", "spots": ["spa"], "chance": 0.5, "look": { "size": 0.7, "hair": "bun", "color": "#5a4a6a" }, "note": "온천에서 쉬는 중. 작은 체구" },
     { "id": "lyse", "name": "리세 헥스트", "short": "리세", "spots": ["lake"], "chance": 0.45, "look": { "size": 1, "hair": "ponytail", "color": "#4a566a" }, "note": "호숫가 수련" },
-    { "id": "kukuru", "name": "쿠쿠루", "short": "쿠쿠루", "spots": ["lake"], "chance": 0.4, "look": { "size": 0.7, "hair": "hood", "color": "#5e5a48" }, "note": "호숫가 산책" },
+    { "id": "krile", "name": "쿠루루 발데시온", "short": "쿠루루", "spots": ["lake"], "chance": 0.4, "look": { "size": 0.7, "hair": "hood", "color": "#5e5a48" }, "note": "호숫가 산책" },
     { "id": "yshtola", "name": "야슈톨라 룬", "short": "야슈톨라", "spots": ["forest"], "chance": 0.5, "look": { "size": 1, "hair": "bob", "ears": "cat", "color": "#3a3a52" }, "note": "숲에서 약초·에테르 조사" },
     { "id": "erenville", "name": "에렌빌", "short": "에렌빌", "spots": ["market"], "chance": 0.5, "look": { "size": 1.1, "hair": "short", "ears": "cat", "color": "#3e4a3a" }, "note": "시장에서 물건 구하는 중" },
-    { "id": "urianger", "name": "위리앙제 오귀스탱", "short": "위리앙제", "spots": ["meadow"], "chance": 0.4, "look": { "size": 1.15, "hair": "long", "ears": "elf", "color": "#2e3448" }, "note": "풀밭에서 책 읽는 중" },
+    { "id": "urianger", "name": "위리앙제 오귀레", "short": "위리앙제", "spots": ["meadow"], "chance": 0.4, "look": { "size": 1.15, "hair": "long", "ears": "elf", "color": "#2e3448" }, "note": "풀밭에서 책 읽는 중" },
     { "id": "graha", "name": "그라하 티아", "short": "그라하", "spots": ["meadow"], "chance": 0.4, "look": { "size": 0.95, "hair": "short", "ears": "cat", "color": "#5a2e2e" }, "note": "풀밭 나들이" },
     { "id": "estinien", "name": "에스티니앙", "short": "에스티니앙", "spots": "any", "chance": 0.12, "look": { "size": 1.15, "hair": "long", "color": "#3a3e46" }, "note": "어느 장소든 가끔, 우연히" }
   ]
