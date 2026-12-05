@@ -5,10 +5,7 @@
    TYPE   Gowun Batang (제목) + Gowun Dodum (본문)
    LAYOUT PC [무대 70% | 기록 30%], 모바일 [무대] + 아래에서 끌어올리는 기록 시트 */
 
-// 픽셀 글꼴: 갈무리11 (SIL OFL, public/fonts). 12px 의 정수배에서 가장 또렷하다
-@font-face { font-family: 'Galmuri11'; src: url('/fonts/Galmuri11.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Galmuri11'; src: url('/fonts/Galmuri11-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
-$px-font: 'Galmuri11', 'Gowun Dodum', sans-serif;
+$ui-font: 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
 
 $stone-base: #5b5650;
 // 화면 색은 설정(어둡게/밝게)에 따라 바뀌므로 CSS 변수로 둔다. 카드·모달의 종이색은 고정
@@ -94,13 +91,11 @@ button { font: inherit; color: inherit; }
   @include px-box(#2b1e16, #120b07);
   // 위쪽 빛 한 줄, 아래 그늘 한 줄 (나무 판자 느낌)
   background-image: linear-gradient(#4a3526 0 3px, transparent 3px calc(100% - 3px), #1c130d calc(100% - 3px));
-  font-family: $px-font;
-  button {
+    button {
     position: relative; min-height: 32px; padding: 0 12px 3px; border: 0; border-radius: 0; cursor: pointer;
-    color: #d9c6a8; font: 12px/1 $px-font; display: inline-flex; align-items: center; gap: 6px;
+    color: #d9c6a8; font: 14px/1 $ui-font; display: inline-flex; align-items: center; gap: 6px;
     background: #3b2a1e;
     box-shadow: inset 0 -3px 0 #24180f, inset 0 3px 0 #4f3a2a;
-    -webkit-font-smoothing: none; font-smooth: never;
     &:hover { color: #fff3dc; background: #47331f; }
     &.on {
       color: #2a1a0c; background: #ffc478;
@@ -111,13 +106,13 @@ button { font: inherit; color: inherit; }
   }
   .dot {
     min-width: 15px; height: 15px; padding: 0 3px; border-radius: 0; background: #d8483a; color: #fff;
-    font: 700 12px/15px $px-font; text-align: center; font-variant-numeric: tabular-nums;
+    font: 700 11px/15px $ui-font; text-align: center; font-variant-numeric: tabular-nums;
     box-shadow: 0 -2px 0 0 #6e1a12, 0 2px 0 0 #6e1a12, -2px 0 0 0 #6e1a12, 2px 0 0 0 #6e1a12;
   }
   .on .dot { background: #8a3a1c; box-shadow: 0 -2px 0 0 #5a2410, 0 2px 0 0 #5a2410, -2px 0 0 0 #5a2410, 2px 0 0 0 #5a2410; }
 }
 // 말풍선 글자 (PixelBubble.vue)
-.px-bubble-text { font: 12px $px-font; fill: #2a1c14; }
+.px-bubble-text { font: 14px $ui-font; fill: #2a1c14; }
 .px-bubble-text.gesture { fill: #6a5442; }
 .px-bubble-text.silent { fill: #6a5442; letter-spacing: 0.1em; }
 .px-bubble-text.tag { fill: #f3e4c8; }
@@ -312,7 +307,7 @@ button { font: inherit; color: inherit; }
   .stage-wrap { display: block; overflow-x: auto; overflow-y: hidden; padding: 4px 0 8px; scrollbar-width: thin; }
   .stage-wrap .stage { height: 100%; width: auto; aspect-ratio: 1000 / 790; max-height: none; min-height: 360px; margin: 0; }
   .outside-note { position: sticky; left: 12px; bottom: auto; display: inline-block; margin: 6px 12px 0; }
-  .place-tabs { position: sticky; left: 0; top: 0; margin: 9px 11px 0; button { min-height: 30px; padding: 0 9px 3px; } }
+  .place-tabs { position: sticky; left: 0; top: 0; margin: 9px 11px 0; button { min-height: 30px; padding: 0 9px 3px; font-size: 13px; } }
   .paused-note { position: fixed; top: auto; bottom: 90px; right: 12px; }
   .build-note { position: fixed; right: 10px; bottom: 68px; font-size: 10px; }
 }

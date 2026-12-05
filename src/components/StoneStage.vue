@@ -416,8 +416,8 @@ export default {
             box, h, eye, color: CHAR_COLORS[c.id] ?? '#e8e2d8',
             sprite,
             label: c.asleep ? '자는 중' : a?.label ?? '쉬는 중',
-            icon, iconW: icon ? Math.max(28, [...icon].length * 12 + 16) : 0,
-            tagW: c.short.length * 12 + 18,
+            icon, iconW: icon ? Math.max(28, [...icon].length * 14 + 16) : 0,
+            tagW: c.short.length * 14 + 18,
             bubble,
             breath: `${(3.2 / fidget).toFixed(2)}s`,
           }

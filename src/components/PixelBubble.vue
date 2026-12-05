@@ -20,7 +20,7 @@
       <rect :x="x0 + 2 * P" :y="y0 + 2 * P" :width="P" :height="P" :fill="C.shine" />
       <!-- 꼬리가 붙는 자리는 테두리를 지운다 -->
       <rect v-if="tailOn" :x="tail.join.x" :y="-2 * P" :width="tail.join.w" :height="2 * P" :fill="C.fill" />
-      <text v-for="(ln, i) in lines" :key="i" x="0" :y="y0 + pad + 12 + i * LH" text-anchor="middle"
+      <text v-for="(ln, i) in lines" :key="i" x="0" :y="y0 + pad + 15 + i * LH" text-anchor="middle"
             class="px-bubble-text" :class="[styleName, variant]">{{ ln }}</text>
     </template>
   </g>
@@ -29,14 +29,16 @@
 <script>
 // 무대 1칸 = P 무대 px. 집 배경은 1:1, 바깥 배경은 약 2.9 배라서 그 사이인 2 로 맞춘다
 const P = 2
-export const BUBBLE_LH = 16
-export const BUBBLE_FONT_W = 12
+export const BUBBLE_LH = 18
+export const BUBBLE_FONT_W = 14
 
 /** 글줄 → 풍선 크기 (P 의 배수로 맞춤) */
 export function bubbleSize(lines) {
-  const longest = Math.max(...lines.map((l) => [...l].length))
+  // 한글은 글자 폭 그대로, 띄어쓰기·영문·문장부호는 그 절반쯤
+  const width = (l) => [...l].reduce((a, ch) => a + (ch === ' ' ? 5 : /[\u3131-\uD7A3]/.test(ch) ? BUBBLE_FONT_W : 8), 0)
+  const longest = Math.max(...lines.map(width))
   const snap = (v) => Math.ceil(v / P) * P
-  return { w: snap(Math.max(40, longest * BUBBLE_FONT_W + 22)), h: snap(lines.length * BUBBLE_LH + 16) }
+  return { w: snap(Math.max(40, longest + 24)), h: snap(lines.length * BUBBLE_LH + 14) }
 }
 
 export default {
@@ -76,12 +78,13 @@ export default {
       for (let k = 0; k < rows; k++) {
         const f = k / (rows - 1)
         const cx = snap(b + (t - b) * f)
-        const half = Math.max(0, Math.round((1 - f) * 2.5)) * P // 3칸 → 0칸
+        const left = rows - 1 - k
+        const half = (k < 2 ? 2 : left >= 2 ? 1 : 0) * P // 뿌리 5칸 → 기둥 3칸 → 끝 1칸
         const y = k * P
         outline.push({ x: cx - half - P, y, w: half * 2 + P * 3 })
         fill.push({ x: cx - half, y, w: half * 2 + P })
       }
-      outline.push({ x: t - P, y: rows * P, w: P * 3 }) // 끝 막기
+      outline.push({ x: t, y: rows * P, w: P }) // 뾰족한 끝
       const top = fill[0]
       return { outline, fill, join: { x: top.x, w: top.w } }
     },

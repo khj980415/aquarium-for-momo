@@ -209,7 +209,7 @@ export default {
           id: c.id, short: c.short, activity: c.activity, label: c.activity?.label ?? '외출',
           x, y: this.groundY, inWater: spa,
           sprite: spriteFor(c.id, 'stand', 0), color: CHAR_COLORS[c.id] ?? '#ccc',
-          tagW: 18 + c.short.length * 12,
+          tagW: 18 + c.short.length * 13,
         }
       })
     },
@@ -222,7 +222,7 @@ export default {
         return {
           id: n.id, short: n.short, x, y: this.groundY, s: n.look?.size ?? 1, hair: n.look?.hair, ears: n.look?.ears,
           fill: this.shade(n.look?.color ?? '#3a3a44'), face: x > W / 2 ? -1 : 1, // 가운데(캐릭터 쪽)를 본다
-          tagW: 18 + n.short.length * 12,
+          tagW: 18 + n.short.length * 13,
         }
       })
     },
