@@ -20,7 +20,7 @@ const KEYS = {
   when: ['time', 'weather', 'affectionMin', 'affectionMax', 'relation', 'mood', 'outfitMin'],
   recall: ['kind', 'involves', 'knownBy', 'item', 'only', 'ordered', 'withinMinutes'],
   interaction: ['id', 'label', 'duration', 'base', 'effects', 'traits', 'tags', 'pair', 'pairMode', 'lines', 'log', 'icon', 'place', 'object',
-    'time', 'requires', 'consumesCarrying', 'weight', 'cooldown', 'sleep', 'outside', 'fixedOutcome', 'replaces', 'triggerOnly', 'note', 'listenerEffects', 'forceAccept', 'joinChance', 'spot'],
+    'time', 'requires', 'consumesCarrying', 'weight', 'cooldown', 'sleep', 'outside', 'fixedOutcome', 'replaces', 'triggerOnly', 'note', 'listenerEffects', 'forceAccept', 'joinChance', 'spot', 'targetJosa'],
   event: ['id', 'label', 'weight', 'time', 'weather', 'place', 'object', 'react', 'lines', 'log', 'icon'],
   react: ['traits', 'max', 'effects', 'duration', 'tags', 'lines'],
   room: ['id', 'label', 'floor', 'objects'],
