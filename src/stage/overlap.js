@@ -39,18 +39,35 @@ export function spreadOffsets(items, gap = MIN_GAP) {
  * bubbles: [{ id, x, bottom, w, h }] (x = 가운데, bottom = 꼬리 끝 높이) → [{ ...b, x, bottom, lift }]
  * 머리 높이가 낮은(화면 아래쪽) 것부터 놓고, 이미 놓인 풍선과 겹치면 그 위로 올린다. lift 는 올라간 거리 (꼬리를 늘려 그린다).
  * 무대 밖으로 나가면 가로로 밀어 넣는다. fixed: 피해야 할 고정 상자 [{ x, bottom, w, h }].
+ * minY: 무대 위쪽 끝. 위로 쌓다가 여기를 넘으면 옆으로 비켜 놓고, 그래도 자리가 없으면 위쪽 끝에 붙인다.
  */
-export function placeBubbles(bubbles, { minX = 0, maxX = Infinity, pad = 4, fixed = [] } = {}) {
+export function placeBubbles(bubbles, { minX = 0, maxX = Infinity, minY = -Infinity, pad = 4, fixed = [] } = {}) {
   const placed = [...fixed] // 움직이지 않는 것 (아이콘 풍선 등) — 피해서 놓는다
   const own = []
-  const order = [...bubbles].sort((a, b) => b.bottom - a.bottom || a.x - b.x || (a.id < b.id ? -1 : 1))
-  for (const b of order) {
-    const x = Math.min(Math.max(b.x, minX + b.w / 2), maxX - b.w / 2)
+  const clampX = (x, w) => Math.min(Math.max(x, minX + w / 2), maxX - w / 2)
+  const hitAt = (x, bottom, b) => placed.find((p) => Math.abs(p.x - x) < (p.w + b.w) / 2 + pad && bottom > p.bottom - p.h - pad && bottom - b.h < p.bottom + pad)
+  // x 에서 겹치지 않을 때까지 위로 올린 높이
+  const stackAt = (x, b) => {
     let bottom = b.bottom
     for (let guard = 0; guard < placed.length + 1; guard++) {
-      const hit = placed.find((p) => Math.abs(p.x - x) < (p.w + b.w) / 2 + pad && bottom > p.bottom - p.h - pad && bottom - b.h < p.bottom + pad)
+      const hit = hitAt(x, bottom, b)
       if (!hit) break
       bottom = hit.bottom - hit.h - pad
+    }
+    return bottom
+  }
+  const order = [...bubbles].sort((a, b) => b.bottom - a.bottom || a.x - b.x || (a.id < b.id ? -1 : 1))
+  for (const b of order) {
+    const x0 = clampX(b.x, b.w)
+    let x = x0
+    let bottom = stackAt(x0, b)
+    if (bottom - b.h < minY) {
+      // 위가 막혔다: 겹치는 상자 양옆에서 위로 넘치지 않는 가장 가까운 자리를 찾는다
+      const tries = placed.flatMap((p) => [p.x - (p.w + b.w) / 2 - pad, p.x + (p.w + b.w) / 2 + pad])
+        .map((cx) => clampX(cx, b.w))
+        .sort((p, q) => Math.abs(p - x0) - Math.abs(q - x0))
+      const ok = tries.map((cx) => ({ cx, bt: stackAt(cx, b) })).find((t) => t.bt - b.h >= minY)
+      if (ok) { x = ok.cx; bottom = ok.bt } else bottom = Math.min(b.bottom, minY + b.h)
     }
     const p = { ...b, x, bottom, lift: b.bottom - bottom }
     placed.push(p)

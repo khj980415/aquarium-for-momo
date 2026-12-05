@@ -41,3 +41,13 @@ test('아이콘 풍선은 그대로 두고 말풍선이 그 위로 피한다', (
   const [b] = placeBubbles([{ id: 'a', x: 300, bottom: 340, w: 160, h: 40 }], { fixed, maxX: 1000 })
   assert.ok(b.bottom <= 340 - 28 - 4)
 })
+
+test('위로 쌓다가 무대 위쪽을 넘으면 옆으로 비켜 놓는다', () => {
+  // 다락 (머리 위 약 -14), 무대 위쪽 끝 -150. 둘째를 위로 쌓으면 -190 까지 올라가 잘린다
+  const placed = placeBubbles([
+    { id: 'a', x: 500, bottom: -14, w: 180, h: 86 },
+    { id: 'b', x: 510, bottom: -14, w: 180, h: 86 },
+  ], { minX: 4, maxX: 996, minY: -146 })
+  for (const b of placed) assert.ok(b.bottom - b.h >= -146 - 0.01, `${b.id} top ${b.bottom - b.h}`)
+  assert.ok(!overlaps(placed[0], placed[1]))
+})

@@ -10,7 +10,7 @@
     </div>
 
     <ol v-show="tab === 'log'" ref="list" class="log">
-      <li v-for="e in shown" :key="e.id" :class="`imp${e.importance}`">
+      <li v-for="e in shown" :key="e.id" :data-id="e.id" :class="`imp${e.importance}`">
         <time>{{ e.hhmm }}</time>
         <div>
           <p v-if="e.bundle" class="bundle">{{ e.bundle.join(' · ') }}</p>
@@ -74,20 +74,32 @@ export default {
     },
   },
   watch: {
-    entries() {
-      // 새 기록은 맨 위에 생긴다. 아래쪽을 읽는 중이면 읽던 자리가 밀려나지 않게 그만큼 내려 준다
+    // feed 는 push/splice 로 바뀌어서 entries 자체는 같은 배열이다. bundled 는 바뀔 때마다 새 배열이라 이걸 본다.
+    bundled(now, before) {
+      // 새 기록은 맨 위에 생긴다. 아래쪽을 읽는 중이면 보던 줄이 그 자리에 있게 맞춘다
       const el = this.$refs.list
-      const before = el?.scrollHeight ?? 0
-      const reading = el && el.scrollTop > 8
-      this.$nextTick(() => {
-        if (reading && el) el.scrollTop += el.scrollHeight - before
-      })
+      if (el && el.scrollTop > 8) {
+        // 보던 줄이 30줄 창 밖으로 밀려나지 않게 새로 온 만큼 창을 늘린다
+        const lastId = before?.[before.length - 1]?.id
+        const i = now.findIndex((e) => e.id === lastId)
+        if (i >= 0) this.limit += now.length - 1 - i
+        const box = el.getBoundingClientRect().top
+        const anchor = [...el.querySelectorAll('li[data-id]')].find((li) => li.getBoundingClientRect().bottom > box)
+        if (anchor) {
+          const id = anchor.dataset.id
+          const top = anchor.getBoundingClientRect().top
+          this.$nextTick(() => {
+            const same = [...el.querySelectorAll('li[data-id]')].find((li) => li.dataset.id === id)
+            if (same) el.scrollTop += same.getBoundingClientRect().top - top
+          })
+        }
+      }
       // 화면 읽기: 중요한 일만, 15초에 한 번까지
       const last = this.entries[this.entries.length - 1]
-      const now = Date.now()
-      if (last && last.importance >= 3 && now - this.lastAnnounced > 15000) {
+      const t = Date.now()
+      if (last && last.importance >= 3 && t - this.lastAnnounced > 15000) {
         this.announce = `${last.hhmm} ${last.text}`
-        this.lastAnnounced = now
+        this.lastAnnounced = t
       }
     },
   },

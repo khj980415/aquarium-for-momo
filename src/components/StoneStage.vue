@@ -322,7 +322,7 @@ export default {
       const fixed = this.actors.filter((c) => c.icon && !c.bubble).map((c) => ({
         id: `icon-${c.id}`, x: c.x + (c.pose === 'lie' ? 18 : 0), bottom: c.y - c.h - 3 * s, w: c.iconW * s, h: 28 * s,
       }))
-      return placeBubbles(list, { minX: 4, maxX: STAGE.w - 4, pad: 4 * s, fixed }).map((b) => {
+      return placeBubbles(list, { minX: 4, maxX: STAGE.w - 4, minY: STAGE.top + 4, pad: 4 * s, fixed }).map((b) => {
         const w = b.w / s
         const h = b.h / s
         const tx = (b.ax - b.x) / s // 꼬리 끝 (말하는 사람 머리 위)
