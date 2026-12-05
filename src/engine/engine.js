@@ -382,6 +382,9 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     }
   }
 
+  const JOIN_SLEEP_CD = 'join_sleep'
+  const JOIN_SLEEP_COOLDOWN = 30
+
   /** 졸려서 잘 생각이 있는가: 밤잠 시간대이거나 기력이 낮다 */
   const sleepy = (c) => isNightFor(c.def, timeInfo(w.time).hour) || c.needs.기력 < 30
 
@@ -404,10 +407,15 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
 
   /**
    * joinChance 가 1 인 쪽(꼭 따라 눕는 쪽): 짝꿍이 자러 가는 중이거나, 내가 깨어 있는 동안 잠들었으면
-   * 하던 일을 멈추고 옆에 눕는다. 집에 막 돌아왔을 때처럼 trySleepTogether 가 놓친 경우를 메운다
+   * 하던 일을 멈추고 옆에 눕는다. 집에 막 돌아왔을 때처럼 trySleepTogether 가 놓친 경우를 메운다.
+   * 급한 욕구(배고픔 등)가 있으면 먼저 그걸 채우러 간다: 같이 자기는 그 욕구를 못 채워서
+   * checkCritical 이 매 분 끊고 여기서 다시 눕히는 반복이 생겼다. 같이 자다 끊긴 직후에도 잠깐 쉰다
    */
-  function mustJoinSleep(c) {
-    if (!w.isHome(c) || c.activity?.kind === 'sleep') return false
+  function mustJoinSleep(c, critical) {
+    if (critical || !w.isHome(c) || c.activity?.kind === 'sleep') return false
+    // 급한 욕구를 채우는 중(간식 먹으러 가는 중 등)이면 checkCritical 이 null 을 주므로 따로 본다
+    if (NEEDS.some((n) => n !== '기력' && c.needs[n] <= 10 && !w.quirkAny(c, 'ignoreCritical', n))) return false
+    if (c.cooldowns[JOIN_SLEEP_CD] > w.time) return false
     for (const idef of w.interactions.values()) {
       if (!idef.sleep || !(idef.joinChance?.[c.id] >= 1) || !idef.pair?.includes(c.id)) continue
       const t = w.chars[idef.pair.find((id) => id !== c.id)]
@@ -619,6 +627,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const a = c.activity
     if (!a) return
     c.activity = null
+    // 같이 자다 끊겼으면 바로 다시 따라 눕지 않는다 (눕기 ↔ 멈추기 반복 방지)
+    if (a.kind === 'sleep' && a.partner) c.cooldowns[JOIN_SLEEP_CD] = w.time + JOIN_SLEEP_COOLDOWN
     if (a.kind === 'interaction' && a.partner) {
       const p = w.chars[a.partner]
       if (p.activity?.kind === 'interaction' && p.activity.partner === c.id) p.activity = null
@@ -834,7 +844,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       w.quirk(c, 'onTick')
       if (!c.activity || c.activity.phase !== 'walk') readNotes(c)
       const critical = checkCritical(c)
-      mustJoinSleep(c)
+      mustJoinSleep(c, critical)
       const a = c.activity
       if (a) {
         if (c.path.length > 0) {

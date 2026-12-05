@@ -111,3 +111,21 @@ test('걷는 시간이 생기기 전 세이브도 이동 중 상태를 이어서
   for (const c of w2.snapshot().chars) if (c.moving) assert.ok(c.moving.progress >= 0 && c.moving.progress < 1, `${c.id} ${c.moving.progress}`)
   w2.tick(60)
 })
+
+test('키체가 급한 욕구(배고픔 등)가 있으면 테이 옆에 눕기와 멈추기를 매 분 반복하지 않는다', () => {
+  const w = createWorld({ data: data(), seed: 'loop', startTime: 4 * 60 + 30 })
+  const k = w.chars.khice, t = w.chars.tei
+  for (const c of [k, t]) { w.cancel(c, true); c.path = []; c.node = 'hall' }
+  t.node = t.def.room
+  t.activity = { kind: 'sleep', id: 'sleep', label: '잠자기', tags: ['잠'], phase: 'do', dest: t.def.room,
+    startTick: w.time - 300, endTick: w.time + 600, interruptible: false, perMin: {} }
+  k.needs.배부름 = 3 // 급한 욕구: 같이 자기로는 안 채워진다
+  k.lastWake = null
+  const start = w.logs.length
+  w.tick(60)
+  const lines = w.logs.slice(start).map((e) => e.text)
+  const joins = lines.filter((x) => x.includes('옆에 누우러 간다')).length
+  const stops = lines.filter((x) => x.includes('같이 자기을(를) 멈춘다') || x.includes('같이 자기를 멈춘다')).length
+  assert.ok(joins <= 2, `옆에 눕기 ${joins}번: ${lines.join(' / ')}`)
+  assert.ok(stops <= 1, `같이 자기 멈춤 ${stops}번`)
+})
