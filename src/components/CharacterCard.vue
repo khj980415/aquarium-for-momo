@@ -36,18 +36,36 @@
           <span class="nums">호감 {{ r.affection }} · 친숙 {{ r.familiarity }}</span>
         </li>
       </ul>
+
+      <h3>받은 선물 <span class="gift-count">{{ gifts.length }} / {{ giftTotal }}</span></h3>
+      <ul v-if="gifts.length" class="gift-shelf">
+        <li v-for="g in gifts" :key="g.id">
+          <button type="button" :class="{ on: giftPick === g.id }" :aria-label="giftCaption(g)" :title="giftCaption(g)"
+                  @click="giftPick = giftPick === g.id ? null : g.id">
+            <GiftIcon :id="g.id" standalone :size="36" />
+          </button>
+        </li>
+      </ul>
+      <p v-if="picked" class="gift-caption">{{ giftCaption(picked) }}</p>
+      <p v-if="!gifts.length" class="gift-empty">아직 받은 선물이 없다.</p>
     </article>
   </div>
 </template>
 
 <script>
 import { CHAR_COLORS } from '../sprites.js'
+import GiftIcon from './GiftIcon.vue'
+import { giftById, GIFT_IDS } from '../stage/gifts.js'
 
 export default {
   name: 'CharacterCard',
+  components: { GiftIcon },
   props: { c: { type: Object, required: true } },
   emits: ['close', 'touch'],
+  data: () => ({ giftPick: null, giftTotal: GIFT_IDS.length }),
   computed: {
+    gifts() { return this.c.giftsGot ?? [] },
+    picked() { return this.gifts.find((g) => g.id === this.giftPick) ?? null },
     color() { return CHAR_COLORS[this.c.id] ?? '#e8e2d8' },
     doing() {
       const c = this.c
@@ -74,6 +92,9 @@ export default {
       if (this.c.outfit) out.push(`직접 지은 옷 ${this.c.outfit}벌째`)
       return out.join(' · ')
     },
+  },
+  methods: {
+    giftCaption(g) { return `${giftById(g.id)?.label ?? g.id} · ${g.fromName}에게서 · ${g.day}일째` },
   },
   mounted() {
     this.$refs.close?.focus()

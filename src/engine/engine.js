@@ -163,6 +163,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       node: def.room, prevNode: def.room, path: [], hopLeft: 0, hopTotal: 0,
       activity: null, history: [], lastTags: [], memories: [], tried: [], obsession: null,
       carrying: null, outfit: 0, progress: {}, flags: {}, cooldowns: {}, bubble: null, listening: false, lastWake: null,
+      giftsGot: [], // 받은 선물 모음 (종류마다 처음 받은 한 번만)
     }
     w.chars[def.id] = c
     w.list.push(c)
@@ -593,6 +594,10 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const seen = talk.witnesses(w, c, t)
     if (outcome === 'fight') talk.recordEpisode(w, 'fight', [c, t], { item: idef.id, label: idef.label, knownBy: seen })
     if (outcome === 'great') talk.recordEpisode(w, 'great', [c, t], { item: idef.id, label: idef.label, knownBy: seen })
+    // 처음 받는 종류만 받은 사람 모음에 남긴다 (같은 선물을 또 받아도 늘지 않는다)
+    if (gift && outcome !== 'fight' && !t.giftsGot.some((g) => g.id === gift.id)) {
+      t.giftsGot.push({ id: gift.id, from: c.id, day: timeInfo(w.time).day })
+    }
     if ((idef.tags ?? []).includes('선물') && outcome !== 'fight') talk.recordEpisode(w, 'gift', [c, t], { item: idef.id, label: idef.label, gift: gift?.id ?? null, knownBy: seen })
     // 조건이 맞는 대화가 있으면 여러 턴으로 주고받고, 없으면 한 줄씩
     const conv = talk.pickConversation(w, c, t, idef, outcome, timeInfo(w.time).slot)
@@ -931,6 +936,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
             return { to: o.id, name: o.short, affection: Math.round(r.affection), familiarity: Math.round(r.familiarity), label: social.relationLabel(r) }
           }),
           outfit: c.outfit, carrying: c.carrying,
+          giftsGot: c.giftsGot.map((g) => ({ ...g, fromName: w.chars[g.from]?.short ?? g.from })),
           bubble: c.bubble ? { ...c.bubble } : null,
           // 쓰다듬기·간식이 지금 안 되는 이유 (되면 null)
           touch: { pet: w.canTouch(c, 'pet'), snack: w.canTouch(c, 'snack'), toy: w.canTouch(c, 'toy'), wake: w.canTouch(c, 'wake') },
@@ -991,7 +997,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     chars: w.list.map((c) => ({
       id: c.id, needs: c.needs, node: c.node, prevNode: c.prevNode, path: c.path, hopLeft: c.hopLeft, hopTotal: c.hopTotal, activity: c.activity,
       history: c.history, lastTags: c.lastTags, memories: c.memories, tried: c.tried, obsession: c.obsession, carrying: c.carrying,
-      outfit: c.outfit, progress: c.progress, flags: c.flags, cooldowns: c.cooldowns, lastWake: c.lastWake,
+      outfit: c.outfit, progress: c.progress, flags: c.flags, cooldowns: c.cooldowns, lastWake: c.lastWake, giftsGot: c.giftsGot,
     })),
   }))
 
@@ -1010,6 +1016,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       if (!c) continue
       const { id, ...rest } = cs
       Object.assign(c, rest)
+      c.giftsGot ??= [] // 선물 모음 전 세이브
       // 걷는 시간이 거리별로 바뀌기 전 세이브: 지금 칸의 전체 시간을 채운다
       if (!c.hopTotal) c.hopTotal = Math.max(c.hopLeft, hopOf(c.node, c.path[0]))
     }

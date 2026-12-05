@@ -23,3 +23,21 @@ test('선물하기 기록에 고른 물건(id)과 이름이 남는다', () => {
     assert.ok(e.text.includes(g.label), e.text)
   }
 })
+
+test('받은 선물은 종류마다 한 번만 모음에 남고, 저장·불러오기에도 유지된다', () => {
+  const w = world().tick(1440 * 30)
+  let total = 0
+  for (const c of w.list) {
+    const ids = c.giftsGot.map((g) => g.id)
+    assert.equal(new Set(ids).size, ids.length, `${c.id}: 중복 ${ids}`)
+    total += ids.length
+  }
+  assert.ok(total > 0, '한 달 동안 누군가는 선물을 받는다')
+  // 같은 종류를 여러 번 받은 기록이 있어도 모음은 하나
+  const s = w.exportState()
+  const w2 = world()
+  w2.importState(JSON.parse(JSON.stringify(s)))
+  for (const c of w.list) assert.deepEqual(w2.chars[c.id].giftsGot, c.giftsGot)
+  const snap = w2.snapshot()
+  assert.ok(snap.chars.some((c) => c.giftsGot.length && c.giftsGot[0].fromName))
+})
