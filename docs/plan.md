@@ -362,12 +362,14 @@ very thick long dark tail, black mage robe, mischievous grin
 
 ## 4단계. 가벼운 개입 (2026-12-06)
 
-캐릭터를 눌러 여는 카드에 **쓰다듬기**·**간식 주기** 버튼. 지켜보기가 중심이라 효과와 횟수는 작게.
+캐릭터를 눌러 여는 카드에 **쓰다듬기**·**간식 주기**·**장난감 주기**·**깨우기** 버튼 (깨어 있으면 앞의 셋, 자는 중이면 쓰다듬기·깨우기). 지켜보기가 중심이라 효과와 횟수는 작게.
 
 ```
 쓰다듬기  즐거움 +8 교류 +5, 같은 사람 30분(게임 시간) 쿨다운. 자는 중엔 효과 절반 + 뒤척임
 간식      배부름 +18 즐거움 +6, 같은 사람 3시간 쿨다운, 집 전체 하루 3번. 자는 중·외출 중엔 안 됨
-대사      petted / petted_asleep / snack_given (초안 lines-draft-7)
+장난감    즐거움 +14 기력 -3, 같은 사람 2시간 쿨다운. 자는 중·외출 중엔 안 됨
+깨우기    자는 중일 때만. 바로 일어나고 교류 +4, 1시간 쿨다운. 억지로 깬 건 기상 통계에서 뺀다
+대사      petted / petted_asleep / snack_given / toy_given / woken (초안 lines-draft-7)
 엔진      w.touch(id, kind), w.canTouch(c, kind) → 안 되는 이유, snapshot chars[].touch
 ```
 

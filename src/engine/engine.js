@@ -17,7 +17,7 @@ export const MAX_CATCHUP_MS = 8 * 60 * 60 * 1000
 const emptyStats = () => ({
   actionMinutes: {}, actionCount: {}, tagMinutes: {}, roomMinutes: {}, awakeHomeMinutes: 0, aloneMinutes: 0, withMinutes: 0,
   sameRoomWith: {}, outings: 0, initiated: {}, received: {}, wakeTimes: [], falls: { alone: 0, withPartner: 0 },
-  lines: { spoken: 0, silent: 0, gesture: 0 }, follows: 0, npcMeets: 0, notesRead: 0, petted: 0, snacks: 0, obsessions: 0, firstReacts: 0, eventReacts: 0, letters: 0,
+  lines: { spoken: 0, silent: 0, gesture: 0 }, follows: 0, npcMeets: 0, notesRead: 0, petted: 0, snacks: 0, toys: 0, woken: 0, obsessions: 0, firstReacts: 0, eventReacts: 0, letters: 0,
   initiatedKinds: {}, outingsBy: {}, sleepJoins: 0, mimics: 0, magicSurprises: 0,
 })
 
@@ -694,7 +694,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (a.kind === 'sleep') {
       c.lastWake = w.time
       const s = w.stats.chars[c.id]
-      if (w.time - a.startTick >= 240) s.wakeTimes.push(timeInfo(w.time).minuteOfDay) // 낮잠은 기상 통계에서 뺀다
+      if (!a.woken && w.time - a.startTick >= 240) s.wakeTimes.push(timeInfo(w.time).minuteOfDay) // 낮잠은 기상 통계에서 뺀다
       w.log({ kind: 'wake', importance: 1, actors: [c.id], key: 'wake', text: '{name}이(가) 일어났다', tokens: { name: c.short } })
       return
     }
@@ -922,28 +922,32 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
           outfit: c.outfit, carrying: c.carrying,
           bubble: c.bubble ? { ...c.bubble } : null,
           // 쓰다듬기·간식이 지금 안 되는 이유 (되면 null)
-          touch: { pet: w.canTouch(c, 'pet'), snack: w.canTouch(c, 'snack') },
+          touch: { pet: w.canTouch(c, 'pet'), snack: w.canTouch(c, 'snack'), toy: w.canTouch(c, 'toy'), wake: w.canTouch(c, 'wake') },
           ...extras,
         }
       }),
     }
   }
 
-  // ─── 가벼운 개입: 쓰다듬기 · 간식 주기 (플레이어 손길) ───
-  w.touches = {} // { 캐릭터: { pet: 마지막 분, snack: 마지막 분 } }
+  // ─── 가벼운 개입: 쓰다듬기 · 간식 주기 · 장난감 주기 · 깨우기 (플레이어 손길) ───
+  w.touches = {} // { 캐릭터: { pet|snack|toy|wake: 마지막 분 } }
   w.snackDay = { day: 0, n: 0 } // 하루 간식 수
   const TOUCH = {
     pet: { cooldown: 30, effects: { 즐거움: 8, 교류: 5 }, lines: 'petted', log: '어디선가 다정한 손길이 {name}을(를) 쓰다듬었다' },
     snack: { cooldown: 180, perDay: 3, effects: { 배부름: 18, 즐거움: 6 }, lines: 'snack_given', log: '{name} 앞에 간식이 놓였다' },
+    toy: { cooldown: 120, effects: { 즐거움: 14, 기력: -3 }, lines: 'toy_given', log: '{name} 앞에 장난감이 굴러왔다' },
+    wake: { cooldown: 60, effects: { 교류: 4 }, lines: 'woken', log: '누군가 {name}을(를) 살살 흔들어 깨웠다' },
   }
+  const BUSY = { pet: '방금 쓰다듬었다', snack: '방금 간식을 먹었다', toy: '방금 장난감을 받았다', wake: '방금 깨웠다' }
   /** 지금 해도 되는지. 안 되면 이유(한국어) */
   w.canTouch = (c, kind) => {
     const t = TOUCH[kind]
     if (!t) return '알 수 없는 개입'
     if (!w.isHome(c)) return '밖에 나가 있다'
-    if (kind === 'snack' && w.isAsleep(c)) return '자는 중이다'
+    if ((kind === 'snack' || kind === 'toy') && w.isAsleep(c)) return '자는 중이다'
+    if (kind === 'wake' && !w.isAsleep(c)) return '깨어 있다'
     const last = w.touches[c.id]?.[kind]
-    if (last != null && w.time - last < t.cooldown) return kind === 'pet' ? '방금 쓰다듬었다' : '방금 간식을 먹었다'
+    if (last != null && w.time - last < t.cooldown) return BUSY[kind]
     if (t.perDay && w.snackDay.day === timeInfo(w.time).day && w.snackDay.n >= t.perDay) return `오늘 간식은 ${t.perDay}번까지`
     return null
   }
@@ -957,10 +961,14 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     ;(w.touches[c.id] ??= {})[kind] = w.time
     const day = timeInfo(w.time).day
     if (kind === 'snack') w.snackDay = w.snackDay.day === day ? { day, n: w.snackDay.n + 1 } : { day, n: 1 }
-    const asleep = w.isAsleep(c)
+    const asleep = kind !== 'wake' && w.isAsleep(c)
     addNeeds(c, t.effects, asleep ? 0.5 : 1)
-    w.stat(c, kind === 'pet' ? 'petted' : 'snacks')
+    w.stat(c, { pet: 'petted', snack: 'snacks', toy: 'toys', wake: 'woken' }[kind])
     w.log({ kind: 'touch', importance: 2, actors: [c.id], text: t.log, tokens: { name: c.short } })
+    if (kind === 'wake') {
+      c.activity.woken = true // 억지로 깬 건 기상 통계에서 뺀다
+      finish(c)
+    }
     const speech = w.say(c, asleep ? 'petted_asleep' : t.lines, {}, 1)
     return { ok: true, speech }
   }

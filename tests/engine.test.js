@@ -179,6 +179,27 @@ test('쓰다듬기·간식: 기분이 오르고, 쿨다운·하루 간식 수·�
   assert.deepEqual(w2.touches, w.touches)
 })
 
+test('장난감 주기·깨우기: 장난감은 깨어 있을 때만, 깨우기는 잘 때만', () => {
+  const w = world().tick(60 * 4)
+  const c = w.list.find((x) => w.isHome(x) && !w.isAsleep(x))
+  assert.equal(w.touch(c.id, 'wake').reason, '깨어 있다')
+  const before = c.needs.즐거움
+  assert.ok(w.touch(c.id, 'toy').ok)
+  assert.ok(c.needs.즐거움 > before || before >= 99)
+  assert.equal(w.touch(c.id, 'toy').reason, '방금 장난감을 받았다')
+  // 새벽 3시: 자는 사람을 깨운다
+  const n = world().tick(60 * 20)
+  const s = n.list.find((x) => n.isAsleep(x))
+  assert.ok(s, '새벽엔 누군가 자고 있다')
+  assert.equal(n.touch(s.id, 'toy').reason, '자는 중이다')
+  const wakes = n.stats.chars[s.id].wakeTimes.length
+  assert.ok(n.touch(s.id, 'wake').ok)
+  assert.ok(!n.isAsleep(s), '깨우면 바로 일어난다')
+  assert.equal(n.stats.chars[s.id].wakeTimes.length, wakes, '억지로 깬 건 기상 통계에 안 들어간다')
+  assert.equal(n.stats.chars[s.id].woken, 1)
+  n.tick(60 * 3) // 깨워도 엔진은 계속 돈다
+})
+
 test('테이→키체 상호작용에서 투닥거림이 나오지 않는다', () => {
   const w = world().tick(1440 * 7)
   assert.equal(w.stats.chars.tei.initiated.khice?.fight ?? 0, 0)

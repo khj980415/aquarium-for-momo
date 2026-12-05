@@ -14,8 +14,7 @@
       <p v-if="extras" class="extras">{{ extras }}</p>
 
       <div class="touch" role="group" aria-label="손 내밀기">
-        <button type="button" :disabled="!!c.touch?.pet" :title="c.touch?.pet ?? ''" @click="$emit('touch', 'pet')">쓰다듬기</button>
-        <button type="button" :disabled="!!c.touch?.snack" :title="c.touch?.snack ?? ''" @click="$emit('touch', 'snack')">간식 주기</button>
+        <button v-for="b in buttons" :key="b.kind" type="button" :disabled="!!b.why" :title="b.why ?? ''" @click="$emit('touch', b.kind)">{{ b.label }}</button>
         <span v-if="note" class="touch-note">{{ note }}</span>
       </div>
 
@@ -58,11 +57,17 @@ export default {
       if (c.activity.phase === 'walk') return `${c.activity.label} — 가는 중`
       return `지금: ${c.activity.label}`
     },
-    // 둘 다 안 될 때만 이유를 한 줄로 (밖·자는 중·쿨다운)
-    note() {
+    // 자는 중이면 쓰다듬기·깨우기, 깨어 있으면 쓰다듬기·간식·장난감
+    buttons() {
       const t = this.c.touch ?? {}
-      if (t.pet && t.snack) return t.pet === t.snack ? t.pet : `${t.pet} · ${t.snack}`
-      return t.snack && !t.pet ? t.snack : ''
+      const kinds = this.c.asleep ? [['pet', '쓰다듬기'], ['wake', '깨우기']] : [['pet', '쓰다듬기'], ['snack', '간식 주기'], ['toy', '장난감 주기']]
+      return kinds.map(([kind, label]) => ({ kind, label, why: t[kind] ?? null }))
+    },
+    // 보이는 버튼이 모두 막혔을 때만 이유를 한 줄로 (밖·쿨다운)
+    note() {
+      const b = this.buttons
+      if (!b.every((x) => x.why)) return ''
+      return [...new Set(b.map((x) => x.why))].join(' · ')
     },
     extras() {
       const out = []
