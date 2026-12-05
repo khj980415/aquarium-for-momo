@@ -315,28 +315,35 @@ button { font: inherit; color: inherit; }
 
 /* ── 모바일: 기록은 아래에서 끌어올리는 시트 ── */
 @media (max-width: 760px) {
-  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 64px; grid-template-areas: 'top' 'stage' '.'; }
-  .topbar { gap: 8px 12px; h1 { font-size: 22px; } }
+  // 접힌 시트 높이 (아이폰 홈 막대 자리만큼 더). 무대는 이 위에서 끝난다
+  .app {
+    --sheet-h: calc(64px + env(safe-area-inset-bottom, 0px));
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) var(--sheet-h); grid-template-areas: 'top' 'stage' '.';
+  }
+  .topbar { gap: 8px 12px; padding-top: max(12px, env(safe-area-inset-top, 0px)); h1 { font-size: 22px; } }
   .clock .hhmm { font-size: 20px; }
   .speed { margin-left: 0; button { min-width: 44px; padding: 0 10px; } }
   .panel {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; height: 64px;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; height: var(--sheet-h); padding-bottom: env(safe-area-inset-bottom, 0px);
     border-left: 0; border-top: 1px solid $line; border-radius: 16px 16px 0 0;
     transition: height 0.3s ease; box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
   }
   .panel.open { height: 62%; }
+  .panel.dragging { transition: none; }
   .panel:not(.open) .tabs, .panel:not(.open) .log, .panel:not(.open) .diary { display: none; }
   .sheet-handle {
-    display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; min-height: 56px; padding: 8px 16px; border: 0; background: transparent; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; min-height: 56px; padding: 8px 16px; border: 0; background: transparent; cursor: grab;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; flex: none;
     .grip { width: 40px; height: 4px; border-radius: 2px; background: $ink-dim; }
     .peek { max-width: 100%; font-size: 14px; color: $ink-dim; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   }
   .stage-wrap { display: block; overflow-x: auto; overflow-y: hidden; padding: 4px 0 8px; scrollbar-width: thin; }
-  .stage-wrap .stage { height: 100%; width: auto; aspect-ratio: 1000 / 790; max-height: none; min-height: 360px; margin: 0; }
-  .outside-note { position: sticky; left: 12px; bottom: auto; display: inline-block; margin: 6px 12px 0; }
-  .place-tabs { position: sticky; left: 0; top: 0; margin: 9px 11px 0; button { min-height: 30px; padding: 0 9px 3px; font-size: 13px; } }
-  .paused-note { position: fixed; top: auto; bottom: 90px; right: 12px; }
-  .build-note { position: fixed; right: 10px; bottom: 68px; font-size: 10px; }
+  // 장소 탭 줄(40px + 위 여백 9px)을 뺀 만큼만 무대가 차지한다 → 집 아래쪽이 시트에 가리지 않는다
+  .stage-wrap .stage { height: calc(100% - 49px); width: auto; aspect-ratio: 1000 / 790; max-height: none; min-height: 300px; margin: 0; }
+  .outside-note { position: fixed; left: 12px; bottom: calc(var(--sheet-h) + 10px); z-index: 3; display: inline-block; margin: 0; max-width: calc(100% - 24px); font-size: 13px; }
+  .place-tabs { position: sticky; left: 0; top: 0; margin: 9px 11px 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; button { flex: none; min-height: 30px; padding: 0 9px 3px; font-size: 13px; } }
+  .paused-note { position: fixed; top: auto; bottom: calc(var(--sheet-h) + 26px); right: 12px; }
+  .build-note { position: fixed; right: 10px; bottom: calc(var(--sheet-h) + 4px); font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .panel, .bar span { transition: none; }
@@ -437,5 +444,5 @@ button { font: inherit; color: inherit; }
   .sheet-handle .grip { border-radius: 0; height: 4px; box-shadow: 0 2px 0 var(--px-line); }
   .place-tabs { width: max-content; max-width: calc(100% - 24px); margin: 9px 12px 0; left: 12px; }
   .paused-note { top: auto; right: 12px; }
-  .outside-note { bottom: auto; left: 12px; }
+  .outside-note { left: 12px; bottom: calc(var(--sheet-h) + 10px); }
 }
