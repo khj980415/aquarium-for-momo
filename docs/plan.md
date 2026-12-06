@@ -389,7 +389,7 @@ public/deco/*.png       PixelLab create_image_pro (style = hall.png): 트리(빈
 - 비 오는 날: 회의실 보드게임, 홀 담요 요새. 겨울 눈·흐린 날: 코코아. 눈 오는 날: 창밖 눈 구경.
 - 사건 조건 키: `season`, `holiday`(christmas / xmasDay), `snowGround`, `decor`, `needsDecor`. 반응할 때 감정: `react.emote`.
 - 봄(3~5월): 식탁 벚꽃 꽃병(장식), 대청소, 벚꽃 구경 / 하늘에 꽃잎.
-- 여름(6~8월): 홀 창가 풍경(장식, 살랑), 수박, 찜통더위, 반딧불이(저녁) / 저녁·밤 맑으면 집 양옆에 반딧불이.
+- 여름(6~8월): 홀 창가 풍경(장식, 살랑), 수박, 찜통더위, 반딧불이(저녁) / 저녁·밤 맑으면 집 양옆에 반딧불이. 홀 벽난로는 꺼 둔다 (deco/fireplace-cold.png: PixelLab inpaint 로 불 자리만 바꾼 조각, 원본 art/summer-refs/).
 - 가을(9~11월): 창고 수확 바구니(장식), 군고구마, 낙엽 쓸기 / 하늘에 낙엽. 10월 24~31일 핼러윈: 집 왼쪽 밖 호박 등불.
 - 계절 장식은 그 계절(행사)이 끝나면 치운다 (season.js DECOR_KEEP).
 - 테스트는 `createWorld({ today: null })` 로 달력 없이 돈다 (달이 바뀌어도 결과가 같게). 계절 테스트는 `tests/season.test.js`.
