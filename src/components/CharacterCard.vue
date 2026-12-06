@@ -54,7 +54,7 @@
 </template>
 
 <script>
-import { CHAR_COLORS, portraitPath } from '../sprites.js'
+import { CARD_COLORS, CHAR_COLORS, portraitPath } from '../sprites.js'
 import GiftIcon from './GiftIcon.vue'
 import { giftById, GIFT_IDS } from '../stage/gifts.js'
 
@@ -67,7 +67,7 @@ export default {
   computed: {
     gifts() { return this.c.giftsGot ?? [] },
     picked() { return this.gifts.find((g) => g.id === this.giftPick) ?? null },
-    color() { return CHAR_COLORS[this.c.id] ?? '#e8e2d8' },
+    color() { return CARD_COLORS[this.c.id] ?? CHAR_COLORS[this.c.id] ?? '#e8e2d8' },
     portrait() { return this.portraitBroken ? null : portraitPath(this.c.id) },
     doing() {
       const c = this.c

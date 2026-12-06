@@ -32,3 +32,11 @@ export const CHAR_COLORS = {
   thancred: '#e0457b',
   momo: '#9b6bff',
 }
+
+// 정보창(CharacterCard) 전용 포인트 색. 무대 이름표 색(CHAR_COLORS)과 따로 둔다.
+export const CARD_COLORS = {
+  khice: '#8CADAA',
+  tei: '#DE8238',
+  thancred: '#C7C3BE',
+  momo: '#343633',
+}
