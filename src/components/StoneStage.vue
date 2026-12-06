@@ -22,6 +22,8 @@
       <filter v-if="exteriorTint" id="ext-tint" color-interpolation-filters="sRGB">
         <feColorMatrix type="matrix" :values="exteriorTint" />
       </filter>
+      <!-- 하늘(지붕 위·집 양옆)만: 계절 입자가 집 안으로 안 들어가게 -->
+      <clipPath id="sky-clip"><polygon :points="skyClip" /></clipPath>
       <clipPath id="attic-clip"><polygon :points="atticPoints" /></clipPath>
       <clipPath id="house"><rect x="40" y="70" width="920" height="530" /><polygon :points="atticPoints" /></clipPath>
     </defs>
@@ -39,6 +41,13 @@
       <rect x="0" :y="GROUND_Y" :width="STAGE.w" :height="STAGE.top + STAGE.h - GROUND_Y" fill="#261914" />
       <image :href="'bg/house/ground.png'" x="0" :y="GROUND_Y - 8" width="500" height="189" preserveAspectRatio="none" class="pixel" />
       <image :href="'bg/house/ground.png'" x="-1000" :y="GROUND_Y - 8" width="500" height="189" preserveAspectRatio="none" class="pixel" transform="scale(-1,1)" />
+      <!-- 쌓인 눈 · 눈사람 (겨울) -->
+      <g v-if="decor.snow" class="snow-cover">
+        <rect v-for="(r, i) in groundSnowRects" :key="`gs${i}`" :x="r.x" :y="r.y" :width="r.w" :height="r.h" :fill="r.shade ? '#d5deeb' : '#f4f7fb'" />
+      </g>
+      <image v-if="decor.snowman" v-bind="decor.snowman === 'done' ? DECO.snowman : DECO.snowmanBuilding"
+             :href="decor.snowman === 'done' ? 'deco/snowman.png' : 'deco/snowman-building.png'" class="pixel" />
+      <image v-if="decor.pumpkin" v-bind="DECO.pumpkin" :href="'deco/pumpkin.png'" class="pixel" />
     </g>
     <template v-else>
       <rect x="0" :y="GROUND_Y" :width="STAGE.w" :height="STAGE.top + STAGE.h - GROUND_Y" fill="#2b2622" />
@@ -51,6 +60,14 @@
       <!-- 그림 속 지붕 아랫단(213px)이 처마(74)에, 오른쪽 끝(488px)이 꼭대기(500)에 오게 1:1 로 놓는다 -->
       <image :href="'bg/house/roof.png'" x="12" y="-139" width="500" height="224" class="pixel" />
       <image :href="'bg/house/roof.png'" x="-988" y="-139" width="500" height="224" class="pixel" transform="scale(-1,1)" />
+      <g v-if="decor.snow" class="snow-cover">
+        <rect v-for="(r, i) in roofSnowRects" :key="`rs${i}`" :x="r.x" :y="r.y" :width="r.w" :height="r.h" :fill="r.shade ? '#d5deeb' : '#f4f7fb'" />
+      </g>
+    </g>
+    <!-- 계절 입자: 봄 꽃잎 · 가을 낙엽 · 여름 반딧불이 -->
+    <g v-if="particles.length" class="season-fx" clip-path="url(#sky-clip)" :class="{ calm: reducedMotion }">
+      <rect v-for="(f, i) in particles" :key="`sp${i}`" :class="f.kind" :x="f.x" :y="f.y" :width="f.w" :height="f.h" :fill="f.color"
+            :style="{ animationDelay: `${f.delay.toFixed(2)}s`, animationDuration: `${f.dur.toFixed(2)}s` }" />
     </g>
     <template v-else>
       <polygon :points="`20,74 500,${ROOF_PEAK} 980,74`" :fill="pal.roof" />
@@ -176,6 +193,17 @@
       </template>
     </g>
 
+    <!-- 크리스마스 장식: 트리(꾸미는 중이면 빈 나무) · 선물 · 현관 화환 -->
+    <g v-if="decor.tree">
+      <image :href="decor.tree === 'done' ? 'deco/tree.png' : 'deco/tree-bare.png'" :x="DECO.tree.x" :y="DECO.tree.y" :width="DECO.tree.w" :height="DECO.tree.h" class="pixel" />
+      <image v-if="decor.tree === 'done'" :href="'deco/wreath.png'" :x="DECO.wreath.x" :y="DECO.wreath.y" :width="DECO.wreath.w" :height="DECO.wreath.h" class="pixel" />
+    </g>
+    <image v-if="decor.presents" :href="'deco/presents.png'" :x="DECO.presents.x" :y="DECO.presents.y" :width="DECO.presents.w" :height="DECO.presents.h" class="pixel" />
+    <!-- 계절 장식: 봄 꽃병 · 여름 풍경 · 가을 수확 바구니 -->
+    <image v-if="decor.flowers" v-bind="DECO.flowers" :href="'deco/flowers.png'" class="pixel" />
+    <image v-if="decor.windchime" v-bind="DECO.windchime" :href="'deco/windchime.png'" class="pixel chime" :class="{ calm: reducedMotion }" />
+    <image v-if="decor.harvest" v-bind="DECO.harvest" :href="'deco/harvest.png'" class="pixel" />
+
     <!-- 시간대 빛 (집 안) -->
     <rect x="40" y="70" width="920" height="350" :fill="timeOverlay" class="overlay" />
     <polygon :points="atticPoints" :fill="timeOverlay" class="overlay" />
@@ -188,6 +216,16 @@
           <line :x1="r.x + r.w / 2" :y1="r.y" :x2="r.x + r.w / 2" :y2="r.y + 18" stroke="#2a2724" stroke-width="2" />
           <circle :cx="r.x + r.w / 2" :cy="r.y + 22" r="6" :fill="litRooms.has(id) ? '#ffd28a' : '#5a5550'" />
         </template>
+      </g>
+    </g>
+
+    <!-- 반짝이는 전구 (밤에도 밝게: 시간대 빛 위에 그린다) -->
+    <g v-if="decor.tree === 'done'" class="twinkle" :class="{ calm: reducedMotion }">
+      <image :href="'deco/tree-lights-a.png'" :x="DECO.tree.x" :y="DECO.tree.y" :width="DECO.tree.w" :height="DECO.tree.h" class="pixel blink-a" />
+      <image :href="'deco/tree-lights-b.png'" :x="DECO.tree.x" :y="DECO.tree.y" :width="DECO.tree.w" :height="DECO.tree.h" class="pixel blink-b" />
+      <g v-for="(b, i) in roofLightDots" :key="`rl${i}`" :class="b.group ? 'blink-b' : 'blink-a'">
+        <circle v-if="dark" :cx="b.x + 2" :cy="b.y + 2" r="6" :fill="b.color" opacity="0.3" />
+        <rect :x="b.x" :y="b.y" width="4" height="4" :fill="b.color" />
       </g>
     </g>
 
@@ -257,6 +295,7 @@ import GiftIcon from './GiftIcon.vue'
 import EmoteIcon from './EmoteIcon.vue'
 import emoteMixin from './emoteMixin.js'
 import { gaitOf } from '../stage/emotes.js'
+import { roofSnow, groundSnow, roofLights, seasonParticles, skyClipPoints, DECOR_SPRITES } from '../stage/seasons.js'
 
 const GIFT_BUBBLE_H = 32
 import { CHAR_COLORS, spriteFor } from '../sprites.js'
@@ -322,11 +361,20 @@ export default {
   },
   emits: ['select'],
   data() {
-    return { STAGE, STAIR, GROUND_Y, ROOMS, DECOR_WINDOWS, ROOF_PEAK, ATTIC_TOP, GIFT_BUBBLE_H }
+    return { STAGE, STAIR, GROUND_Y, ROOMS, DECOR_WINDOWS, ROOF_PEAK, ATTIC_TOP, GIFT_BUBBLE_H, DECO: DECOR_SPRITES }
   },
   computed: {
     time() { return this.snapshot.time },
     pixelRooms() { return PIXEL_ROOMS },
+    // 계절 장식 (예전 세이브·스냅샷엔 없을 수 있다)
+    decor() { return this.snapshot.decor ?? {} },
+    snowAmount() { return Math.min(1, ((this.decor.snowAmount ?? 0) - 60) / 240) },
+    roofSnowRects() { return roofSnow(this.snowAmount) },
+    groundSnowRects() { return groundSnow(this.snowAmount) },
+    roofLightDots() { return roofLights() },
+    dark() { return this.time.slot === '밤' || this.time.slot === '저녁' },
+    skyClip() { return skyClipPoints() },
+    particles() { return seasonParticles(this.snapshot.season?.name, this.time.slot, this.time.weather) },
     exteriorTint() {
       const m = EXT_TINT[this.time.slot]
       if (!m) return null
@@ -509,12 +557,29 @@ export default {
 @keyframes breathe { 0%, 100% { transform: translateY(var(--sink, 0px)); } 50% { transform: translateY(calc(var(--sink, 0px) - var(--amp, 1.5px))); } }
 @keyframes hop { 0%, 72%, 100% { transform: translateY(0); } 78% { transform: translateY(-3px); } 84% { transform: translateY(-5px); } 90% { transform: translateY(-2px); } }
 @keyframes sway { 0%, 100% { transform: translate(0, var(--sink, 0px)); } 25% { transform: translate(-1px, var(--sink, 0px)); } 50% { transform: translate(0, calc(var(--sink, 0px) + 1px)); } 75% { transform: translate(1px, var(--sink, 0px)); } }
+/* 계절 입자 */
+.season-fx .petal, .season-fx .leaf { animation: petal-fall 9s linear infinite; }
+.season-fx .leaf { animation-name: leaf-fall; }
+.season-fx .firefly { animation: firefly 4s ease-in-out infinite; }
+.season-fx.calm rect { animation: none; }
+@keyframes petal-fall { from { transform: translate(0, -40px) rotate(0deg); } 50% { transform: translate(18px, 20px) rotate(90deg); } to { transform: translate(6px, 80px) rotate(180deg); opacity: 0; } }
+@keyframes leaf-fall { from { transform: translate(0, -40px); } 33% { transform: translate(-14px, 10px); } 66% { transform: translate(12px, 45px); } to { transform: translate(-4px, 90px); opacity: 0; } }
+@keyframes firefly { 0%, 100% { opacity: 0.15; transform: translate(0, 0); } 50% { opacity: 1; transform: translate(4px, -6px); } }
+/* 풍경: 살랑살랑 */
+.chime { animation: chime 3s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 0; }
+.chime.calm { animation: none; }
+@keyframes chime { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+/* 전구: 두 무리가 번갈아 켜진다 */
+.twinkle .blink-a { animation: twinkle 1.6s steps(1) infinite; }
+.twinkle .blink-b { animation: twinkle 1.6s steps(1) infinite; animation-delay: -0.8s; }
+.twinkle.calm .blink-a, .twinkle.calm .blink-b { animation: none; }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
 @keyframes flicker { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.86); } }
 @keyframes fall { from { transform: translateY(-30px); } to { transform: translateY(40px); } }
 @keyframes drift { from { transform: translate(0, -20px); } to { transform: translate(8px, 30px); } }
 .calm .breathe, .calm .eyes, .calm .breathe.gait-bounce, .calm .breathe.gait-sway { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .breathe, .breathe.gait-bounce, .breathe.gait-sway, .eyes, .flame, .weather line, .weather circle { animation: none; }
+  .breathe, .breathe.gait-bounce, .breathe.gait-sway, .eyes, .flame, .weather line, .weather circle, .twinkle .blink-a, .twinkle .blink-b, .season-fx rect, .chime { animation: none; }
 }
 </style>

@@ -32,19 +32,21 @@ export function hourInRange(hour, [a, b]) {
   return a <= b ? hour >= a && hour <= b : hour >= a || hour <= b
 }
 
-function pickWeather(rng, prev) {
-  const options = WEATHERS.filter((w) => w !== prev)
-  return rng.weighted(options, (w) => WEATHER_WEIGHTS[w])
+/** weights: 계절별 비율 (season.js SEASON_WEATHER). 없으면 기본값. 비율 0 인 날씨는 안 나온다 */
+function pickWeather(rng, prev, weights) {
+  const wt = weights ?? WEATHER_WEIGHTS
+  const options = WEATHERS.filter((w) => w !== prev && (wt[w] ?? 0) > 0)
+  return rng.weighted(options, (w) => wt[w])
 }
 
-export function initWeather(rng, abs) {
-  return { current: pickWeather(rng, null), nextChange: abs + rng.int(480, 960) }
+export function initWeather(rng, abs, weights) {
+  return { current: pickWeather(rng, null, weights), nextChange: abs + rng.int(480, 960) }
 }
 
 /** 하루 1~2회 바뀌도록 12~24시간 간격. 바뀌었으면 true */
-export function stepWeather(weather, rng, abs) {
+export function stepWeather(weather, rng, abs, weights) {
   if (abs < weather.nextChange) return false
-  weather.current = pickWeather(rng, weather.current)
+  weather.current = pickWeather(rng, weather.current, weights)
   weather.nextChange = abs + rng.int(720, 1440)
   return true
 }

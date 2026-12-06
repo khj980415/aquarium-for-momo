@@ -3,7 +3,7 @@
     { "id": "attic", "label": "다락방 (모모)", "floor": 3, "objects": ["bed_small", "easel", "window_round"] },
     { "id": "room_couple", "label": "키체·테이 방", "floor": 2, "objects": ["bed_double", "sewing_table", "wash_basin"] },
     { "id": "room_thancred", "label": "산크레드 방", "floor": 2, "objects": ["bed", "desk"] },
-    { "id": "hall", "label": "중앙 홀", "floor": 1, "objects": ["sofa", "fireplace", "window"] },
+    { "id": "hall", "label": "중앙 홀", "floor": 1, "objects": ["sofa", "fireplace", "window", "tree"] },
     { "id": "meeting", "label": "회의실", "floor": 1, "objects": ["map_table", "desk"] },
     { "id": "kitchen", "label": "부엌", "floor": 1, "objects": ["stove", "dining_table"] },
     { "id": "storage", "label": "창고", "floor": 0, "objects": ["crates", "weapon_rack"] },

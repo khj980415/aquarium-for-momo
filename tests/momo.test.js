@@ -38,7 +38,7 @@ test('흉내 내기: 같은 방 사람이 말하면 모모가 따라 한다', ()
   const momo = d.characters.characters.find((c) => c.id === 'momo')
   momo.quirks.find((q) => q.id === 'mimic').params.chance = 1
   d.lines.chat_start = { khice: ['안녕'] }
-  const w = createWorld({ data: d, seed: 'mimic', startTime: 12 * 60 })
+  const w = createWorld({ today: null, data: d, seed: 'mimic', startTime: 12 * 60 })
   const k = w.chars.khice, m = w.chars.momo
   for (const c of [k, m]) { w.cancel(c, true); c.path = []; c.node = 'hall' }
   w.say(k, 'chat_start', {}, 1)
@@ -69,7 +69,7 @@ test('검증기: 별명 대상이 없는 캐릭터면 오류', () => {
 
 test('테이가 자러 가면 집에 있는 키체는 무조건 같이 눕고, 같이 자는 동안은 낙상이 없다', () => {
   for (const seed of ['a', 'b', 'c']) {
-    const w = createWorld({ data: data(), seed })
+    const w = createWorld({ today: null, data: data(), seed })
     const k = w.chars.khice, t = w.chars.tei
     let prevT = w.isAsleep(t)
     for (let i = 0; i < 1440 * 5; i++) {
@@ -85,7 +85,7 @@ test('테이가 자러 가면 집에 있는 키체는 무조건 같이 눕고, �
 test('키체가 자러 갈 때 테이도 졸리면 무조건 같이 눕는다', () => {
   const d = clone(data())
   d.interactions.find((i) => i.id === 'sleep_together').joinChance.tei = 0 // 확률로는 절대 안 따라오게
-  const w = createWorld({ data: d, seed: 'sleepy', startTime: 22 * 60 + 30 })
+  const w = createWorld({ today: null, data: d, seed: 'sleepy', startTime: 22 * 60 + 30 })
   const k = w.chars.khice, t = w.chars.tei
   for (const c of [k, t]) { w.cancel(c, true); c.path = []; c.node = 'hall' }
   t.needs.기력 = 20 // 테이도 졸림
@@ -106,14 +106,14 @@ test('걷는 시간이 생기기 전 세이브도 이동 중 상태를 이어서
   }
   const old = clone(s)
   for (const c of old.chars) delete c.hopTotal
-  const w2 = createWorld({ data: data(), seed: REF_SEED })
+  const w2 = createWorld({ today: null, data: data(), seed: REF_SEED })
   w2.importState(old)
   for (const c of w2.snapshot().chars) if (c.moving) assert.ok(c.moving.progress >= 0 && c.moving.progress < 1, `${c.id} ${c.moving.progress}`)
   w2.tick(60)
 })
 
 test('키체가 급한 욕구(배고픔 등)가 있으면 테이 옆에 눕기와 멈추기를 매 분 반복하지 않는다', () => {
-  const w = createWorld({ data: data(), seed: 'loop', startTime: 4 * 60 + 30 })
+  const w = createWorld({ today: null, data: data(), seed: 'loop', startTime: 4 * 60 + 30 })
   const k = w.chars.khice, t = w.chars.tei
   for (const c of [k, t]) { w.cancel(c, true); c.path = []; c.node = 'hall' }
   t.node = t.def.room

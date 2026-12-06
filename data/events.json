@@ -25,6 +25,101 @@
       "id": "stray_cat", "label": "길고양이", "weight": 1, "time": ["낮", "저녁"], "place": "entrance", "object": "door",
       "react": { "traits": { "다정함": 0.6, "호기심": 0.4 }, "max": 2, "effects": { "즐거움": 12 }, "duration": [10, 20] },
       "log": "[사건] 출입구에 길고양이가 찾아왔다", "lines": "event_stray_cat"
+    },
+    {
+      "id": "xmas_tree", "label": "크리스마스 트리 꾸미기", "weight": 6, "holiday": "christmas", "decor": "tree", "time": ["아침", "낮", "저녁"], "place": "hall", "object": "tree",
+      "react": {"traits": {"다정함": 0.5, "호기심": 0.5}, "max": 4, "effects": {"즐거움": 15, "교류": 6}, "duration": [20, 35], "emote": "sparkle"},
+      "log": "[사건] 홀 구석에 커다란 전나무가 들어왔다. 크리스마스 준비다!", "lines": "event_xmas_tree"
+    },
+    {
+      "id": "xmas_presents", "label": "트리 밑 선물", "weight": 20, "holiday": "xmasDay", "needsDecor": "tree", "decor": "presents", "time": ["아침"], "place": "hall", "object": "tree",
+      "react": {"traits": {"호기심": 0.6, "장난기": 0.4}, "max": 4, "effects": {"즐거움": 20}, "duration": [10, 20], "emote": "heart"},
+      "log": "[사건] 아침에 일어나 보니 트리 밑에 선물 상자가 놓여 있다", "lines": "event_xmas_presents"
+    },
+    {
+      "id": "snowman", "label": "눈사람 만들기", "weight": 4, "snowGround": true, "decor": "snowman", "time": ["아침", "낮"], "place": "entrance", "object": "door",
+      "react": {"traits": {"장난기": 0.6, "활력": 0.4}, "max": 3, "effects": {"즐거움": 16, "기력": -4}, "duration": [20, 40], "emote": "note"},
+      "log": "[사건] 현관 앞에 눈이 수북하다. 눈사람 만들기 딱 좋은 날!", "lines": "event_snowman"
+    },
+    {
+      "id": "snowball_fight", "label": "눈싸움", "weight": 2, "snowGround": true, "time": ["낮"], "place": "entrance", "object": "door",
+      "react": {"traits": {"장난기": 0.8, "활력": 0.2}, "max": 4, "effects": {"즐거움": 14, "기력": -6}, "duration": [10, 20], "emote": "exclaim"},
+      "log": "[사건] 현관 밖에서 눈뭉치가 날아다닌다", "lines": "event_snowball_fight"
+    },
+    {
+      "id": "snow_window", "label": "창밖 눈 구경", "weight": 2, "weather": ["눈"], "place": "hall", "object": "window",
+      "react": {"traits": {"호기심": 0.7, "다정함": 0.3}, "max": 2, "effects": {"즐거움": 6}, "duration": [5, 12], "emote": "sparkle"},
+      "log": "[사건] 홀 창밖으로 함박눈이 펑펑 내린다", "lines": "event_snow_window"
+    },
+    {
+      "id": "hot_cocoa", "label": "코코아 끓이기", "weight": 2, "season": ["겨울"], "weather": ["눈", "흐림"], "time": ["낮", "저녁"], "place": "kitchen", "object": "stove",
+      "react": {"traits": {"다정함": 0.7, "사교성": 0.3}, "max": 3, "effects": {"배부름": 8, "즐거움": 10}, "duration": [10, 20], "emote": "heart"},
+      "log": "[사건] 부엌에서 달콤한 코코아 냄새가 난다", "lines": "event_hot_cocoa"
+    },
+    {
+      "id": "rainy_boardgame", "label": "비 오는 날 보드게임", "weight": 3, "weather": ["비"], "time": ["낮", "저녁"], "place": "meeting", "object": "map_table",
+      "react": {"traits": {"사교성": 0.7, "장난기": 0.3}, "max": 4, "effects": {"즐거움": 14, "교류": 10}, "duration": [20, 40], "emote": "note"},
+      "log": "[사건] 비 때문에 못 나가니 회의실 탁자에 보드게임판이 펼쳐졌다", "lines": "event_rainy_boardgame"
+    },
+    {
+      "id": "rainy_fort", "label": "담요 요새", "weight": 2, "weather": ["비"], "time": ["낮", "저녁"], "place": "hall", "object": "sofa",
+      "react": {"traits": {"장난기": 0.6, "다정함": 0.4}, "max": 3, "effects": {"즐거움": 12, "교류": 6}, "duration": [15, 30], "emote": "heart"},
+      "log": "[사건] 홀 소파에 담요랑 쿠션으로 요새가 생겼다", "lines": "event_rainy_fort"
+    },
+    {
+      "id": "spring_flowers", "label": "벚꽃 가지 꽂기", "weight": 5, "season": ["봄"], "decor": "flowers", "time": ["아침", "낮"], "place": "kitchen", "object": "dining_table",
+      "react": {"traits": {"다정함": 0.6, "호기심": 0.4}, "max": 2, "effects": {"즐거움": 10}, "duration": [8, 15], "emote": "sparkle"},
+      "log": "[사건] 누가 벚꽃 가지를 꺾어 왔다. 식탁 꽃병에 꽂아 두자", "lines": "event_spring_flowers"
+    },
+    {
+      "id": "spring_cleaning", "label": "봄맞이 대청소", "weight": 2, "season": ["봄"], "weather": ["맑음"], "time": ["아침", "낮"], "place": "hall",
+      "react": {"traits": {"성실함": 0.8, "다정함": 0.2}, "max": 4, "effects": {"즐거움": 4, "기력": -6, "교류": 6}, "duration": [20, 40], "tags": ["일"], "emote": "sweat"},
+      "log": "[사건] 창문을 활짝 열고 봄맞이 대청소를 시작한다", "lines": "event_spring_cleaning"
+    },
+    {
+      "id": "blossom_window", "label": "벚꽃 구경", "weight": 2, "season": ["봄"], "weather": ["맑음", "흐림"], "time": ["낮", "저녁"], "place": "hall", "object": "window",
+      "react": {"traits": {"호기심": 0.5, "다정함": 0.5}, "max": 3, "effects": {"즐거움": 8}, "duration": [5, 12], "emote": "heart"},
+      "log": "[사건] 창밖으로 벚꽃잎이 흩날린다", "lines": "event_blossom_window"
+    },
+    {
+      "id": "summer_windchime", "label": "풍경 달기", "weight": 5, "season": ["여름"], "decor": "windchime", "time": ["아침", "낮"], "place": "hall", "object": "window",
+      "react": {"traits": {"호기심": 0.6, "다정함": 0.4}, "max": 2, "effects": {"즐거움": 8}, "duration": [5, 12], "emote": "note"},
+      "log": "[사건] 홀 창가에 유리 풍경을 달았다. 바람이 불면 딸랑", "lines": "event_summer_windchime"
+    },
+    {
+      "id": "watermelon", "label": "수박 쪼개기", "weight": 3, "season": ["여름"], "weather": ["맑음", "흐림"], "time": ["낮"], "place": "kitchen", "object": "dining_table",
+      "react": {"traits": {"사교성": 0.5, "장난기": 0.5}, "max": 4, "effects": {"배부름": 12, "즐거움": 12}, "duration": [10, 20], "emote": "sparkle"},
+      "log": "[사건] 시원하게 식힌 수박을 식탁에서 쪼갰다", "lines": "event_watermelon"
+    },
+    {
+      "id": "heat_wave", "label": "찜통더위", "weight": 2, "season": ["여름"], "weather": ["맑음"], "time": ["낮"], "place": "hall", "object": "sofa",
+      "react": {"traits": {"예민함": 0.6, "활력": 0.4}, "max": 3, "effects": {"기력": -4, "즐거움": -2}, "duration": [10, 20], "emote": "sweat"},
+      "log": "[사건] 푹푹 찌는 한낮. 다들 홀 바닥에 늘어진다", "lines": "event_heat_wave"
+    },
+    {
+      "id": "fireflies", "label": "반딧불이", "weight": 2, "season": ["여름"], "weather": ["맑음"], "time": ["저녁"], "place": "entrance", "object": "door",
+      "react": {"traits": {"호기심": 0.7, "다정함": 0.3}, "max": 3, "effects": {"즐거움": 12}, "duration": [8, 15], "emote": "sparkle"},
+      "log": "[사건] 해 진 뒤 현관 밖에 반딧불이가 반짝인다", "lines": "event_fireflies"
+    },
+    {
+      "id": "harvest_basket", "label": "가을 수확", "weight": 5, "season": ["가을"], "decor": "harvest", "time": ["아침", "낮"], "place": "storage", "object": "crates",
+      "react": {"traits": {"성실함": 0.5, "다정함": 0.5}, "max": 3, "effects": {"즐거움": 10, "교류": 4}, "duration": [10, 20], "emote": "note"},
+      "log": "[사건] 사과·고구마·호박을 한 바구니 가득 받아 와 창고에 들였다", "lines": "event_harvest_basket"
+    },
+    {
+      "id": "sweet_potato", "label": "군고구마", "weight": 3, "season": ["가을"], "weather": ["맑음", "흐림"], "time": ["저녁"], "place": "hall", "object": "fireplace",
+      "react": {"traits": {"다정함": 0.5, "사교성": 0.5}, "max": 4, "effects": {"배부름": 10, "즐거움": 10}, "duration": [10, 20], "emote": "heart"},
+      "log": "[사건] 벽난로에 고구마를 묻었다. 고소한 냄새가 퍼진다", "lines": "event_sweet_potato"
+    },
+    {
+      "id": "sweep_leaves", "label": "낙엽 쓸기", "weight": 2, "season": ["가을"], "weather": ["맑음", "흐림"], "time": ["아침", "낮"], "place": "entrance", "object": "door",
+      "react": {"traits": {"성실함": 0.7, "장난기": 0.3}, "max": 2, "effects": {"즐거움": 4, "기력": -4}, "duration": [10, 20], "tags": ["일"], "emote": "dots"},
+      "log": "[사건] 현관 앞에 낙엽이 수북이 쌓였다", "lines": "event_sweep_leaves"
+    },
+    {
+      "id": "halloween", "label": "핼러윈 호박 등불", "weight": 8, "holiday": "halloween", "decor": "pumpkin", "time": ["낮", "저녁"], "place": "entrance", "object": "door",
+      "react": {"traits": {"장난기": 0.7, "호기심": 0.3}, "max": 4, "effects": {"즐거움": 14}, "duration": [10, 20], "emote": "exclaim"},
+      "log": "[사건] 핼러윈이다! 호박을 파서 현관에 등불을 놓는다", "lines": "event_halloween"
     }
   ]
 }

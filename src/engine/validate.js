@@ -2,6 +2,8 @@
 // validateData(data) → { errors: string[], warnings: string[] }
 import { NEEDS, TRAITS, MOODS } from './needs.js'
 import { SLOTS, WEATHERS } from './clock.js'
+import { SEASONS, HOLIDAYS, DECOR_KINDS } from './season.js'
+import { EMOTE_KINDS } from './emotes.js'
 import { QUIRK_IDS } from './quirks/index.js'
 import { eventList } from './events.js'
 import { collectLineKeys } from './lineKeys.js'
@@ -21,8 +23,8 @@ const KEYS = {
   recall: ['kind', 'involves', 'knownBy', 'item', 'only', 'ordered', 'withinMinutes'],
   interaction: ['id', 'label', 'duration', 'base', 'effects', 'traits', 'tags', 'pair', 'pairMode', 'lines', 'log', 'icon', 'place', 'object',
     'time', 'requires', 'consumesCarrying', 'weight', 'cooldown', 'sleep', 'outside', 'fixedOutcome', 'replaces', 'triggerOnly', 'note', 'listenerEffects', 'forceAccept', 'joinChance', 'spot', 'targetJosa'],
-  event: ['id', 'label', 'weight', 'time', 'weather', 'place', 'object', 'react', 'lines', 'log', 'icon'],
-  react: ['traits', 'max', 'effects', 'duration', 'tags', 'lines'],
+  event: ['id', 'label', 'weight', 'time', 'weather', 'place', 'object', 'react', 'lines', 'log', 'icon', 'season', 'holiday', 'snowGround', 'decor', 'needsDecor'],
+  react: ['traits', 'max', 'effects', 'duration', 'tags', 'lines', 'emote'],
   room: ['id', 'label', 'floor', 'objects'],
   spot: ['id', 'label', 'default', 'note'],
   npc: ['id', 'name', 'short', 'spots', 'chance', 'look', 'note'],
@@ -307,6 +309,10 @@ export function validateData(data) {
     checkKeys(e, KEYS.event, where)
     checkSlots(e.time, `${where}.time`)
     for (const wv of e.weather ?? []) if (!WEATHERS.includes(wv)) err(`${where}.weather: 없는 날씨 "${wv}"`)
+    for (const sv of e.season ?? []) if (!SEASONS.includes(sv)) err(`${where}.season: 없는 계절 "${sv}"`)
+    if (e.holiday && !HOLIDAYS.includes(e.holiday)) err(`${where}.holiday: 없는 행사 "${e.holiday}" (${HOLIDAYS.join(', ')})`)
+    for (const k of ['decor', 'needsDecor']) if (e[k] && !DECOR_KINDS.includes(e[k])) err(`${where}.${k}: 없는 장식 "${e[k]}" (${DECOR_KINDS.join(', ')})`)
+    if (e.react?.emote && !EMOTE_KINDS.includes(e.react.emote)) err(`${where}.react.emote: 없는 감정 "${e.react.emote}"`)
     if (e.place && !rooms.has(e.place)) err(`${where}: 장소 "${e.place}"이(가) places.json 에 없습니다`)
     if (e.place && e.object && !roomHasObject(e.place, e.object)) err(`${where}: "${e.place}"에 오브젝트 "${e.object}"이(가) 없습니다`)
     if (e.weight != null) checkNum(e.weight, 0, 100, `${where}.weight`)

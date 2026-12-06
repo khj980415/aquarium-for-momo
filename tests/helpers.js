@@ -5,5 +5,5 @@ import { createWorld } from '../src/engine/engine.js'
 // 여러 턴 대화가 들어오며 난수 흐름이 바뀌어 c 로 옮김. 24개 시드로 비교해 보니 기준 미달 비율은 대화 전후가 같다 (전 7건, 후 7건)
 export const REF_SEED = 'c'
 export const data = () => loadData()
-export const world = (opts = {}) => createWorld({ data: loadData(), seed: REF_SEED, ...opts })
+export const world = (opts = {}) => createWorld({ today: null, data: loadData(), seed: REF_SEED, ...opts })
 export const clone = (o) => JSON.parse(JSON.stringify(o))

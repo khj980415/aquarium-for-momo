@@ -15,8 +15,8 @@ test('같은 시드 → 같은 로그', () => {
 })
 
 test('다른 시드 → 다른 로그', () => {
-  const a = createWorld({ data: data(), seed: 'a' }).tick(1440)
-  const b = createWorld({ data: data(), seed: 'b' }).tick(1440)
+  const a = createWorld({ today: null, data: data(), seed: 'a' }).tick(1440)
+  const b = createWorld({ today: null, data: data(), seed: 'b' }).tick(1440)
   assert.notDeepEqual(a.logs.map((e) => e.text), b.logs.map((e) => e.text))
 })
 
@@ -213,7 +213,7 @@ test('1단계 완료 기준 (시드 고정 7일)', () => {
 
 test('사 온 음식을 든 채로 잠들지 않는다', () => {
   for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
-    const w = createWorld({ data: data(), seed })
+    const w = createWorld({ today: null, data: data(), seed })
     let carried = 0
     for (let i = 0; i < 1440 * 5; i++) {
       w.tick(1)

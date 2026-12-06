@@ -150,6 +150,44 @@
 | `event_roof_leak_react` | 사건 반응: 비 새는 곳 | ☑ 키체 · ☐ 테이 · ☑ 산크레드 · ☑ 모모 |
 | `event_stray_cat` | 사건 알림: 길고양이 | ☑ 공통(default) |
 | `event_stray_cat_react` | 사건 반응: 길고양이 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_xmas_tree` | 사건 알림: 크리스마스 트리 꾸미기 | ☑ 공통(default) |
+| `event_xmas_tree_react` | 사건 반응: 크리스마스 트리 꾸미기 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_xmas_presents` | 사건 알림: 트리 밑 선물 | ☑ 공통(default) |
+| `event_xmas_presents_react` | 사건 반응: 트리 밑 선물 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_snowman` | 사건 알림: 눈사람 만들기 | ☑ 공통(default) |
+| `event_snowman_react` | 사건 반응: 눈사람 만들기 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_snowball_fight` | 사건 알림: 눈싸움 | ☑ 공통(default) |
+| `event_snowball_fight_react` | 사건 반응: 눈싸움 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_snow_window` | 사건 알림: 창밖 눈 구경 | ☑ 공통(default) |
+| `event_snow_window_react` | 사건 반응: 창밖 눈 구경 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_hot_cocoa` | 사건 알림: 코코아 끓이기 | ☑ 공통(default) |
+| `event_hot_cocoa_react` | 사건 반응: 코코아 끓이기 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_rainy_boardgame` | 사건 알림: 비 오는 날 보드게임 | ☑ 공통(default) |
+| `event_rainy_boardgame_react` | 사건 반응: 비 오는 날 보드게임 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_rainy_fort` | 사건 알림: 담요 요새 | ☑ 공통(default) |
+| `event_rainy_fort_react` | 사건 반응: 담요 요새 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_spring_flowers` | 사건 알림: 벚꽃 가지 꽂기 | ☑ 공통(default) |
+| `event_spring_flowers_react` | 사건 반응: 벚꽃 가지 꽂기 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_spring_cleaning` | 사건 알림: 봄맞이 대청소 | ☑ 공통(default) |
+| `event_spring_cleaning_react` | 사건 반응: 봄맞이 대청소 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_blossom_window` | 사건 알림: 벚꽃 구경 | ☑ 공통(default) |
+| `event_blossom_window_react` | 사건 반응: 벚꽃 구경 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_summer_windchime` | 사건 알림: 풍경 달기 | ☑ 공통(default) |
+| `event_summer_windchime_react` | 사건 반응: 풍경 달기 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_watermelon` | 사건 알림: 수박 쪼개기 | ☑ 공통(default) |
+| `event_watermelon_react` | 사건 반응: 수박 쪼개기 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_heat_wave` | 사건 알림: 찜통더위 | ☑ 공통(default) |
+| `event_heat_wave_react` | 사건 반응: 찜통더위 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_fireflies` | 사건 알림: 반딧불이 | ☑ 공통(default) |
+| `event_fireflies_react` | 사건 반응: 반딧불이 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_harvest_basket` | 사건 알림: 가을 수확 | ☑ 공통(default) |
+| `event_harvest_basket_react` | 사건 반응: 가을 수확 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_sweet_potato` | 사건 알림: 군고구마 | ☑ 공통(default) |
+| `event_sweet_potato_react` | 사건 반응: 군고구마 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_sweep_leaves` | 사건 알림: 낙엽 쓸기 | ☑ 공통(default) |
+| `event_sweep_leaves_react` | 사건 반응: 낙엽 쓸기 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_halloween` | 사건 알림: 핼러윈 호박 등불 | ☑ 공통(default) |
+| `event_halloween_react` | 사건 반응: 핼러윈 호박 등불 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
 | `fall_off_bed` | 침대에서 떨어짐 | ☑ 키체 |
 | `witness_fall_partner_there` | 낙상 보러 왔는데 짝꿍이 옆에 있음 | ☑ 산크레드 · ☑ 모모 |
 | `burst_laugh` | 웃음 터짐 | ☑ 키체 |
@@ -224,6 +262,21 @@
 | `conv_rainy_day_2` | 대화 "비 오는 날" 2번째 (받는 쪽) | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
 | `conv_late_night_1` | 대화 "늦은 밤" 1번째 (꺼내는 쪽) | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
 | `conv_late_night_2` | 대화 "늦은 밤" 2번째 (받는 쪽) | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `npc_tataru` | 바깥에서 타타루 만남 (타타루의 말, {target}=만난 사람) | ☑ tataru |
+| `npc_lyse` | 바깥에서 리세 만남 (리세의 말, {target}=만난 사람) | ☑ lyse |
+| `npc_krile` | 바깥에서 쿠루루 만남 (쿠루루의 말, {target}=만난 사람) | ☑ krile |
+| `npc_yshtola` | 바깥에서 야슈톨라 만남 (야슈톨라의 말, {target}=만난 사람) | ☑ yshtola |
+| `npc_erenville` | 바깥에서 에렌빌 만남 (에렌빌의 말, {target}=만난 사람) | ☑ erenville |
+| `npc_urianger` | 바깥에서 위리앙제 만남 (위리앙제의 말, {target}=만난 사람) | ☑ urianger |
+| `npc_graha` | 바깥에서 그라하 만남 (그라하의 말, {target}=만난 사람) | ☑ graha |
+| `npc_estinien` | 바깥에서 에스티니앙 만남 (에스티니앙의 말, {target}=만난 사람) | ☑ estinien |
+| `npc_meet_reply` | 바깥 인물에게 대꾸 ({target}=인물 이름) | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `note_read` | 혈맹 쪽지를 읽고 ({target}=보낸 사람) | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `petted` | 플레이어가 쓰다듬음 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `petted_asleep` | 자는 중에 쓰다듬음 | ☑ 공통(default) |
+| `snack_given` | 플레이어가 간식을 줌 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `toy_given` | 플레이어가 장난감을 줌 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `woken` | 플레이어가 자는 걸 깨움 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
 | `return_default` | 외출 귀가 (기본) | ☑ 키체 · ☐ 테이 · ☑ 산크레드 · ☑ 모모 |
 | `thought_신남` | 캐릭터 카드 속마음: 신남 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
 | `thought_평온` | 캐릭터 카드 속마음: 평온 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
