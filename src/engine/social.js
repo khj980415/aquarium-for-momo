@@ -1,5 +1,6 @@
 // 상호작용 판정, 관계·기억 갱신.
 import { TRAITS, clamp, moodOf } from './needs.js'
+import { OUTCOME_EMOTE } from './emotes.js'
 
 export const DEFAULT_RELATION = { affection: 10, familiarity: 20 }
 export const MEMORY_MINUTES = 180
@@ -133,6 +134,7 @@ export function applyOutcome(w, a, b, idef, outcome) {
     r.familiarity = clamp(r.familiarity + (base.친숙도 ?? 1), 0, 100)
     r.lastMet = w.time
     addMemory(w, x, outcome, y.id, MEMORY_VALUE[outcome])
+    w.emote?.(x, OUTCOME_EMOTE[outcome])
   }
   return dAff
 }
@@ -140,6 +142,8 @@ export function applyOutcome(w, a, b, idef, outcome) {
 export function applyRefusal(w, initiator, target) {
   addMemory(w, initiator, 'refused', target.id, MEMORY_VALUE.refused)
   addMemory(w, target, 'refuser', initiator.id, MEMORY_VALUE.refuser)
+  w.emote?.(initiator, 'gloom')
+  w.emote?.(target, 'dots')
   const r = rel(w, initiator, target)
   r.affection = clamp(r.affection - 1, -100, 100)
   r.lastMet = w.time

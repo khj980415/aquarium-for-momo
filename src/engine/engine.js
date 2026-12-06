@@ -2,6 +2,7 @@
 import { createRng } from './rng.js'
 import { timeInfo, initWeather, stepWeather, MIN_PER_DAY } from './clock.js'
 import { NEEDS, baseDecay, addNeeds, moodOf, clamp } from './needs.js'
+import { EMOTE_KINDS, EMOTE_MINUTES, TOUCH_EMOTE, walkMinutesFor } from './emotes.js'
 import { buildGraph, buildHopMinutes, findPath, HOP_MINUTES, OUTSIDE, ENTRANCE } from './movement.js'
 import { chooseNext, isNightFor, restoredNeeds, resolveDest, OVERWORK_ENERGY } from './brain.js'
 import * as social from './social.js'
@@ -96,6 +97,13 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     c.activity?.phase === 'do' && (c.activity.tags ?? []).includes('일') && c.needs.기력 < OVERWORK_ENERGY
   w.addNeeds = (c, eff, scale) => addNeeds(c, eff, scale)
   w.addMemory = (c, kind, withId, value) => social.addMemory(w, c, kind, withId, value)
+  /** 머리 위에 감정 아이콘을 잠깐 띄운다. kind: EMOTE_KINDS 중 하나. → 띄웠으면 true */
+  w.emote = (who, kind, opts = {}) => {
+    const c = typeof who === 'string' ? w.chars[who] : who
+    if (!c || !EMOTE_KINDS.includes(kind)) return false
+    c.emote = { kind, from: w.time, until: w.time + (opts.minutes ?? EMOTE_MINUTES) }
+    return true
+  }
   w.episodes = []
   w.talks = []
   w.talkCooldowns = {}
@@ -163,7 +171,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       needs: { 기력: 70 + rng.int(0, 25), 배부름: 55 + rng.int(0, 30), 즐거움: 55 + rng.int(0, 30), 교류: 55 + rng.int(0, 30) },
       node: def.room, prevNode: def.room, path: [], hopLeft: 0, hopTotal: 0,
       activity: null, history: [], lastTags: [], memories: [], tried: [], obsession: null,
-      carrying: null, outfit: 0, progress: {}, flags: {}, cooldowns: {}, bubble: null, listening: false, lastWake: null,
+      carrying: null, outfit: 0, progress: {}, flags: {}, cooldowns: {}, bubble: null, emote: null, listening: false, lastWake: null,
       giftsGot: [], // 받은 선물 모음 (종류마다 처음 받은 한 번만)
     }
     w.chars[def.id] = c
@@ -177,7 +185,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   // 한 칸 걷는 시간: 화면 거리에 맞춰 연결마다 다르다 (places.json links 세 번째 값)
   const hopOf = (a, b) => (b ? w.hopMinutes.get(`${a}>${b}`) ?? HOP_MINUTES : HOP_MINUTES)
   function startHop(c) {
-    c.hopTotal = hopOf(c.node, c.path[0])
+    // 기분에 따라 걸음이 빨라지거나 느려진다 (신나면 총총, 졸리면 느릿느릿)
+    c.hopTotal = c.path.length ? walkMinutesFor(hopOf(c.node, c.path[0]), moodOf(c, w.time).label) : hopOf(c.node, c.path[0])
     c.hopLeft = c.hopTotal
   }
 
@@ -961,6 +970,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
           giftsGot: c.giftsGot.map((g) => ({ ...g, fromName: w.chars[g.from]?.short ?? g.from })),
           wearing: wearingFor(c.id, c.giftsGot, timeInfo(w.time).day),
           bubble: c.bubble ? { ...c.bubble } : null,
+          // 머리 위 감정 아이콘 (w.emote 로 띄운 것, 끝나면 null)
+          emote: c.emote && c.emote.until > w.time ? { ...c.emote } : null,
           // 쓰다듬기·간식이 지금 안 되는 이유 (되면 null)
           touch: { pet: w.canTouch(c, 'pet'), snack: w.canTouch(c, 'snack'), toy: w.canTouch(c, 'toy'), wake: w.canTouch(c, 'wake') },
           ...extras,
@@ -1010,6 +1021,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       finish(c)
     }
     const speech = w.say(c, asleep ? 'petted_asleep' : t.lines, {}, 1)
+    if (!asleep) w.emote(c, kind === 'wake' && moodOf(c, w.time).label === '언짢음' ? 'anger' : TOUCH_EMOTE[kind])
     return { ok: true, speech }
   }
 
