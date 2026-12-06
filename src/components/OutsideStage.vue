@@ -103,6 +103,10 @@
       </g>
     </template>
 
+    <!-- 감정 아이콘 (온천 물보다 위) -->
+    <g v-for="c in actors.filter((a) => a.emote)" :key="`em-${c.id}`" :transform="`translate(${c.x + 16},${c.y - 56}) scale(${uiScale})`" class="no-pointer">
+      <EmoteIcon :key="c.emote.key" :kind="c.emote.kind" :calm="reducedMotion" />
+    </g>
     <!-- 이름표 -->
     <g v-for="c in actors" :key="`tag-${c.id}`" :transform="`translate(${c.x},${c.y + 22 * uiScale}) scale(${uiScale})`" class="no-pointer">
       <PixelBubble :w="c.tagW" :h="20" :lines="[c.short]" variant="tag" :tail-on="false" transform="translate(0,8)" />
@@ -125,6 +129,8 @@ import { spriteFor, CHAR_COLORS } from '../sprites.js'
 import { accessoryRuns } from '../stage/accessories.js'
 import { placeBubbles } from '../stage/overlap.js'
 import PixelBubble, { bubbleSize } from './PixelBubble.vue'
+import EmoteIcon from './EmoteIcon.vue'
+import emoteMixin from './emoteMixin.js'
 
 const W = 1000
 const H = 560
@@ -166,7 +172,8 @@ const seeded = (n, f) => Array.from({ length: n }, (_, i) => f(i, ((Math.sin(i *
 
 export default {
   name: 'OutsideStage',
-  components: { PixelBubble },
+  components: { PixelBubble, EmoteIcon },
+  mixins: [emoteMixin],
   props: {
     spot: { type: Object, required: true }, // { id, label }
     snapshot: { type: Object, required: true },
@@ -216,6 +223,7 @@ export default {
           x, y: this.groundY, inWater: spa,
           sprite: spriteFor(c.id, 'stand', 0), acc: accessoryRuns(c.id, 'stand', 0, c.wearing), color: CHAR_COLORS[c.id] ?? '#ccc',
           tagW: 18 + c.short.length * 13,
+          emote: this.emoteFor(c),
         }
       })
     },

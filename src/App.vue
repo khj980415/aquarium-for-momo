@@ -53,6 +53,7 @@ import data from '../data/index.js'
 import { createWorld } from './engine/engine.js'
 import { computeTargets } from './stage/positions.js'
 import { spreadOffsets } from './stage/overlap.js'
+import { gaitOf } from './stage/emotes.js'
 import { frameRoute, pointOnRoute, routeLength, remainingRoute, destOf, WALK_PX_PER_MIN } from './stage/routes.js'
 import { loadSave, writeSave, clearSave, exportSave, parseSave, storeSave } from './game/save.js'
 import { loadSettings, writeSettings, BUBBLE_PRESETS } from './game/settings.js'
@@ -256,6 +257,9 @@ export default {
       }
       if (alpha == null) alpha = this.speed > 0 ? Math.min(1, this.acc / TICK_MS) : 1
       this.walkFrame = Math.floor(ts / 260) % 2
+      // 기분에 따라 발 바꾸는 빠르기가 다르다 (신나면 총총, 졸리면 느릿느릿)
+      const moodBy = {}
+      for (const c of this.snapshot?.chars ?? []) moodBy[c.id] = c.mood
       const pos = {}
       for (const id of Object.keys(this.cur)) {
         const a = this.prev[id] ?? this.cur[id]
@@ -280,7 +284,7 @@ export default {
           baseY,
           pose,
           facing: Math.abs(dx) > 0.2 ? Math.sign(dx) : old?.facing ?? b.facing,
-          frame: pose === 'walk' ? this.walkFrame : 0,
+          frame: pose === 'walk' ? Math.floor(ts / gaitOf(moodBy[id]).stepMs) % 2 : 0,
         }
       }
       this.spread(pos, dt)

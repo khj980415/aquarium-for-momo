@@ -4,6 +4,7 @@ import { edgeRoute, pointOnRoute, frameRoute, FLIGHTS, walkMinutes } from '../sr
 import { computeTargets } from '../src/stage/positions.js'
 import { STAIR } from '../src/stage/layout.js'
 import { data, world } from './helpers.js'
+import { walkMinutesFor } from '../src/engine/emotes.js'
 
 const FLOORS = [60, 240, 420, 600]
 const inStair = (p) => p.x >= STAIR.x && p.x <= STAIR.x + STAIR.w
@@ -64,17 +65,19 @@ test('걷는 시간: 긴 연결일수록 오래 걸리고, 엔진도 그만큼 �
   let checked = 0
   for (let i = 0; i < 3000 && checked < 15; i++) {
     w.tick(1)
-    const m = w.snapshot().chars.find((x) => x.id === 'khice').moving
+    const k = w.snapshot().chars.find((x) => x.id === 'khice')
+    const m = k.moving
     if (!m) { cur = null; continue }
     if (cur && (cur.from !== m.from || cur.to !== m.to)) {
       // 멈추지 않고 다음 칸으로 넘어간 순간: 앞 칸에 걸린 시간 = 그 연결의 걷는 시간
       if (m.from === cur.to && m.progress === 0 && cur.fromStart) {
-        assert.equal(w.time - cur.start, walkMinutes(cur.from, cur.to), `${cur.from}→${cur.to}`)
+        // 기분에 따라 걸음이 빨라지거나 느려진다 (engine/emotes.js MOOD_WALK_MUL)
+        assert.equal(w.time - cur.start, walkMinutesFor(walkMinutes(cur.from, cur.to), cur.mood), `${cur.from}→${cur.to} (${cur.mood})`)
         checked++
       }
       cur = null
     }
-    if (!cur) cur = { from: m.from, to: m.to, start: w.time, fromStart: m.progress === 0 }
+    if (!cur) cur = { from: m.from, to: m.to, start: w.time, fromStart: m.progress === 0, mood: k.mood }
   }
   assert.ok(checked >= 3, `확인한 칸 ${checked}개`)
 })

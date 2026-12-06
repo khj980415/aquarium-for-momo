@@ -198,7 +198,8 @@
        @click="$emit('select', c.id)" @keydown.enter.prevent="$emit('select', c.id)" @keydown.space.prevent="$emit('select', c.id)">
       <rect class="hit" x="-30" :y="-c.h - 34" width="60" :height="c.h + 54" fill="transparent" />
       <ellipse cx="0" cy="1" :rx="c.pose === 'lie' ? 28 : 16" ry="4" fill="#000" opacity="0.28" />
-      <g :class="c.pose === 'walk' ? `step${c.frame}` : 'breathe'" :style="{ animationDuration: c.breath }">
+      <!-- 몸짓: 기분에 따라 걸음 높이·숨쉬기 빠르기·처짐이 다르다 (stage/emotes.js MOOD_GAIT) -->
+      <g :class="c.pose === 'walk' ? `step${c.frame}` : ['breathe', c.gaitClass]" :style="c.bodyStyle">
         <g v-if="c.sprite" :transform="c.facing < 0 && (c.pose === 'walk' || c.pose === 'lie') ? 'scale(-1,1)' : ''">
           <image :href="c.sprite" style="image-rendering: pixelated" :x="-32" :y="-96" width="64" height="96" />
           <!-- 받은 악세사리 (그림 칸 1칸 = 1) -->
@@ -218,6 +219,10 @@
             <rect :x="c.frame ? 3 : 4" y="-4" width="6" height="5" rx="2" :fill="c.color" />
           </template>
         </template>
+      </g>
+      <!-- 감정 아이콘: 머리 오른쪽 위 -->
+      <g v-if="c.emote" :transform="`translate(${c.pose === 'lie' ? 34 : 16},${-c.h + 2}) scale(${uiScale})`">
+        <EmoteIcon :key="c.emote.key" :kind="c.emote.kind" :calm="reducedMotion" />
       </g>
       <!-- 이름표 -->
       <g v-if="nameTags === 'always' || c.id === selectedId" :transform="`translate(0,${(c.pose === 'lie' ? 16 : 18) * uiScale}) scale(${uiScale})`">
@@ -249,6 +254,9 @@ import { ICON_TEXT } from '../stage/icons.js'
 import { placeBubbles } from '../stage/overlap.js'
 import PixelBubble, { bubbleSize } from './PixelBubble.vue'
 import GiftIcon from './GiftIcon.vue'
+import EmoteIcon from './EmoteIcon.vue'
+import emoteMixin from './emoteMixin.js'
+import { gaitOf } from '../stage/emotes.js'
 
 const GIFT_BUBBLE_H = 32
 import { CHAR_COLORS, spriteFor } from '../sprites.js'
@@ -300,7 +308,8 @@ function wrap(text, max = 16) {
 
 export default {
   name: 'StoneStage',
-  components: { PixelBubble, GiftIcon },
+  components: { PixelBubble, GiftIcon, EmoteIcon },
+  mixins: [emoteMixin],
   props: {
     snapshot: { type: Object, required: true },
     positions: { type: Object, required: true },
@@ -411,7 +420,8 @@ export default {
           const a = c.activity
           const showIcon = a && a.phase !== 'walk' && !c.moving
           const gift = !c.asleep && showIcon && a.gift ? a.gift : null
-          const icon = c.asleep ? 'Zz' : gift ? null : showIcon ? ICON_TEXT[a.icon] ?? null : null
+          // 잠은 글자 풍선 대신 픽셀 감정 아이콘(zzz)으로 띄운다
+          const icon = c.asleep || gift ? null : showIcon ? ICON_TEXT[a.icon] ?? null : null
           const b = this.bubbleBy[c.id]
           let bubble = null
           if (b) {
@@ -421,6 +431,13 @@ export default {
             bubble = { lines, w, h, style: b.style }
           }
           const fidget = c.idleMotionMul ?? 1
+          const gait = gaitOf(c.mood)
+          const breath = `${((3.2 / fidget) * gait.breath).toFixed(2)}s`
+          const sink = pose === 'lie' ? 0 : gait.sink
+          const bodyStyle = pose === 'walk'
+            ? { transform: `translateY(${(p.frame ? -gait.hop : 0) + sink}px)` }
+            : { animationDuration: gait.bounce || gait.sway ? null : breath, '--amp': `${gait.amp}px`, '--sink': `${sink}px` }
+          const gaitClass = pose === 'lie' ? null : gait.bounce ? 'gait-bounce' : gait.sway ? 'gait-sway' : null
           return {
             id: c.id, short: c.short, pose, x: p.x, y: p.y, frame: p.frame ?? 0, facing,
             box, h, eye, color: CHAR_COLORS[c.id] ?? '#e8e2d8',
@@ -430,7 +447,8 @@ export default {
             icon, gift, iconW: gift ? 36 : icon ? Math.max(28, [...icon].length * 14 + 16) : 0,
             tagW: c.short.length * 14 + 18,
             bubble,
-            breath: `${(3.2 / fidget).toFixed(2)}s`,
+            breath, bodyStyle, gaitClass,
+            emote: this.emoteFor(c),
           }
         })
     },
@@ -481,18 +499,22 @@ export default {
 .actor:focus-visible rect[rx='9'] { stroke: #ffd28a; stroke-width: 2; }
 .speech, .icon-bubble { pointer-events: none; }
 .breathe { animation: breathe 3.2s ease-in-out infinite; }
-.step1 { transform: translateY(-2px); }
+/* 신나면 가끔 콩 뛰고, 졸리면 느릿느릿 좌우로 흔들린다 */
+.breathe.gait-bounce { animation: hop 2.2s steps(1) infinite; }
+.breathe.gait-sway { animation: sway 4.8s steps(1) infinite; }
 .eyes { animation: blink 5.3s infinite; transform-box: fill-box; transform-origin: center; }
 .flame { animation: flicker 1.4s ease-in-out infinite; transform-origin: 0 0; }
 .weather line { stroke: #cfd8e3; stroke-opacity: 0.55; stroke-width: 1.4; animation: fall 0.9s linear infinite; }
 .weather circle { fill: #fff; opacity: 0.8; animation: drift 4s linear infinite; }
-@keyframes breathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes breathe { 0%, 100% { transform: translateY(var(--sink, 0px)); } 50% { transform: translateY(calc(var(--sink, 0px) - var(--amp, 1.5px))); } }
+@keyframes hop { 0%, 72%, 100% { transform: translateY(0); } 78% { transform: translateY(-3px); } 84% { transform: translateY(-5px); } 90% { transform: translateY(-2px); } }
+@keyframes sway { 0%, 100% { transform: translate(0, var(--sink, 0px)); } 25% { transform: translate(-1px, var(--sink, 0px)); } 50% { transform: translate(0, calc(var(--sink, 0px) + 1px)); } 75% { transform: translate(1px, var(--sink, 0px)); } }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
 @keyframes flicker { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.86); } }
 @keyframes fall { from { transform: translateY(-30px); } to { transform: translateY(40px); } }
 @keyframes drift { from { transform: translate(0, -20px); } to { transform: translate(8px, 30px); } }
-.calm .breathe, .calm .eyes { animation: none; }
+.calm .breathe, .calm .eyes, .calm .breathe.gait-bounce, .calm .breathe.gait-sway { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .breathe, .eyes, .flame, .weather line, .weather circle { animation: none; }
+  .breathe, .breathe.gait-bounce, .breathe.gait-sway, .eyes, .flame, .weather line, .weather circle { animation: none; }
 }
 </style>
