@@ -891,8 +891,12 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     snow_cover: '밖에 눈이 소복이 쌓였다',
     snow_gone: '쌓였던 눈이 다 녹았다',
     snowman_melt: '현관 앞 눈사람이 녹아 버렸다',
-    tree_down: '크리스마스 트리를 정리했다',
+    tree_gone: '크리스마스 트리를 정리했다',
     presents_gone: '트리 밑 선물 상자를 치웠다',
+    pumpkin_gone: '현관 호박 등불을 치웠다',
+    flowers_gone: '시든 벚꽃 가지를 꽃병에서 뺐다',
+    windchime_gone: '창가 풍경을 떼어 넣어 두었다',
+    harvest_gone: '수확 바구니를 비웠다',
   }
   function decorChanged(kind) {
     w.log({ kind: 'season', importance: kind === 'snowman_melt' || kind === 'snow_cover' ? 2 : 1, actors: [], key: `season_${kind}`, text: DECOR_LOG[kind] })
@@ -960,7 +964,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const info = timeInfo(w.time)
     return {
       time: { ...info, weather: w.weather.current },
-      season: { name: w.cal.season, christmas: w.cal.christmas, xmasDay: w.cal.xmasDay },
+      season: { name: w.cal.season, christmas: w.cal.christmas, xmasDay: w.cal.xmasDay, halloween: w.cal.halloween },
       decor: decorView(w.decor),
       outside: w.list.filter((c) => c.node === OUTSIDE).map((c) => c.id),
       spots: SPOTS.map((sp) => ({ id: sp.id, label: sp.label })),

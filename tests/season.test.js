@@ -99,3 +99,33 @@ test('달력 없이(today: null) 돌리면 계절 행사가 안 일어난다', (
   w.tick(1440 * 5)
   for (const id of ['xmas_tree', 'xmas_presents', 'hot_cocoa']) assert.equal(w.stats.events[id] ?? 0, 0, id)
 })
+
+test('계절 장식은 그 계절이 끝나면 치운다 (봄 꽃병, 핼러윈 호박)', () => {
+  const d = emptyDecor()
+  d.flowers = { at: 0, by: [], ready: true }
+  d.pumpkin = { at: 0, by: [], ready: true }
+  const out1 = stepDecor(d, '맑음', calendarInfo(new Date(2026, 3, 10)), 1)
+  assert.ok(d.flowers, '봄에는 그대로')
+  assert.ok(out1.some((x) => x.kind === 'pumpkin_gone'), '핼러윈이 아니면 호박은 치움')
+  stepDecor(d, '맑음', calendarInfo(new Date(2026, 5, 1)), 2)
+  assert.equal(d.flowers, null)
+})
+
+test('핼러윈은 10월 24~31일', () => {
+  assert.equal(calendarInfo(new Date(2026, 9, 23)).halloween, false)
+  assert.equal(calendarInfo(new Date(2026, 9, 31)).halloween, true)
+})
+
+test('계절마다 그 계절 사건만 일어날 수 있다', () => {
+  const data = loadData()
+  const pool = (date) => {
+    const w = createWorld({ data, seed: 's', today: () => date })
+    return w.eventList.filter((e) => e.season || e.holiday).filter((e) => eventAllowed(e, w.cal, w.decor)).map((e) => e.id)
+  }
+  assert.ok(pool(new Date(2026, 3, 5)).includes('spring_flowers'))
+  assert.ok(!pool(new Date(2026, 3, 5)).includes('watermelon'))
+  assert.ok(pool(new Date(2026, 6, 5)).includes('watermelon'))
+  assert.ok(pool(new Date(2026, 9, 5)).includes('harvest_basket'))
+  assert.ok(!pool(new Date(2026, 9, 5)).includes('halloween'))
+  assert.ok(pool(new Date(2026, 9, 30)).includes('halloween'))
+})

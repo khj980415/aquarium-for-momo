@@ -166,6 +166,28 @@
 | `event_rainy_boardgame_react` | 사건 반응: 비 오는 날 보드게임 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
 | `event_rainy_fort` | 사건 알림: 담요 요새 | ☑ 공통(default) |
 | `event_rainy_fort_react` | 사건 반응: 담요 요새 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_spring_flowers` | 사건 알림: 벚꽃 가지 꽂기 | ☑ 공통(default) |
+| `event_spring_flowers_react` | 사건 반응: 벚꽃 가지 꽂기 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_spring_cleaning` | 사건 알림: 봄맞이 대청소 | ☑ 공통(default) |
+| `event_spring_cleaning_react` | 사건 반응: 봄맞이 대청소 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_blossom_window` | 사건 알림: 벚꽃 구경 | ☑ 공통(default) |
+| `event_blossom_window_react` | 사건 반응: 벚꽃 구경 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_summer_windchime` | 사건 알림: 풍경 달기 | ☑ 공통(default) |
+| `event_summer_windchime_react` | 사건 반응: 풍경 달기 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_watermelon` | 사건 알림: 수박 쪼개기 | ☑ 공통(default) |
+| `event_watermelon_react` | 사건 반응: 수박 쪼개기 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_heat_wave` | 사건 알림: 찜통더위 | ☑ 공통(default) |
+| `event_heat_wave_react` | 사건 반응: 찜통더위 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_fireflies` | 사건 알림: 반딧불이 | ☑ 공통(default) |
+| `event_fireflies_react` | 사건 반응: 반딧불이 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_harvest_basket` | 사건 알림: 가을 수확 | ☑ 공통(default) |
+| `event_harvest_basket_react` | 사건 반응: 가을 수확 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_sweet_potato` | 사건 알림: 군고구마 | ☑ 공통(default) |
+| `event_sweet_potato_react` | 사건 반응: 군고구마 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_sweep_leaves` | 사건 알림: 낙엽 쓸기 | ☑ 공통(default) |
+| `event_sweep_leaves_react` | 사건 반응: 낙엽 쓸기 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
+| `event_halloween` | 사건 알림: 핼러윈 호박 등불 | ☑ 공통(default) |
+| `event_halloween_react` | 사건 반응: 핼러윈 호박 등불 | ☑ 키체 · ☑ 테이 · ☑ 산크레드 · ☑ 모모 |
 | `fall_off_bed` | 침대에서 떨어짐 | ☑ 키체 |
 | `witness_fall_partner_there` | 낙상 보러 왔는데 짝꿍이 옆에 있음 | ☑ 산크레드 · ☑ 모모 |
 | `burst_laugh` | 웃음 터짐 | ☑ 키체 |
