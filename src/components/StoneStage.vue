@@ -43,8 +43,8 @@
       <g v-if="decor.snow" class="snow-cover">
         <rect v-for="(r, i) in groundSnowRects" :key="`gs${i}`" :x="r.x" :y="r.y" :width="r.w" :height="r.h" :fill="r.shade ? '#d5deeb' : '#f4f7fb'" />
       </g>
-      <image v-if="decor.snowman" :href="decor.snowman === 'done' ? 'deco/snowman.png' : 'deco/snowman-building.png'"
-             :x="DECO.snowman.x" :y="DECO.snowman.y" :width="DECO.snowman.w" :height="DECO.snowman.h" class="pixel" />
+      <image v-if="decor.snowman" v-bind="decor.snowman === 'done' ? DECO.snowman : DECO.snowmanBuilding"
+             :href="decor.snowman === 'done' ? 'deco/snowman.png' : 'deco/snowman-building.png'" class="pixel" />
     </g>
     <template v-else>
       <rect x="0" :y="GROUND_Y" :width="STAGE.w" :height="STAGE.top + STAGE.h - GROUND_Y" fill="#2b2622" />

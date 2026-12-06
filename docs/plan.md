@@ -379,7 +379,7 @@ very thick long dark tail, black mage robe, mischievous grin
 ```
 src/engine/season.js    현실 날짜 → 계절·크리스마스, 계절별 날씨 비율, 쌓인 눈, 장식(트리·눈사람·선물)
 src/stage/winter.js     지붕·땅 눈 덮임, 지붕 전구, 장식 그림 자리
-public/deco/*.png       트리(빈 나무/꾸민 나무 + 전구 2장), 현관 화환, 눈사람(만드는 중/완성), 선물 상자
+public/deco/*.png       PixelLab create_image_pro (style = hall.png): 트리(빈 나무/꾸민 나무) + 전구 반짝임 2장(트리 그림의 밝은 점에서 뽑음), 화환, 눈사람(만드는 중/완성), 선물. 참고 원본 art/winter-refs/
 ```
 
 - 계절은 기기 날짜를 따른다 (게임 날짜와 무관). 12~2월 겨울: 맑음 35 · 흐림 30 · 비 5 · 눈 30. 여름엔 눈 없음.

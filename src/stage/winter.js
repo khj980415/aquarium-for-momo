@@ -55,8 +55,9 @@ export function roofLights() {
 const tree = OBJECTS['hall:tree']
 const door = OBJECTS['entrance:door']
 export const DECOR_SPRITES = {
-  tree: { x: tree.x - 23, y: floorY('hall') - 79, w: 46, h: 80 },
-  presents: { x: tree.x - 50, y: floorY('hall') - 16, w: 44, h: 16 },
-  wreath: { x: door.x - 9, y: floorY('entrance') - door.h + 2, w: 18, h: 20 },
-  snowman: { x: 8, y: GROUND_Y - 40 + 2, w: 28, h: 40 },
+  tree: { x: tree.x - 22, y: floorY('hall') - 72, w: 44, h: 72 },
+  presents: { x: tree.x - 60, y: floorY('hall') - 20, w: 47, h: 21 },
+  wreath: { x: door.x - 9, y: floorY('entrance') - door.h + 2, w: 18, h: 21 },
+  snowman: { x: 3, y: GROUND_Y - 48 + 2, w: 38, h: 48 },
+  snowmanBuilding: { x: 3, y: GROUND_Y - 33 + 2, w: 38, h: 33 },
 }
