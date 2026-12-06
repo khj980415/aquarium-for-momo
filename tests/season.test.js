@@ -1,0 +1,101 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createWorld } from '../src/engine/engine.js'
+import { loadData } from '../data/load-node.js'
+import { calendarInfo, stepDecor, emptyDecor, eventAllowed, SNOW_GROUND, SEASON_WEATHER } from '../src/engine/season.js'
+import { triggerEvent } from '../src/engine/events.js'
+import { clone } from './helpers.js'
+
+const DEC_10 = () => new Date(2026, 11, 10, 12)
+const DEC_25 = () => new Date(2026, 11, 25, 9)
+const JUL_1 = () => new Date(2026, 6, 1, 12)
+
+test('현실 날짜로 계절·크리스마스를 정한다', () => {
+  assert.equal(calendarInfo(new Date(2026, 11, 6)).season, '겨울')
+  assert.equal(calendarInfo(new Date(2027, 1, 28)).season, '겨울')
+  assert.equal(calendarInfo(new Date(2026, 3, 1)).season, '봄')
+  assert.equal(calendarInfo(new Date(2026, 11, 6)).christmas, true)
+  assert.equal(calendarInfo(new Date(2026, 11, 6)).xmasDay, false)
+  assert.equal(calendarInfo(new Date(2026, 11, 24)).xmasDay, true)
+  assert.equal(calendarInfo(null).season, null)
+})
+
+test('여름엔 눈이 안 오고 겨울엔 눈이 자주 온다', () => {
+  assert.equal(SEASON_WEATHER.여름.눈, 0)
+  const count = (today) => {
+    const w = createWorld({ data: loadData(), seed: 'season', today })
+    let snow = 0
+    for (let i = 0; i < 30 * 24; i++) { w.tick(60); if (w.weather.current === '눈') snow++ }
+    return snow
+  }
+  assert.equal(count(JUL_1), 0)
+  assert.ok(count(DEC_10) > 24 * 3, '겨울 한 달에 눈 오는 시간이 사흘 이상')
+})
+
+test('눈이 쌓이고 녹는다. 다 녹으면 눈사람도 녹는다', () => {
+  const d = emptyDecor()
+  const cal = calendarInfo(new Date(2026, 11, 10))
+  for (let i = 0; i < SNOW_GROUND; i++) stepDecor(d, '눈', cal, i)
+  assert.ok(d.snow >= SNOW_GROUND)
+  d.snowman = { at: 0, by: [], ready: true }
+  let melted = false
+  for (let i = 0; i < 200 && !melted; i++) melted = stepDecor(d, '맑음', cal, 100 + i).some((x) => x.kind === 'snowman_melt')
+  assert.ok(melted)
+  assert.equal(d.snowman, null)
+})
+
+test('사건 조건: 계절·행사·쌓인 눈·장식', () => {
+  const dec = calendarInfo(new Date(2026, 11, 10))
+  const jul = calendarInfo(new Date(2026, 6, 10))
+  const d = emptyDecor()
+  assert.equal(eventAllowed({ holiday: 'christmas' }, dec, d), true)
+  assert.equal(eventAllowed({ holiday: 'christmas' }, jul, d), false)
+  assert.equal(eventAllowed({ snowGround: true }, dec, d), false)
+  d.snow = SNOW_GROUND
+  assert.equal(eventAllowed({ snowGround: true }, dec, d), true)
+  assert.equal(eventAllowed({ needsDecor: 'tree' }, dec, d), false)
+  d.tree = { at: 0, by: [], ready: true }
+  assert.equal(eventAllowed({ decor: 'tree' }, dec, d), false, '트리는 한 번만')
+})
+
+test('12월엔 트리를 꾸미고, 트리는 감정·스냅샷·저장에 남는다', () => {
+  const w = createWorld({ data: loadData(), seed: 'xmas', today: DEC_10, startTime: 12 * 60 })
+  const ev = w.eventList.find((e) => e.id === 'xmas_tree')
+  const who = triggerEvent(w, ev)
+  assert.ok(who.length >= 1)
+  assert.equal(w.snapshot().decor.tree, 'building')
+  w.tick(90)
+  assert.equal(w.snapshot().decor.tree, 'done')
+  assert.ok(w.logs.some((l) => l.text.includes('전나무')))
+  const w2 = createWorld({ data: w.data, seed: 'xmas', today: DEC_10 }).importState(clone(w.exportState()))
+  assert.equal(w2.snapshot().decor.tree, 'done')
+})
+
+test('반응하면 머리 위에 감정이 뜬다', () => {
+  const w = createWorld({ data: loadData(), seed: 'xmas-emote', today: DEC_10, startTime: 12 * 60 })
+  const ev = w.eventList.find((e) => e.id === 'xmas_tree')
+  const who = triggerEvent(w, ev)
+  let seen = false
+  for (let i = 0; i < 30 && !seen; i++) { w.tick(1); seen = who.some((id) => w.chars[id].emote?.kind === 'sparkle') }
+  assert.ok(seen)
+})
+
+test('12월이 지나면 트리를 치우고, 25일엔 트리 밑 선물이 생길 수 있다', () => {
+  let now = DEC_25()
+  const w = createWorld({ data: loadData(), seed: 'xmas-day', today: () => now, startTime: 8 * 60 })
+  w.decor.tree = { at: 0, by: [], ready: true }
+  const ev = w.eventList.find((e) => e.id === 'xmas_presents')
+  assert.ok(eventAllowed(ev, w.cal, w.decor))
+  triggerEvent(w, ev)
+  assert.equal(w.snapshot().decor.presents, 'building')
+  now = new Date(2027, 0, 2, 9)
+  w.tick(61)
+  assert.equal(w.decor.tree, null)
+  assert.equal(w.decor.presents, null)
+})
+
+test('달력 없이(today: null) 돌리면 계절 행사가 안 일어난다', () => {
+  const w = createWorld({ data: loadData(), seed: 'c', today: null })
+  w.tick(1440 * 5)
+  for (const id of ['xmas_tree', 'xmas_presents', 'hot_cocoa']) assert.equal(w.stats.events[id] ?? 0, 0, id)
+})

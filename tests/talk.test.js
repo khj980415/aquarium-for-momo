@@ -11,7 +11,7 @@ function setup(conv, lines, ids = ['khice', 'momo']) {
   const d = clone(data())
   d.conversations = { chance: 1, conversations: [conv] }
   Object.assign(d.lines, lines)
-  const w = createWorld({ data: d, seed: 'talk', startTime: 12 * 60 })
+  const w = createWorld({ today: null, data: d, seed: 'talk', startTime: 12 * 60 })
   for (const c of w.list) { w.cancel(c, true); c.path = []; c.node = 'hall' }
   const [a, b] = ids.map((id) => w.chars[id])
   return { w, a, b, chat: w.interactions.get('chat') }

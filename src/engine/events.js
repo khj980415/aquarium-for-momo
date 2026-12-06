@@ -1,3 +1,5 @@
+import { eventAllowed, placeDecor } from './season.js'
+
 // 랜덤 사건. 반응할 캐릭터는 반응 점수(성격·특성) 상위 max명.
 
 export const DEFAULT_EVENTS_PER_DAY = 3
@@ -19,7 +21,8 @@ export function reactScore(w, c, ev) {
 export function maybeEvent(w, info) {
   if (!w.rng.chance(w.eventsPerDay / 1440)) return null
   const pool = w.eventList.filter(
-    (e) => (!e.time || e.time.includes(info.slot)) && (!e.weather || e.weather.includes(w.weather.current)),
+    (e) => (!e.time || e.time.includes(info.slot)) && (!e.weather || e.weather.includes(w.weather.current))
+      && (!w.cal || eventAllowed(e, w.cal, w.decor)),
   )
   if (!pool.length) return null
   const ev = w.rng.weighted(pool, (e) => e.weight ?? 1)
@@ -38,6 +41,7 @@ export function triggerEvent(w, ev) {
     .map((c) => ({ c, s: reactScore(w, c, ev) }))
     .sort((a, b) => b.s - a.s)
   const reactors = candidates.slice(0, ev.react?.max ?? 1)
+  if (ev.decor && w.decor) placeDecor(w.decor, ev.decor, w.time, reactors.map((r) => r.c.id))
   reactors.forEach(({ c }, i) => {
     if (i === 0) w.stat(c, 'firstReacts')
     w.stat(c, 'eventReacts')

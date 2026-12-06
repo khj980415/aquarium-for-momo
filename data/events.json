@@ -25,6 +25,46 @@
       "id": "stray_cat", "label": "길고양이", "weight": 1, "time": ["낮", "저녁"], "place": "entrance", "object": "door",
       "react": { "traits": { "다정함": 0.6, "호기심": 0.4 }, "max": 2, "effects": { "즐거움": 12 }, "duration": [10, 20] },
       "log": "[사건] 출입구에 길고양이가 찾아왔다", "lines": "event_stray_cat"
+    },
+    {
+      "id": "xmas_tree", "label": "크리스마스 트리 꾸미기", "weight": 6, "holiday": "christmas", "decor": "tree", "time": ["아침", "낮", "저녁"], "place": "hall", "object": "tree",
+      "react": {"traits": {"다정함": 0.5, "호기심": 0.5}, "max": 4, "effects": {"즐거움": 15, "교류": 6}, "duration": [20, 35], "emote": "sparkle"},
+      "log": "[사건] 홀 구석에 커다란 전나무가 들어왔다. 크리스마스 준비다!", "lines": "event_xmas_tree"
+    },
+    {
+      "id": "xmas_presents", "label": "트리 밑 선물", "weight": 20, "holiday": "xmasDay", "needsDecor": "tree", "decor": "presents", "time": ["아침"], "place": "hall", "object": "tree",
+      "react": {"traits": {"호기심": 0.6, "장난기": 0.4}, "max": 4, "effects": {"즐거움": 20}, "duration": [10, 20], "emote": "heart"},
+      "log": "[사건] 아침에 일어나 보니 트리 밑에 선물 상자가 놓여 있다", "lines": "event_xmas_presents"
+    },
+    {
+      "id": "snowman", "label": "눈사람 만들기", "weight": 4, "snowGround": true, "decor": "snowman", "time": ["아침", "낮"], "place": "entrance", "object": "door",
+      "react": {"traits": {"장난기": 0.6, "활력": 0.4}, "max": 3, "effects": {"즐거움": 16, "기력": -4}, "duration": [20, 40], "emote": "note"},
+      "log": "[사건] 현관 앞에 눈이 수북하다. 눈사람 만들기 딱 좋은 날!", "lines": "event_snowman"
+    },
+    {
+      "id": "snowball_fight", "label": "눈싸움", "weight": 2, "snowGround": true, "time": ["낮"], "place": "entrance", "object": "door",
+      "react": {"traits": {"장난기": 0.8, "활력": 0.2}, "max": 4, "effects": {"즐거움": 14, "기력": -6}, "duration": [10, 20], "emote": "exclaim"},
+      "log": "[사건] 현관 밖에서 눈뭉치가 날아다닌다", "lines": "event_snowball_fight"
+    },
+    {
+      "id": "snow_window", "label": "창밖 눈 구경", "weight": 2, "weather": ["눈"], "place": "hall", "object": "window",
+      "react": {"traits": {"호기심": 0.7, "다정함": 0.3}, "max": 2, "effects": {"즐거움": 6}, "duration": [5, 12], "emote": "sparkle"},
+      "log": "[사건] 홀 창밖으로 함박눈이 펑펑 내린다", "lines": "event_snow_window"
+    },
+    {
+      "id": "hot_cocoa", "label": "코코아 끓이기", "weight": 2, "season": ["겨울"], "weather": ["눈", "흐림"], "time": ["낮", "저녁"], "place": "kitchen", "object": "stove",
+      "react": {"traits": {"다정함": 0.7, "사교성": 0.3}, "max": 3, "effects": {"배부름": 8, "즐거움": 10}, "duration": [10, 20], "emote": "heart"},
+      "log": "[사건] 부엌에서 달콤한 코코아 냄새가 난다", "lines": "event_hot_cocoa"
+    },
+    {
+      "id": "rainy_boardgame", "label": "비 오는 날 보드게임", "weight": 3, "weather": ["비"], "time": ["낮", "저녁"], "place": "meeting", "object": "map_table",
+      "react": {"traits": {"사교성": 0.7, "장난기": 0.3}, "max": 4, "effects": {"즐거움": 14, "교류": 10}, "duration": [20, 40], "emote": "note"},
+      "log": "[사건] 비 때문에 못 나가니 회의실 탁자에 보드게임판이 펼쳐졌다", "lines": "event_rainy_boardgame"
+    },
+    {
+      "id": "rainy_fort", "label": "담요 요새", "weight": 2, "weather": ["비"], "time": ["낮", "저녁"], "place": "hall", "object": "sofa",
+      "react": {"traits": {"장난기": 0.6, "다정함": 0.4}, "max": 3, "effects": {"즐거움": 12, "교류": 6}, "duration": [15, 30], "emote": "heart"},
+      "log": "[사건] 홀 소파에 담요랑 쿠션으로 요새가 생겼다", "lines": "event_rainy_fort"
     }
   ]
 }

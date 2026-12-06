@@ -15,7 +15,7 @@ function setup(hook) {
   d.conversations = { chance: 1, conversations: [{ id: 'm', interactions: ['chat'], recall: { kind: 'fight', involves: ['a', 'b'] }, turns: ['a', 'b'] }] }
   Object.assign(d.lines, { conv_m_1: { default: ['미안'] }, conv_m_2: { default: ['나도'] } })
   d.events.perDay = 0 // 택배 같은 사건이 둘을 떼어 놓지 않게
-  const w = createWorld({ data: d, seed: 'special', startTime: 12 * 60 })
+  const w = createWorld({ today: null, data: d, seed: 'special', startTime: 12 * 60 })
   for (const c of w.list) { w.cancel(c, true); c.path = []; c.node = 'hall' }
   const a = w.chars.khice
   const b = w.chars.momo
@@ -83,7 +83,7 @@ test('훅이 false 면 기다리지 않고, 훅이 없거나 터져도 대화는
 
 test('부재 중 따라잡기 동안에는 AI 를 부르지 않는다', () => {
   let calls = 0
-  const w = createWorld({ data: data(), seed: 'special-catchup' })
+  const w = createWorld({ today: null, data: data(), seed: 'special-catchup' })
   w.onSpecial = () => { calls++; return true }
   w.catchUp(1440 * 3 * 1000)
   assert.equal(calls, 0)
@@ -92,7 +92,7 @@ test('부재 중 따라잡기 동안에는 AI 를 부르지 않는다', () => {
 
 test('실제 데이터: 7일 동안 특별한 순간이 적당히 나온다 (하루 상한 30 안쪽)', () => {
   let calls = 0
-  const w = createWorld({ data: data(), seed: 'c' })
+  const w = createWorld({ today: null, data: data(), seed: 'c' })
   w.onSpecial = (r) => { calls++; queueMicrotask(() => w.resolveSpecial(r.id, null)); return false }
   w.tick(1440 * 7)
   assert.ok(calls >= 3 && calls <= 30 * 7, `특별한 순간 ${calls}번`)
@@ -101,7 +101,7 @@ test('실제 데이터: 7일 동안 특별한 순간이 적당히 나온다 (하
 test('저장했다 불러온 뒤에도 기다리던 대화는 정해 둔 대사로 이어진다', () => {
   const { w, pick } = setup(() => true)
   startConversation(w, pick)
-  const w2 = createWorld({ data: w.data, seed: 'special' }).importState(clone(w.exportState()))
+  const w2 = createWorld({ today: null, data: w.data, seed: 'special' }).importState(clone(w.exportState()))
   const t0 = w2.time
   for (let i = 0; i < SPECIAL_WAIT + TURN_GAP; i++) { w2.tick(1); hold(w2) }
   assert.deepEqual(said(w2, t0).map((x) => x.text).slice(0, 2), ['미안', '나도'])

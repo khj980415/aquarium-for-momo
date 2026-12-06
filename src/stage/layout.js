@@ -32,6 +32,8 @@ export const OBJECTS = {
   'hall:fireplace': { x: 192, w: 70, h: 84, kind: 'fireplace' },
   'hall:sofa': { x: 312, w: 110, h: 36, kind: 'sofa' },
   'hall:window': { x: 410, w: 60, h: 64, kind: 'window', wall: true },
+  // 크리스마스 트리 자리 (12월에 꾸미면 생긴다, 그 전엔 빈 구석)
+  'hall:tree': { x: 452, w: 46, h: 80, kind: 'xmas_tree' },
   'kitchen:stove': { x: 605, w: 60, h: 56, kind: 'stove' },
   'kitchen:dining_table': { x: 715, w: 90, h: 34, kind: 'table' },
   'meeting:map_table': { x: 845, w: 100, h: 36, kind: 'maptable' },

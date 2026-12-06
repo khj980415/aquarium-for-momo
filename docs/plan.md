@@ -373,3 +373,19 @@ very thick long dark tail, black mage robe, mischievous grin
 엔진      w.touch(id, kind), w.canTouch(c, kind) → 안 되는 이유, snapshot chars[].touch
 ```
 
+
+## 계절·날씨 행사 (2026-12, 겨울부터)
+
+```
+src/engine/season.js    현실 날짜 → 계절·크리스마스, 계절별 날씨 비율, 쌓인 눈, 장식(트리·눈사람·선물)
+src/stage/winter.js     지붕·땅 눈 덮임, 지붕 전구, 장식 그림 자리
+public/deco/*.png       트리(빈 나무/꾸민 나무 + 전구 2장), 현관 화환, 눈사람(만드는 중/완성), 선물 상자
+```
+
+- 계절은 기기 날짜를 따른다 (게임 날짜와 무관). 12~2월 겨울: 맑음 35 · 흐림 30 · 비 5 · 눈 30. 여름엔 눈 없음.
+- 쌓인 눈(분): 눈 +1/분, 흐림 -0.25, 맑음 -1, 비 -5. 60 이상이면 땅·지붕이 하얘지고 눈사람·눈싸움이 가능. 0 이 되면 눈사람이 녹는다.
+- 12월: 트리 꾸미기 사건 → 꾸미는 동안 빈 나무, 끝나면 장식·전구·현관 화환·지붕 전구. 1월이 되면 치운다.
+- 12월 24·25일 아침: 트리가 있으면 트리 밑 선물 사건.
+- 비 오는 날: 회의실 보드게임, 홀 담요 요새. 겨울 눈·흐린 날: 코코아. 눈 오는 날: 창밖 눈 구경.
+- 사건 조건 키: `season`, `holiday`(christmas / xmasDay), `snowGround`, `decor`, `needsDecor`. 반응할 때 감정: `react.emote`.
+- 테스트는 `createWorld({ today: null })` 로 달력 없이 돈다 (달이 바뀌어도 결과가 같게). 계절 테스트는 `tests/season.test.js`.

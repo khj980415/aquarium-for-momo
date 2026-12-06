@@ -7,6 +7,7 @@ import { buildGraph, buildHopMinutes, findPath, HOP_MINUTES, OUTSIDE, ENTRANCE }
 import { chooseNext, isNightFor, restoredNeeds, resolveDest, OVERWORK_ENERGY } from './brain.js'
 import * as social from './social.js'
 import { maybeEvent, eventList, eventsPerDay } from './events.js'
+import { calendarInfo, weatherWeights, emptyDecor, stepDecor, finishDecor, decorView } from './season.js'
 import { makeEntry, pickHighlights } from './log.js'
 import { pickLine } from './lines.js'
 import { QUIRKS } from './quirks/index.js'
@@ -27,7 +28,8 @@ function durationOf(rng, d) {
   return Array.isArray(d) ? rng.int(d[0], d[1]) : d
 }
 
-export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs = 3000 } = {}) {
+/** today: 현실 날짜를 주는 함수 (계절·크리스마스). null 이면 달력 없이 (테스트: 달이 바뀌어도 결과가 같게) */
+export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs = 3000, today = () => new Date() } = {}) {
   if (!data) throw new Error('createWorld: data 가 필요합니다')
   const rng = createRng(seed)
 
@@ -40,6 +42,9 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     diary: [],
     maxLogs,
     weather: null,
+    today,
+    cal: calendarInfo(today ? today() : null),
+    decor: emptyDecor(),
     actions: new Map(data.actions.map((a) => [a.id, a])),
     interactions: new Map(data.interactions.map((i) => [i.id, i])),
     rooms: new Map(data.places.rooms.map((r) => [r.id, r])),
@@ -179,7 +184,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     w.stats.chars[def.id] = emptyStats()
   }
   social.initRelations(w)
-  w.weather = initWeather(rng, w.time)
+  w.weather = initWeather(rng, w.time, weatherWeights(w.cal.season))
 
   // ─── 이동 ───
   // 한 칸 걷는 시간: 화면 거리에 맞춰 연결마다 다르다 (places.json links 세 번째 값)
@@ -519,6 +524,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       const ev = w.eventList.find((e) => e.id === a.id)
       a.perMin = perMinOf(ev?.react?.effects ?? { 즐거움: 8 }, a.duration)
       w.say(c, ev?.react?.lines ?? `${ev?.lines}_react`, {}, 0.6)
+      if (ev?.react?.emote) w.emote(c, ev.react.emote, { minutes: 8 })
     } else if (a.kind === 'check') {
       a.perMin = {}
     }
@@ -745,6 +751,11 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       return
     }
     if (a.kind === 'check') return finishCheck(c, a)
+    if (a.kind === 'react') {
+      const ev = w.eventList.find((e) => e.id === a.id)
+      if (ev?.decor) finishDecor(w.decor, ev.decor)
+      return
+    }
     if (a.kind !== 'action') return
     const def = w.actions.get(a.id)
     if (!def) return
@@ -875,13 +886,30 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (w.list.every((c) => c.node === OUTSIDE)) w.stats.emptyStageMinutes = (w.stats.emptyStageMinutes ?? 0) + 1
   }
 
+  // 쌓인 눈·장식이 바뀌었을 때 로그와 감정
+  const DECOR_LOG = {
+    snow_cover: '밖에 눈이 소복이 쌓였다',
+    snow_gone: '쌓였던 눈이 다 녹았다',
+    snowman_melt: '현관 앞 눈사람이 녹아 버렸다',
+    tree_down: '크리스마스 트리를 정리했다',
+    presents_gone: '트리 밑 선물 상자를 치웠다',
+  }
+  function decorChanged(kind) {
+    w.log({ kind: 'season', importance: kind === 'snowman_melt' || kind === 'snow_cover' ? 2 : 1, actors: [], key: `season_${kind}`, text: DECOR_LOG[kind] })
+    if (kind === 'snowman_melt') {
+      for (const c of w.list) if (w.isHome(c) && !w.isAsleep(c) && c.def.traits.장난기 >= 60) w.emote(c, 'gloom', { minutes: 6 })
+    }
+  }
+
   function tickOnce() {
     w.time += 1
     const info = timeInfo(w.time)
     if (info.minuteOfDay === 0) dayStart(info.day)
-    if (stepWeather(w.weather, rng, w.time)) {
+    if (info.minute === 0 && w.today) w.cal = calendarInfo(w.today()) // 현실 날짜는 한 시간에 한 번만 다시 본다
+    if (stepWeather(w.weather, rng, w.time, weatherWeights(w.cal.season))) {
       w.log({ kind: 'weather', importance: 1, actors: [], text: `날씨가 바뀌었다: ${w.weather.current}`, key: `weather_${w.weather.current}` })
     }
+    for (const ch of stepDecor(w.decor, w.weather.current, w.cal, w.time)) decorChanged(ch.kind)
     maybeEvent(w, info)
     if (w.noteNext != null && w.time >= w.noteNext) deliverNote()
     applyListeners()
@@ -932,6 +960,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const info = timeInfo(w.time)
     return {
       time: { ...info, weather: w.weather.current },
+      season: { name: w.cal.season, christmas: w.cal.christmas, xmasDay: w.cal.xmasDay },
+      decor: decorView(w.decor),
       outside: w.list.filter((c) => c.node === OUTSIDE).map((c) => c.id),
       spots: SPOTS.map((sp) => ({ id: sp.id, label: sp.label })),
       now: w.time,
@@ -1028,7 +1058,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   w.exportState = () => JSON.parse(JSON.stringify({
     version: SAVE_VERSION, seed: w.seed, time: w.time, rng: rng.getState(), seq: w.seq, rarity: w.rarity,
     weather: w.weather, relations: w.relations, logs: w.logs.slice(-500), diary: w.diary, stats: w.stats,
-    episodes: w.episodes, talks: w.talks, talkCooldowns: w.talkCooldowns, spotNpcs: w.spotNpcs, inbox: w.inbox, noteNext: w.noteNext, touches: w.touches, snackDay: w.snackDay,
+    episodes: w.episodes, talks: w.talks, talkCooldowns: w.talkCooldowns, spotNpcs: w.spotNpcs, inbox: w.inbox, noteNext: w.noteNext, touches: w.touches, snackDay: w.snackDay, decor: w.decor,
     chars: w.list.map((c) => ({
       id: c.id, needs: c.needs, node: c.node, prevNode: c.prevNode, path: c.path, hopLeft: c.hopLeft, hopTotal: c.hopTotal, activity: c.activity,
       history: c.history, lastTags: c.lastTags, memories: c.memories, tried: c.tried, obsession: c.obsession, carrying: c.carrying,
@@ -1040,7 +1070,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (!s || s.version !== SAVE_VERSION) throw new Error(`저장 데이터 버전이 맞지 않습니다 (기대: ${SAVE_VERSION}, 받음: ${s?.version})`)
     w.time = s.time; rng.setState(s.rng); w.seq = s.seq; w.rarity = s.rarity
     w.weather = s.weather; w.logs = s.logs; w.diary = s.diary; w.stats = s.stats
-    w.episodes = s.episodes ?? []; w.talks = s.talks ?? []; w.talkCooldowns = s.talkCooldowns ?? {}; w.spotNpcs = s.spotNpcs ?? {}; w.inbox = s.inbox ?? []; w.noteNext = s.noteNext ?? null; w.touches = s.touches ?? {}; w.snackDay = s.snackDay ?? { day: 0, n: 0 } // 대화 기능 전 세이브도 열린다
+    w.episodes = s.episodes ?? []; w.talks = s.talks ?? []; w.talkCooldowns = s.talkCooldowns ?? {}; w.spotNpcs = s.spotNpcs ?? {}; w.inbox = s.inbox ?? []; w.noteNext = s.noteNext ?? null; w.touches = s.touches ?? {}; w.snackDay = s.snackDay ?? { day: 0, n: 0 }; w.decor = { ...emptyDecor(), ...(s.decor ?? {}) } // 대화 기능 전 세이브도 열린다
     // 저장 뒤에 새로 들어온 캐릭터·통계 항목은 빈 값으로 채운다
     for (const c of w.list) w.stats.chars[c.id] = { ...emptyStats(), ...(w.stats.chars[c.id] ?? {}) }
     for (const [from, tos] of Object.entries(s.relations)) {
