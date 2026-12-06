@@ -65,6 +65,8 @@ export const DECOR_SPRITES = {
   windchime: { x: 406, y: 268, w: 12, h: 34 },
   harvest: { x: 230, y: floorY('storage') - 29 + 1, w: 42, h: 29 },
   pumpkin: { x: 8, y: GROUND_Y - 26 + 2, w: 28, h: 26 },
+  // 여름엔 홀 벽난로 불을 끈다: 홀 그림(140, 250)의 (12~100, 88~154)를 덮는 꺼진 벽난로 조각 (불빛 번진 벽돌도 식힘)
+  fireplaceCold: { x: 140 + 12, y: 250 + 88, w: 88, h: 66 },
 }
 
 /** 하늘 영역 다각형 (지붕선 위 + 집 벽 양옆, 땅 위) */

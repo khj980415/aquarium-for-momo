@@ -199,6 +199,8 @@
       <image v-if="decor.tree === 'done'" :href="'deco/wreath.png'" :x="DECO.wreath.x" :y="DECO.wreath.y" :width="DECO.wreath.w" :height="DECO.wreath.h" class="pixel" />
     </g>
     <image v-if="decor.presents" :href="'deco/presents.png'" :x="DECO.presents.x" :y="DECO.presents.y" :width="DECO.presents.w" :height="DECO.presents.h" class="pixel" />
+    <!-- 여름엔 벽난로를 끈다 (방 그림에 그려진 불 위에 꺼진 벽난로 조각) -->
+    <image v-if="pixelRooms && snapshot.season?.name === '여름'" v-bind="DECO.fireplaceCold" :href="'deco/fireplace-cold.png'" class="pixel" />
     <!-- 계절 장식: 봄 꽃병 · 여름 풍경 · 가을 수확 바구니 -->
     <image v-if="decor.flowers" v-bind="DECO.flowers" :href="'deco/flowers.png'" class="pixel" />
     <image v-if="decor.windchime" v-bind="DECO.windchime" :href="'deco/windchime.png'" class="pixel chime" :class="{ calm: reducedMotion }" />
