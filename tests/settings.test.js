@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeSettings, DEFAULT_SETTINGS, BUBBLE_PRESETS, CHOICES } from '../src/game/settings.js'
+import { normalizeSettings, DEFAULT_SETTINGS, BUBBLE_PRESETS, CHOICES, tickMsOf } from '../src/game/settings.js'
 import { exportSave, parseSave } from '../src/game/save.js'
 import { world } from './helpers.js'
 
@@ -34,4 +34,21 @@ test('세이브 내보내기 → 가져오기를 하면 같은 상태로 이어�
 test('세이브 가져오기: 엉뚱한 글은 한국어 오류', () => {
   assert.throws(() => parseSave('안녕'), /세이브 글을 읽지 못했어요/)
   assert.throws(() => parseSave('{"a":1}'), /돌의 집 세이브가 아닌/)
+})
+
+test('설정: 시간 흐름 — 모르는 값은 보통, 선택지마다 틱 길이가 있고 느릴수록 길다', () => {
+  assert.equal(normalizeSettings({}).pace, 'normal')
+  assert.equal(normalizeSettings({ pace: 'turbo' }).pace, 'normal')
+  assert.equal(normalizeSettings({ pace: 'slow' }).pace, 'slow')
+  const ms = CHOICES.pace.map((v) => tickMsOf(v))
+  assert.equal(ms[0], 1000) // 보통 = 지금과 같은 1초 = 1분
+  for (let i = 1; i < ms.length; i++) assert.ok(ms[i] > ms[i - 1])
+  assert.equal(tickMsOf('???'), 1000)
+})
+
+test('부재 따라잡기: 시간 흐름이 느리면 같은 현실 시간에 틱이 비례해서 적다', () => {
+  const hour = 60 * 60 * 1000
+  const a = world(); const b = world()
+  assert.equal(a.catchUp(hour).ticks, 3600)
+  assert.equal(b.catchUp(hour, { ticksPerSecond: 1000 / tickMsOf('slower') }).ticks, 1800)
 })

@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS = {
   motion: 'auto', // auto | reduce | full
   startSpeed: 'last', // last | 0 | 1 | 3
   clock: 'game', // game (1초 = 게임 1분) | real (현실 시각과 같이 흐름)
+  pace: 'normal', // normal | slow | slower — 게임 시간 모드에서 게임 1분이 현실 몇 초인지 (1x 기준)
   aiLines: 'on', // on | off — 특별한 순간 AI 대사 (서버가 있을 때만)
 }
 
@@ -20,6 +21,7 @@ export const CHOICES = {
   motion: ['auto', 'reduce', 'full'],
   startSpeed: ['last', '0', '1', '3'],
   clock: ['game', 'real'],
+  pace: ['normal', 'slow', 'slower'],
   aiLines: ['on', 'off'],
 }
 
@@ -30,6 +32,10 @@ export const BUBBLE_PRESETS = {
   normal: { max: 2, time: 1, quiet: true },
   many: { max: 3, time: 1.3, quiet: true },
 }
+
+// 시간 흐름 → 1x 에서 게임 1분(1틱)이 현실 몇 ms 인지. 일시정지·3x 는 여기에 곱해진다
+export const PACE_MS = { normal: 1000, slow: 1500, slower: 2000 }
+export const tickMsOf = (pace) => PACE_MS[pace] ?? PACE_MS.normal
 
 // 잘못되거나 모르는 값은 기본값으로 되돌린다
 export function normalizeSettings(raw) {

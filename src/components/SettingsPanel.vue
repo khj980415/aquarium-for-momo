@@ -30,7 +30,17 @@
           </div>
           <p class="hint">{{ settings.clock === 'real'
             ? '집 안 시계가 이 기기의 지금 시각과 같이 가요. 켜는 순간 지금 시각까지 시간이 빨리 흐르고, 속도 버튼은 숨겨져요.'
-            : '현실 1초가 집 안의 1분이에요. 하루가 24분 만에 지나가요.' }}</p>
+            : '집 안 시간이 따로 흘러요. 빠르기는 아래 시간 흐름에서 골라요.' }}</p>
+        </fieldset>
+        <fieldset v-if="settings.clock !== 'real'" class="opt">
+          <legend>시간 흐름</legend>
+          <div class="seg">
+            <label v-for="o in paceOptions" :key="o.v" :class="{ on: settings.pace === o.v }">
+              <input type="radio" name="pace" :value="o.v" :checked="settings.pace === o.v" @change="set('pace', o.v)">
+              {{ o.label }}
+            </label>
+          </div>
+          <p class="hint">{{ paceHint }}</p>
         </fieldset>
         <fieldset v-if="settings.clock !== 'real'" class="opt">
           <legend>켰을 때 속도</legend>
@@ -80,6 +90,8 @@
 </template>
 
 <script>
+import { tickMsOf } from '../game/settings.js'
+
 export default {
   name: 'SettingsPanel',
   props: {
@@ -108,8 +120,16 @@ export default {
           hint: '화해·선물·사건처럼 최근 일을 꺼낼 때 AI 가 대사를 새로 써요. 연결이 안 되면 정해 둔 대사가 나와요.' },
       ],
       clockOptions: [{ v: 'game', label: '게임 시간' }, { v: 'real', label: '현실 시각에 맞추기' }],
+      paceOptions: [{ v: 'normal', label: '보통' }, { v: 'slow', label: '조금 느리게' }, { v: 'slower', label: '느리게' }],
       speedOptions: [{ v: 'last', label: '마지막 속도' }, { v: '0', label: '일시정지' }, { v: '1', label: '1x' }, { v: '3', label: '3x' }],
     }
+  },
+  computed: {
+    // 1x 기준: 현실 몇 초가 집 안 1분인지, 하루가 현실 몇 분인지
+    paceHint() {
+      const sec = tickMsOf(this.settings.pace) / 1000
+      return `현실 ${sec}초가 집 안의 1분이에요. 1x 로 하루가 ${Math.round(sec * 24)}분 만에 지나가요. 쓰다듬기·간식 같은 기다림도 집 안 시간으로 세요.`
+    },
   },
   mounted() {
     this.$refs.box?.focus()
