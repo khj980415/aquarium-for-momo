@@ -90,9 +90,40 @@ export function resolveDest(w, c, place) {
   return place
 }
 
+/** 오늘 하기로 마음먹은 일(requiresFlag 행동, 예: 린 편지)이 남아 있는가 */
+export function hasPlan(w, o) {
+  for (const d of w.actions.values()) {
+    if (d.requiresFlag && o.flags?.[d.requiresFlag] === true && (!d.owner || [].concat(d.owner).includes(o.id))) return true
+  }
+  return false
+}
+
+/** 같이 나갈 수 있는 사람인가 (집에 깨어 있고, 끊으면 안 되는 일 중이 아님) */
+export function canJoinCrew(w, o, by = null, planned = false) {
+  if (!w.isHome(o) || w.isAsleep(o) || o.activity?.kind === 'sleep' || o.activity?.kind === 'approach') return false
+  // 조합 외출: 오늘 하기로 마음먹은 일(린 편지 등)이 있는 사람은 끌고 가지 않는다
+  if (planned && hasPlan(w, o)) return false
+  // 조합 외출은 '같이 가자'고 부르는 것이라 수다·장난 같은 상호작용 중이어도 끊고 온다 (자는 중·살피러 가는 중은 제외)
+  if (planned && o.activity?.kind === 'interaction' && o.activity.phase === 'do') return true
+  // 방금까지 나가는 사람과 함께 하던 일(같은 틱에 먼저 끝남)은 접고 따라나서도 된다
+  return !(o.activity && o.activity.interruptible === false && (!by || o.activity.partner !== by.id))
+}
+
+/** crews: [[id, id], [id]] — 이 사람이 시작할 수 있고 나머지가 다 같이 갈 수 있는 조합들 */
+export function crewOptions(w, c, def) {
+  return (def.crews ?? []).filter((crew) => crew.includes(c.id) && crew.every((id) => id === c.id || canJoinCrew(w, w.chars[id], c, true))
+    && staysHome(w, crew))
+}
+
+/** 이 사람들이 다 나가도 집에 누군가 남는가 (무대가 텅 비지 않게) */
+export function staysHome(w, going) {
+  return w.list.some((o) => !going.includes(o.id) && w.isHome(o))
+}
+
 function actionAvailable(w, c, def, info) {
   if (def.triggerOnly) return false
   if (def.owner && ![].concat(def.owner).includes(c.id)) return false // owner: 'id' 또는 ['id', 'id']
+  if (def.crews && !crewOptions(w, c, def).length) return false
   if (def.time && !def.time.includes(info.slot)) return false
   if (def.roomOwnersOnly && c.def.room !== def.place) return false
   if (def.requiresFlag && !c.flags[def.requiresFlag]) return false

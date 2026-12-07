@@ -13,12 +13,12 @@ import { conversationsOf, EPISODE_KINDS } from './talk.js'
 const KEYS = {
   character: ['id', 'name', 'short', 'nameEn', 'realName', 'gender', 'room', 'traits', 'needRates', 'likes', 'dislikes', 'routine', 'quirks', 'signature', 'neverDo', 'nicknames'],
   routine: ['wake', 'sleep', 'wash'],
-  relation: ['from', 'to', 'affection', 'familiarity', 'label', 'initiateMul', 'followOutChance'],
+  relation: ['from', 'to', 'affection', 'familiarity', 'label', 'initiateMul', 'followOutChance', 'inviteOutChance', 'acceptInviteChance'],
   pairOverride: ['pair', 'compat'],
   action: ['id', 'label', 'place', 'object', 'duration', 'effects', 'effectsPerMin', 'traits', 'tags', 'time', 'mods', 'interruptible', 'owner',
     'lines', 'log', 'icon', 'sleep', 'multiDay', 'progressGoal', 'roomOwnersOnly', 'returnLines', 'returnItem', 'virtual', 'requiresFlag',
     'requiresOverworker', 'whenTargetOut', 'listenerEffects', 'weight', 'cooldown', 'triggerOnly', 'episode', 'spot',
-    'afterReturn', 'afterReturnChance', 'returnLinesMiss', 'placesDecor', 'nightWake'],
+    'afterReturn', 'afterReturnChance', 'returnLinesMiss', 'placesDecor', 'nightWake', 'crews'],
   conversation: ['id', 'label', 'interactions', 'outcomes', 'a', 'b', 'either', 'chance', 'when', 'recall', 'turns', 'weight', 'cooldown', 'special', 'note'],
   when: ['time', 'weather', 'affectionMin', 'affectionMax', 'relation', 'mood', 'outfitMin'],
   recall: ['kind', 'involves', 'knownBy', 'item', 'only', 'ordered', 'withinMinutes'],
@@ -232,6 +232,10 @@ export function validateData(data) {
     checkTraitWeights(a.traits, `${where}.traits`)
     checkSlots(a.time, `${where}.time`)
     for (const o of a.owner == null ? [] : [].concat(a.owner)) if (!charIds.has(o)) err(`${where}: owner "${o}"은(는) 없는 캐릭터입니다`)
+    if (a.crews != null) {
+      if (a.place !== 'outside' || !Array.isArray(a.crews) || !a.crews.every((cr) => Array.isArray(cr) && cr.length)) err(`${where}.crews: 외출 행동에만, [[id, id], [id]] 형태`)
+      else for (const id of a.crews.flat()) if (!charIds.has(id)) err(`${where}.crews: 없는 캐릭터 "${id}"`)
+    }
     if (a.afterReturn != null && !data.actions.some((x) => x.id === a.afterReturn && x.triggerOnly)) err(`${where}: afterReturn "${a.afterReturn}"은(는) triggerOnly 행동이어야 합니다`)
     if (a.whenTargetOut && !charIds.has(a.whenTargetOut)) err(`${where}: whenTargetOut "${a.whenTargetOut}"은(는) 없는 캐릭터입니다`)
     if (a.mods) {

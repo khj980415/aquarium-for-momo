@@ -238,3 +238,35 @@ test('음식을 든 채 자던 예전 저장본도 다음 틱에 내려놓는다
   assert.equal(k.carrying, null)
   assert.ok(w.logs.some((e) => e.text.includes('사 온 음식을')))
 })
+
+test('여럿이 나가는 외출은 정해 둔 조합으로만 (산크레드는 모모가 조를 때만 끼어든다)', () => {
+  const rules = {
+    '숲에서 버섯·산딸기 따기': [['khice', 'momo'], ['khice', 'tei'], ['khice', 'tei', 'momo'], ['khice'], ['momo']],
+    '들꽃 꺾으러 가기': [['khice', 'tei'], ['khice', 'momo'], ['khice', 'tei', 'momo']],
+    '호수에서 낚시·물수제비': [['momo'], ['tei'], ['thancred'], ['momo', 'tei'], ['momo', 'thancred'], ['tei', 'thancred'], ['momo', 'tei', 'thancred']],
+  }
+  const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x))
+  let seen = 0
+  for (const seed of ['a', 'b', 'c', 'd']) {
+    const w = world({ seed, maxLogs: Infinity }).tick(1440 * 14)
+    for (const e of w.logs) {
+      const m = e.kind === 'outing' && e.text.match(/나갔다 \((.+)\)$/)
+      if (!m || !rules[m[1]]) continue
+      seen++
+      // 모모가 조르면 산크레드가 따라붙을 수 있다
+      const crew = e.actors.includes('momo') && !rules[m[1]].some((r) => same(r, e.actors)) ? e.actors.filter((x) => x !== 'thancred') : e.actors
+      assert.ok(rules[m[1]].some((r) => same(r, crew)), `${m[1]}: ${e.actors.join('+')}`)
+    }
+  }
+  assert.ok(seen > 10)
+})
+
+test('모모가 같이 가자고 조르면 산크레드는 따라가거나 거절한다', () => {
+  let yes = 0, no = 0
+  for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
+    const w = world({ seed }).tick(1440 * 14)
+    yes += w.stats.chars.momo.invitesAccepted ?? 0
+    no += w.stats.chars.momo.invitesRefused ?? 0
+  }
+  assert.ok(yes > 0 && no > 0, `수락 ${yes} / 거절 ${no}`)
+})
