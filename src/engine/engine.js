@@ -852,7 +852,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     // 한밤중에 깨서 부엌 다녀온 사람은 곧장 다시 자러 간다
     if (a.backToBed) {
       begin(c, { kind: 'sleep', id: 'sleep', label: '잠자기', icon: 'zzz', tags: ['잠'], phase: 'walk', dest: c.def.room,
-        object: resolveObject(c.def.room, 'bed'), interruptible: false, quiet: true })
+        object: resolveObject(c.def.room, 'bed'), interruptible: false, quiet: true, nightWoke: true }) // 하룻밤에 한 번만 깬다
     }
   }
 
