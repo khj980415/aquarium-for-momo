@@ -43,6 +43,8 @@ test('계단 위에서는 옆으로 밀지 않는다 (허공에 뜨지 않게)',
   const y = 330 // stairs_up 가운데
   assert.deepEqual(spreadOffsets([stageItem('a', 520, y, true), stageItem('b', 521, y, true)]), { a: 0, b: 0 })
   assert.equal(fitOffset(520, y, 17), 0)
+  // 계단참(방 밖 바닥)을 지나는 사람끼리도 층이 다르면 안 벌린다
+  assert.deepEqual(spreadOffsets([stageItem('a', 520, 240, true), stageItem('b', 521, 420, true)]), { a: 0, b: 0 })
   // 계단 바로 앞 바닥: 계단 끝까지 남은 거리만큼만
   assert.ok(Math.abs(fitOffset(480, 420, 17)) <= 6.01)
 })

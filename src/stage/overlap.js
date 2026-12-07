@@ -79,7 +79,7 @@ export function stageItem(id, x, y, walking, lying = false) {
   if (flightAt(x, y)) return { id, x, y, group: null }
   const room = roomAtFoot(x, y)
   const fixed = lying || undefined // 침대·소파에 누운 사람은 밀지 않는다
-  if (!room) return { id, x, y, group: walking ? 'walk' : 'still', fixed }
+  if (!room) return { id, x, y, group: `${Math.round(y)}:${walking ? 'walk' : 'still'}`, fixed } // 계단참 등 방 밖 바닥: 층(발 높이)마다 따로
   const r = ROOMS[room]
   return { id, x, y, group: `${room}:${walking ? 'walk' : 'still'}`, min: r.x + WALL_PAD, max: r.x + r.w - WALL_PAD, fixed }
 }
