@@ -13,7 +13,7 @@ import { conversationsOf, EPISODE_KINDS } from './talk.js'
 const KEYS = {
   character: ['id', 'name', 'short', 'nameEn', 'realName', 'gender', 'room', 'traits', 'needRates', 'likes', 'dislikes', 'routine', 'quirks', 'signature', 'neverDo', 'nicknames'],
   routine: ['wake', 'sleep', 'wash'],
-  relation: ['from', 'to', 'affection', 'familiarity', 'label', 'initiateMul', 'followOutChance', 'inviteOutChance', 'acceptInviteChance'],
+  relation: ['from', 'to', 'affection', 'familiarity', 'label', 'initiateMul', 'followOutChance', 'inviteOutChance', 'acceptInviteChance', 'apartMinutes'],
   pairOverride: ['pair', 'compat'],
   action: ['id', 'label', 'place', 'object', 'duration', 'effects', 'effectsPerMin', 'traits', 'tags', 'time', 'mods', 'interruptible', 'owner',
     'lines', 'log', 'icon', 'sleep', 'multiDay', 'progressGoal', 'roomOwnersOnly', 'returnLines', 'returnItem', 'virtual', 'requiresFlag',

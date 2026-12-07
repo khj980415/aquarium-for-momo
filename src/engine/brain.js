@@ -174,6 +174,8 @@ function interactionAvailable(w, c, t, def, info, replaced) {
   if (def.outside && w.outsideCount() > 0) return false
   if (t.activity?.noDisturb) return false
   if (c.cooldowns[def.id] > w.time) return false
+  // 방금 같이 뭔가 한 짝이면 잠깐은 각자 (어느 쪽이 먼저 걸든)
+  if (!def.sleep && (c.cooldowns[`apart:${t.id}`] > w.time || t.cooldowns[`apart:${c.id}`] > w.time)) return false
   return true
 }
 

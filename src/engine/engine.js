@@ -593,6 +593,9 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     } else if (a.kind === 'interaction') {
       const idef = w.interactions.get(a.id)
       a.perMin = perMinOf(effectiveEffects(idef, a.outcome), a.duration)
+      recordStart(c, a)
+      tryOpening(c)
+      return
     } else if (a.kind === 'react') {
       const ev = w.eventList.find((e) => e.id === a.id)
       a.perMin = perMinOf(ev?.react?.effects ?? { 즐거움: 8 }, a.duration)
@@ -750,9 +753,12 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const josa = idef.targetJosa ?? '와(과)'
     const who = josa === '' ? '' : `{target}${josa} `
     const resultText = idef.log?.[outcome] ?? `{name}이(가) ${who}${idef.label} — ${social.RESULT_LABEL[outcome]}${half ? ' (건성으로)' : ''}`
-    w.log({ kind: 'interaction', importance: outcome === 'fight' || outcome === 'great' ? 3 : 2, actors: [c.id, t.id], intensity,
-      key: idef.id, rareKey: `${c.id}>${t.id}:${idef.id}`, text: resultText, tokens: { name: c.short, target: t.short, item: gift?.label ?? '선물' },
-      gift: gift?.id ?? null })
+    // 기록 한 줄과 첫 대사는 두 사람이 활동 장소에 도착한 뒤에 (opening). 말하고 나서 걸어가면 어색하다
+    const opening = {
+      log: { kind: 'interaction', importance: outcome === 'fight' || outcome === 'great' ? 3 : 2, actors: [c.id, t.id], intensity,
+        key: idef.id, rareKey: `${c.id}>${t.id}:${idef.id}`, text: resultText, tokens: { name: c.short, target: t.short, item: gift?.label ?? '선물' },
+        gift: gift?.id ?? null },
+    }
     const seen = talk.witnesses(w, c, t)
     if (outcome === 'fight') talk.recordEpisode(w, 'fight', [c, t], { item: idef.id, label: idef.label, knownBy: seen })
     if (outcome === 'great') talk.recordEpisode(w, 'great', [c, t], { item: idef.id, label: idef.label, knownBy: seen })
@@ -763,14 +769,13 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if ((idef.tags ?? []).includes('선물') && outcome !== 'fight') talk.recordEpisode(w, 'gift', [c, t], { item: idef.id, label: gift?.label ?? idef.label, gift: gift?.id ?? null, knownBy: seen })
     // 조건이 맞는 대화가 있으면 여러 턴으로 주고받고, 없으면 한 줄씩
     const conv = talk.pickConversation(w, c, t, idef, outcome, timeInfo(w.time).slot)
-    if (conv) talk.startConversation(w, conv, { slot: timeInfo(w.time).slot })
+    if (conv) opening.conv = { id: conv.conv.id, a: conv.a.id, b: conv.b.id, ep: conv.episode?.id ?? null } // 걷는 사이 기억 목록이 밀려도 같은 기억을 찾게 id 로
     else {
       const lk = idef.lines ?? {}
-      const item = gift?.label ?? '선물'
-      w.say(c, lk.start, { target: t.short, item, _to: t.id }, 0.6)
-      const resKey = outcome === 'great' ? lk.good : lk[outcome]
-      w.say(t, resKey, { target: c.short, item, _to: c.id }, 0.5)
+      opening.lines = { start: lk.start ?? null, res: (outcome === 'great' ? lk.good : lk[outcome]) ?? null, item: gift?.label ?? '선물' }
     }
+    // 같이 자기·같이 나가기는 그 자리에서 바로 (자러 가는 길·현관까지 말없이 가는 게 더 어색하다)
+    if (idef.sleep || idef.outside) playOpening(c, t, opening)
     w.quirk(c, 'onInteraction', { other: t, role: 'initiator', interaction: idef, outcome })
     w.quirk(t, 'onInteraction', { other: c, role: 'target', interaction: idef, outcome })
     if (idef.consumesCarrying) c.carrying = null
@@ -795,9 +800,40 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
         phase: 'walk', dest: place, object: resolveObject(place, idef.object), interruptible: false,
         goesOut: !!idef.outside, spot, returnAt, duration: dur, partner: role === 'initiator' ? t.id : c.id, role, outcome,
         interaction: idef.id, gift: gift?.id ?? null,
+        ...(role === 'initiator' && !idef.outside ? { opening } : {}),
       })
       if (idef.outside) x.activity.perMin = null
     }
+    tryOpening(c)
+  }
+
+  /** 상호작용의 기록 한 줄 + 첫 대사 (또는 여러 턴 대화) */
+  function playOpening(c, t, op) {
+    w.log(op.log)
+    if (op.conv) {
+      const conv = talk.conversationsOf(w.data).list.find((x) => x.id === op.conv.id)
+      const a = w.chars[op.conv.a], b = w.chars[op.conv.b]
+      if (conv && a && b) talk.startConversation(w, { conv, a, b, episode: op.conv.ep != null ? w.episodes.find((e) => e.id === op.conv.ep) ?? null : null }, { slot: timeInfo(w.time).slot })
+    } else if (op.lines) {
+      const { start, res, item } = op.lines
+      w.say(c, start, { target: t.short, item, _to: t.id }, 0.6)
+      w.say(t, res, { target: c.short, item, _to: c.id }, 0.5)
+    }
+  }
+
+  /** 상호작용하는 두 사람이 다 장소에 도착했으면 미뤄 둔 첫마디를 꺼낸다 */
+  function tryOpening(x) {
+    const a = x.activity
+    if (a?.kind !== 'interaction') return
+    const c = a.role === 'initiator' ? x : w.chars[a.partner]
+    const ca = c?.activity
+    if (!ca?.opening || ca.kind !== 'interaction') return
+    const t = w.chars[ca.partner]
+    const ta = t?.activity
+    if (ca.phase !== 'do' || ta?.kind !== 'interaction' || ta.partner !== c.id || ta.phase !== 'do') return
+    const op = ca.opening
+    delete ca.opening
+    playOpening(c, t, op)
   }
 
   /** 활동 중단. silent면 로그를 남기지 않는다 */
@@ -808,6 +844,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     // 같이 자다 끊겼으면 바로 다시 따라 눕지 않는다 (눕기 ↔ 멈추기 반복 방지)
     if (a.kind === 'sleep' && a.partner) c.cooldowns[JOIN_SLEEP_CD] = w.time + JOIN_SLEEP_COOLDOWN
     if (a.kind === 'interaction' && a.partner) {
+      setApart(c, a.partner) // 중간에 끊겨도 마친 것처럼 잠깐 각자
       const p = w.chars[a.partner]
       if (p.activity?.kind === 'interaction' && p.activity.partner === c.id) p.activity = null
     }
@@ -865,6 +902,11 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   }
 
   // ─── 활동 종료 ───
+  const APART_MINUTES = 40
+  function setApart(c, otherId) {
+    const r = (w.data.characters.relations ?? []).find((x) => x.from === c.id && x.to === otherId)
+    c.cooldowns[`apart:${otherId}`] = w.time + (r?.apartMinutes ?? APART_MINUTES)
+  }
   function finish(c) {
     const a = c.activity
     c.activity = null
@@ -877,6 +919,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       return
     }
     if (a.kind === 'check') return finishCheck(c, a)
+    // 같이 하던 걸 마치면 그 짝과는 잠깐 각자 지낸다 (계속 붙어 다니지 않게). 짝마다 relations 의 apartMinutes
+    if (a.kind === 'interaction' && a.partner) setApart(c, a.partner)
     if (a.kind === 'react') {
       const ev = w.eventList.find((e) => e.id === a.id)
       if (ev?.decor) finishDecor(w.decor, ev.decor)
@@ -953,7 +997,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     a.nightWoke = true
     c.flags.nightWokeAt = w.time
     c.activity = null
-    begin(c, { ...activityFromAction(c, NIGHT_WAKE_DEF, resolveDest(w, c, NIGHT_WAKE_DEF.place)), backToBed: true })
+    begin(c, { ...activityFromAction(c, NIGHT_WAKE_DEF, resolveDest(w, c, NIGHT_WAKE_DEF.place)), backToBed: true, noDisturb: true }) // 비몽사몽인 사람에게는 말 걸지 않는다 (끌려가면 다시 못 잔다)
   }
 
   // ─── 매 틱 ───
