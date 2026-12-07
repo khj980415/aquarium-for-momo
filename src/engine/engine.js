@@ -4,7 +4,7 @@ import { timeInfo, initWeather, stepWeather, MIN_PER_DAY } from './clock.js'
 import { NEEDS, baseDecay, addNeeds, moodOf, clamp } from './needs.js'
 import { EMOTE_KINDS, EMOTE_MINUTES, TOUCH_EMOTE, walkMinutesFor } from './emotes.js'
 import { buildGraph, buildHopMinutes, findPath, HOP_MINUTES, OUTSIDE, ENTRANCE } from './movement.js'
-import { chooseNext, isNightFor, restoredNeeds, resolveDest, crewOptions, canJoinCrew, staysHome, hasPlan, OVERWORK_ENERGY } from './brain.js'
+import { chooseNext, isNightFor, restoredNeeds, resolveDest, crewOptions, canJoinCrew, staysHome, hasPlan, gatherJoiners, OVERWORK_ENERGY } from './brain.js'
 import * as social from './social.js'
 import { maybeEvent, eventList, eventsPerDay } from './events.js'
 import { calendarInfo, weatherWeights, emptyDecor, stepDecor, placeDecor, finishDecor, decorView } from './season.js'
@@ -241,6 +241,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       object: out ? 'door' : resolveObject(dest, def.object),
       goesOut: out,
       spot: out ? pickSpot(def) : undefined,
+      noDisturb: def.noDisturb || def.gather ? true : undefined, // 모임·저녁 차리기는 다른 사람이 말 걸어 끊지 않는다
       interruptible: def.interruptible ?? !def.sleep,
       duration: def.sleep ? null : durationOf(rng, def.duration),
       perMin: null,
@@ -579,9 +580,16 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       const def = w.actions.get(a.id)
       a.perMin = def.effectsPerMin ?? perMinOf(def.effects, a.duration)
       const sig = (c.def.signature ?? []).includes(def.id)
-      w.log({ kind: 'action', importance: sig ? 2 : 1, actors: [c.id], intensity: sig ? 0.5 : 0, key: def.lines ?? def.id,
-        rareKey: `${c.id}:${def.id}`, text: def.log ?? `{name} — ${def.label}`, tokens: { name: c.short } })
-      w.say(c, def.lines, {}, 0.3)
+      if (a.host) {
+        // 모임에 온 사람: 기록은 모임을 연 사람 쪽에 한 줄로 남겼으니 말만 가끔
+        const h = w.chars[a.host]
+        w.say(c, def.lines, { target: h.short, _to: h.id }, 0.45)
+      } else {
+        w.log({ kind: 'action', importance: def.gather || sig ? 2 : 1, actors: [c.id], intensity: sig || def.gather ? 0.5 : 0, key: def.lines ?? def.id,
+          rareKey: `${c.id}:${def.id}`, text: def.log ?? `{name} — ${def.label}`, tokens: { name: c.short } })
+        w.say(c, def.lines, {}, def.gather ? 0.7 : 0.3)
+        if (def.gather) startGathering(c, def, a)
+      }
     } else if (a.kind === 'interaction') {
       const idef = w.interactions.get(a.id)
       a.perMin = perMinOf(effectiveEffects(idef, a.outcome), a.duration)
@@ -594,6 +602,57 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       a.perMin = {}
     }
     recordStart(c, a)
+  }
+
+  // ─── 모임 (gather): 한 사람이 시작하면 집에 있는 사람들이 모여든다 ───
+  /**
+   * def.gather = { join: 모여든 사람이 하는 triggerOnly 행동 id, chance: { default, 캐릭터: 확률 }, min, feeds }.
+   * min 명 이상이 와야 하는 모임은 운이 나빠 덜 모이면 제일 올 법한 사람이 채운다 (보드게임은 혼자 못 한다)
+   */
+  function startGathering(c, def, a) {
+    const g = def.gather
+    const jdef = w.actions.get(g.join)
+    if (!jdef) return
+    const pool = gatherJoiners(w, c, def)
+    const chanceOf = (o) => g.chance?.[o.id] ?? g.chance?.default ?? 0.7
+    let joiners = pool.filter((o) => rng.chance(chanceOf(o)))
+    if (joiners.length < (g.min ?? 0) && pool.length) {
+      const rest = pool.filter((o) => !joiners.includes(o)).sort((x, y) => chanceOf(y) - chanceOf(x))
+      joiners = joiners.concat(rest.slice(0, (g.min ?? 0) - joiners.length))
+    }
+    w.stat(c, 'gatherings')
+    if (!joiners.length) return
+    a.crew = joiners.map((o) => o.id)
+    const left = Math.max(10, a.endTick - w.time)
+    for (const o of joiners) {
+      cancel(o, true)
+      w.stat(o, 'gatherJoins')
+      begin(o, {
+        kind: 'action', id: jdef.id, label: jdef.label, icon: jdef.icon ?? def.icon ?? null, tags: jdef.tags ?? [],
+        phase: 'walk', dest: c.node, object: resolveObject(c.node, jdef.object ?? def.object), interruptible: jdef.interruptible ?? true,
+        duration: left, perMin: null, startTick: null, endTick: null, host: c.id, noDisturb: true,
+      })
+    }
+    // 오늘은 이 모임을 다시 열지 않는다 (누가 열든). 이 모임으로 이어지는 행동(저녁 차리기)도 같이 쉰다
+    const until = w.time + (g.everyoneCooldown ?? 720)
+    const linked = [def.id, ...[...w.actions.values()].filter((d) => d.then?.id === def.id && d.triggerOnly !== true && d.then.chance >= 1).map((d) => d.id)]
+    for (const o of w.list) for (const id of linked) o.cooldowns[id] = Math.max(o.cooldowns[id] ?? 0, until)
+    w.log({ kind: 'gather', importance: 2, actors: [c.id, ...a.crew], intensity: 1.5, key: `gather_${def.id}`,
+      text: jdef.log ?? '{item}이(가) {name} 곁으로 모여든다', tokens: { name: c.short, item: joiners.map((o) => o.short).join(', ') } })
+    talk.recordEpisode(w, 'gather', [c, ...joiners], { item: def.id, label: def.label })
+  }
+
+  /** 행동이 끝난 뒤 이어지는 행동 (def.then = { id, chance, time }): 요리를 마치면 저녁 식탁에 모이기 */
+  function maybeThen(c, def) {
+    const t = def.then
+    const next = t && w.actions.get(t.id)
+    if (!next || !w.isHome(c)) return false
+    if (t.time && !t.time.includes(timeInfo(w.time).slot)) return false
+    if (c.cooldowns[next.id] > w.time) return false // 오늘 이미 다 같이 먹었다
+    if (next.gather?.min && gatherJoiners(w, c, next).length < next.gather.min) return false
+    if (!rng.chance(t.chance ?? 1)) return false
+    begin(c, activityFromAction(c, next, resolveDest(w, c, next.place) ?? c.node))
+    return true
   }
 
   /**
@@ -640,8 +699,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       if (a.retries++ < 2) { a.dest = t.path.length ? t.path[t.path.length - 1] : t.node; walkTo(c, a.dest); if (c.path.length) return }
       if (t.node !== c.node) { c.activity = null; return }
     }
-    if (t.activity?.kind === 'interaction') {
-      // 이미 다른 사람과 뭔가 하는 중 → 그냥 돌아선다
+    if (t.activity?.kind === 'interaction' || t.activity?.noDisturb) {
+      // 이미 다른 사람과 뭔가 하는 중이거나 모임 중 → 그냥 돌아선다
       c.activity = null
       return
     }
@@ -849,6 +908,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       if (def.id === 'write_letter_ryne') w.stat(c, 'letters')
     }
     if (def.cooldown) c.cooldowns[def.id] = w.time + def.cooldown
+    if (def.then && !a.backToBed && maybeThen(c, def)) return
     // 한밤중에 깨서 부엌 다녀온 사람은 곧장 다시 자러 간다
     if (a.backToBed) {
       begin(c, { kind: 'sleep', id: 'sleep', label: '잠자기', icon: 'zzz', tags: ['잠'], phase: 'walk', dest: c.def.room,
@@ -886,9 +946,12 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   function maybeNightWake(c, info) {
     const a = c.activity
     if (!NIGHT_WAKE_DEF || a?.kind !== 'sleep' || a.phase !== 'do' || a.partner || a.nightWoke) return
+    // 부엌 가다가 사건(이상한 소리 등)에 불려 가 다시 누웠어도 같은 밤엔 또 깨지 않는다
+    if (w.time - (c.flags.nightWokeAt ?? -Infinity) < 12 * 60) return
     if (info.slot !== '밤' || w.time - a.startTick < 90 || a.endTick - w.time < 90) return
     if (!rng.chance(NIGHT_WAKE_DEF.nightWake)) return
     a.nightWoke = true
+    c.flags.nightWokeAt = w.time
     c.activity = null
     begin(c, { ...activityFromAction(c, NIGHT_WAKE_DEF, resolveDest(w, c, NIGHT_WAKE_DEF.place)), backToBed: true })
   }

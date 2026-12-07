@@ -15,7 +15,7 @@ import { moodOf } from './needs.js'
 import { MIN_PER_DAY } from './clock.js'
 import { rel, relationLabel } from './social.js'
 
-export const EPISODE_KINDS = ['fight', 'great', 'gift', 'refused', 'fall', 'event', 'outing', 'made', 'letter']
+export const EPISODE_KINDS = ['fight', 'great', 'gift', 'refused', 'fall', 'event', 'outing', 'made', 'letter', 'gather']
 export const EPISODE_MAX_AGE = 2 * MIN_PER_DAY
 const EPISODE_CAP = 40
 export const TURN_GAP = 3 // 턴 사이 게임 분 (1x 에서 3초 — 말풍선이 읽힐 만큼)

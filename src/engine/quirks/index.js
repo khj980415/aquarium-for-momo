@@ -141,6 +141,9 @@ export const QUIRKS = {
       self.tried.push(act.id)
       const exclude = p.excludeTags ?? ['잠', '먹기', '씻기', '멍']
       if ((act.tags ?? []).some((t) => exclude.includes(t))) return
+      // 모임·저녁 차리기처럼 때와 사람이 맞아야 하는 일에는 꽂히지 않는다 (꽂힘은 시간대를 안 본다)
+      const def = w.actions.get(act.id)
+      if (act.host || def?.gather || def?.then || def?.noDisturb) return
       if (self.obsession && self.obsession.until > w.time) return
       if (!w.rng.chance(p.chanceOnFirstTry)) return
       const [lo, hi] = p.durationMinutes
