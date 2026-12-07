@@ -7,6 +7,24 @@ import { rel, memoryFactor } from './social.js'
 
 export const OVERWORK_ENERGY = 25
 
+// 같은 활동을 오늘 이미 n번 했으면 점수 × REPEAT_DECAY^n (잠은 제외, 먹기는 약하게).
+// 행동마다 repeatDecay 로 바꿀 수 있고, dailyMax 를 넘으면 그날은 후보에서 빠진다.
+export const REPEAT_DECAY = 0.45
+// 태그별로 덜 줄이는 것: 먹기는 하루 몇 번 해도 자연스럽고, 장난은 모모 성격이라 너무 깎지 않는다
+const SOFT_REPEAT = { 먹기: 0.8, 장난: 0.65 }
+
+/** 오늘(게임 날짜) 이 캐릭터가 그 활동을 시작한 횟수 */
+export function todayCount(c, id, day) {
+  return c.today?.day === day ? c.today.counts[id] ?? 0 : 0
+}
+
+export function repeatMul(def, n) {
+  if (!n || def.sleep) return 1
+  const soft = (def.tags ?? []).map((t) => SOFT_REPEAT[t]).filter((x) => x != null)
+  const k = def.repeatDecay ?? (soft.length ? Math.max(...soft) : REPEAT_DECAY)
+  return k ** n
+}
+
 /** 행동이 회복시키는 욕구들 */
 export function restoredNeeds(def) {
   const eff = def.effectsPerMin ?? def.effects ?? {}
@@ -149,6 +167,7 @@ function actionAvailable(w, c, def, info) {
   if (def.virtual === 'obsession' && !(c.obsession && c.obsession.until > w.time && w.actions.get(c.obsession.id))) return false
   if (def.place === OUTSIDE && w.outsideCount() >= 1) return false
   if (c.cooldowns[def.id] > w.time) return false
+  if (def.dailyMax != null && todayCount(c, def.id, info.day) >= def.dailyMax) return false
   return true
 }
 
@@ -176,6 +195,7 @@ function interactionAvailable(w, c, t, def, info, replaced) {
   if (c.cooldowns[def.id] > w.time) return false
   // 방금 같이 뭔가 한 짝이면 잠깐은 각자 (어느 쪽이 먼저 걸든)
   if (!def.sleep && (c.cooldowns[`apart:${t.id}`] > w.time || t.cooldowns[`apart:${c.id}`] > w.time)) return false
+  if (def.dailyMax != null && Math.max(todayCount(c, def.id, info.day), todayCount(t, def.id, info.day)) >= def.dailyMax) return false
   return true
 }
 
@@ -225,7 +245,13 @@ export function scoreCandidate(w, c, cand, info, critical) {
   score *= situation(w, c, def, cand.dest, info)
   if (def.sleep) score *= critical === '기력' ? Math.max(1, sleepFactor(c, info.hour)) : sleepFactor(c, info.hour)
   if (def.weight != null) score *= def.weight
-  if (c.history.includes(cand.def.id) && !w.quirkAny(c, 'ignoreRepeat', cand)) score *= 0.5
+  const ignoreRepeat = w.quirkAny(c, 'ignoreRepeat', cand)
+  if (c.history.includes(cand.def.id) && !ignoreRepeat) score *= 0.5
+  if (!ignoreRepeat) {
+    // 상호작용은 받는 쪽 횟수도 센다 (모모가 산크레드한테 하루 다섯 번 장난치는 것 방지)
+    const n = Math.max(todayCount(c, cand.def.id, info.day), cand.kind === 'interaction' ? todayCount(cand.target, cand.def.id, info.day) : 0)
+    score *= repeatMul(def, n)
+  }
   if (cand.kind === 'interaction') {
     const t = cand.target
     const r = rel(w, c, t)

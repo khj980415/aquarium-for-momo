@@ -176,7 +176,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       needs: { 기력: 70 + rng.int(0, 25), 배부름: 55 + rng.int(0, 30), 즐거움: 55 + rng.int(0, 30), 교류: 55 + rng.int(0, 30) },
       node: def.room, prevNode: def.room, path: [], hopLeft: 0, hopTotal: 0,
       activity: null, history: [], lastTags: [], memories: [], tried: [], obsession: null,
-      carrying: null, outfit: 0, progress: {}, flags: {}, cooldowns: {}, bubble: null, emote: null, listening: false, lastWake: null,
+      carrying: null, outfit: 0, progress: {}, flags: {}, cooldowns: {}, today: { day: 0, counts: {} }, bubble: null, emote: null, listening: false, lastWake: null,
       giftsGot: [], // 받은 선물 모음 (종류마다 처음 받은 한 번만)
     }
     w.chars[def.id] = c
@@ -688,6 +688,10 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (a.kind === 'action' || a.kind === 'sleep') w.quirk(c, 'onActionStart', a)
     const s = w.stats.chars[c.id]
     s.actionCount[a.id] = (s.actionCount[a.id] ?? 0) + 1
+    // 오늘 몇 번 했는지 (같은 걸 하루에 여러 번 하면 점점 덜 고른다 — brain.js repeatMul)
+    const day = timeInfo(w.time).day
+    if (c.today?.day !== day) c.today = { day, counts: {} }
+    c.today.counts[a.id] = (c.today.counts[a.id] ?? 0) + 1
   }
 
   // ─── 상호작용 ───
@@ -1007,7 +1011,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       if (c.needs[n] > 10) continue
       const a = c.activity
       if (a) {
-        if (a.kind === 'sleep' && n === '기력') continue
+        // 자는 중엔 외로움·심심함으로 깨지 않는다 (깨도 할 게 없어 다시 눕기 ↔ 멈추기를 1분마다 반복했다)
+        if (a.kind === 'sleep' && n !== '배부름') continue
         const def = w.actions.get(a.id) ?? w.interactions.get(a.id)
         if (def && restoredNeeds(def).includes(n)) continue
         if (w.quirkAny(c, 'ignoreCritical', n)) continue
@@ -1268,7 +1273,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     chars: w.list.map((c) => ({
       id: c.id, needs: c.needs, node: c.node, prevNode: c.prevNode, path: c.path, hopLeft: c.hopLeft, hopTotal: c.hopTotal, activity: c.activity,
       history: c.history, lastTags: c.lastTags, memories: c.memories, tried: c.tried, obsession: c.obsession, carrying: c.carrying,
-      outfit: c.outfit, progress: c.progress, flags: c.flags, cooldowns: c.cooldowns, lastWake: c.lastWake, giftsGot: c.giftsGot,
+      outfit: c.outfit, progress: c.progress, flags: c.flags, cooldowns: c.cooldowns, today: c.today, lastWake: c.lastWake, giftsGot: c.giftsGot,
     })),
   }))
 
@@ -1288,6 +1293,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       const { id, ...rest } = cs
       Object.assign(c, rest)
       c.giftsGot ??= [] // 선물 모음 전 세이브
+      c.today ??= { day: 0, counts: {} } // 하루 횟수 세기 전 세이브
       // 걷는 시간이 거리별로 바뀌기 전 세이브: 지금 칸의 전체 시간을 채운다
       if (!c.hopTotal) c.hopTotal = Math.max(c.hopLeft, hopOf(c.node, c.path[0]))
     }
