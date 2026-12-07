@@ -67,7 +67,8 @@ test('동시에 밖에 있는 사람은 1명 (같이 외출·따라나서기·�
     if (out.length > 1) {
       // 둘이 나간 짝이거나, 같은 조합(crew)으로 같이 나간 일행 (버섯 따기 키체·테이·모모 등)
       const party = (c) => [c.id, ...(c.activity?.crew ?? (c.activity?.partner ? [c.activity.partner] : []))].sort().join()
-      const together = out.every((c) => party(c) === party(out[0])) && party(out[0]).split(',').length === out.length
+      // 일행 중 아직 현관으로 걸어오는 사람이 있을 수 있으니 밖에 있는 사람이 모두 한 일행이기만 하면 된다
+      const together = out.every((c) => party(c) === party(out[0]) && party(out[0]).split(',').includes(c.id))
       assert.ok(together, `${w.clock().hhmm} 밖: ${out.map((c) => c.id)}`)
       for (const c of out) assert.equal(w.whereIs(c), w.whereIs(out[0]), '같이 나가면 같은 장소')
     }

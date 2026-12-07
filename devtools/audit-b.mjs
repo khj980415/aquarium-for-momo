@@ -1,7 +1,7 @@
 // B 묶음 빈도 점검: 시드 여러 개 × N일, 둘·여럿 활동이 하루 몇 번 나오는지
 import { loadData } from '../data/load-node.js'
 import { createWorld } from '../src/engine/engine.js'
-const IDS = ['braid_hair', 'bake_cookies', 'lap_pillow', 'comb_hair', 'dagger_lesson', 'pose_for_painting', 'chop_wood',
+const IDS = ['braid_hair', 'tei_braid_hair', 'bake_cookies', 'lap_pillow', 'comb_hair', 'dagger_lesson', 'pose_for_painting', 'chop_wood',
   'sing_for_all', 'hear_song_all', 'board_game_night', 'join_boardgame', 'family_dinner', 'join_dinner', 'spar', 'zone_out', 'sit_by_fire', 'eat_meal', 'cook']
 const seeds = (process.argv[2] ?? 'a,b,c,d').split(','), days = +(process.argv[3] ?? 14)
 const tot = {}
