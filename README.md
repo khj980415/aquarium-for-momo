@@ -95,7 +95,3 @@ data/            characters / actions / interactions / places / events / lines /
 
 **Vercel (기본)** — 기본 브랜치(`claude/eloquent-johnson-l1ywck`)에 머지되면 Vercel 이 알아서 빌드·배포한다. PR 마다 미리보기 주소도 생긴다.
 AI 대사 함수(`api/line.js`)는 Vercel 에서만 돈다. 설정은 [`docs/ai-lines.md`](docs/ai-lines.md).
-
-**GitHub Pages (예비)** — `.github/workflows/deploy-pages.yml` — `main` 또는 `claude/eloquent-johnson-l1ywck` 에 푸시하면 검증 → 테스트 → 빌드 → Pages 배포.
-저장소 Settings → Pages → Source 가 **GitHub Actions** 여야 한다. Actions 탭에서 수동 실행(workflow_dispatch)도 된다.
-`vite.config.js` 의 `base: './'` (상대 경로) 덕분에 `/aquarium-for-momo/` 하위 경로에서도 그대로 돈다.
