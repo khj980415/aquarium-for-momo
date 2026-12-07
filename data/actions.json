@@ -149,7 +149,7 @@
     "time": ["낮", "저녁"], "returnLines": "return_hotspring", "cooldown": 1440,
     "interruptible": true, "owner": "khice", "lines": "long_bath", "icon": "bath", "log": "{name}이(가) 온천에 간다" },
 
-  { "id": "gaze_khice", "label": "키체 바라보기", "place": "@target:khice", "object": null, "duration": [5, 20],
+  { "id": "gaze_khice", "label": "키체 바라보기", "place": "@target:khice", "object": null, "repeatDecay": 0.7, "duration": [5, 20],
     "effects": { "즐거움": 6, "교류": 8 }, "traits": {}, "tags": ["키체"],
     "interruptible": true, "owner": "tei", "lines": "gaze_khice", "icon": "heart", "log": "{name}이(가) 키체를 가만히 바라본다" },
   { "id": "wait_window", "label": "창가에서 기다리기", "place": "hall", "object": "window", "duration": [20, 60],

@@ -1011,7 +1011,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       if (c.needs[n] > 10) continue
       const a = c.activity
       if (a) {
-        if (a.kind === 'sleep' && n === '기력') continue
+        // 자는 중엔 외로움·심심함으로 깨지 않는다 (깨도 할 게 없어 다시 눕기 ↔ 멈추기를 1분마다 반복했다)
+        if (a.kind === 'sleep' && n !== '배부름') continue
         const def = w.actions.get(a.id) ?? w.interactions.get(a.id)
         if (def && restoredNeeds(def).includes(n)) continue
         if (w.quirkAny(c, 'ignoreCritical', n)) continue
