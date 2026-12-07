@@ -3,6 +3,8 @@
 // 새 감정을 넣으려면 아래 EMOTES 에 칸 그림을 추가하고 engine/emotes.js 의 EMOTE_KINDS 에도 이름을 적는다.
 
 export const EMOTE_CELLS = 11
+// 무대에서 아이콘 1칸 크기(px). 처음 2 → 마: 실제 화면에서 커 보여서 줄임
+export const EMOTE_CELL_PX = 1
 const OUTLINE = '#3a2a20' // 선물 아이콘과 같은 테두리
 
 const EMOTES = {
