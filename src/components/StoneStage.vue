@@ -64,15 +64,16 @@
         <rect v-for="(r, i) in roofSnowRects" :key="`rs${i}`" :x="r.x" :y="r.y" :width="r.w" :height="r.h" :fill="r.shade ? '#d5deeb' : '#f4f7fb'" />
       </g>
     </g>
+    <!-- 픽셀 방이 꺼졌을 때만 쓰는 평면 지붕 (위 픽셀 지붕 g 의 v-else) -->
+    <template v-else>
+      <polygon :points="`20,74 500,${ROOF_PEAK} 980,74`" :fill="pal.roof" />
+      <polygon :points="`20,74 500,${ROOF_PEAK} 500,${ROOF_PEAK + 14} 44,74`" :fill="pal.roofEdge" />
+    </template>
     <!-- 계절 입자: 봄 꽃잎 · 가을 낙엽 · 여름 반딧불이 -->
     <g v-if="particles.length" class="season-fx" clip-path="url(#sky-clip)" :class="{ calm: reducedMotion }">
       <rect v-for="(f, i) in particles" :key="`sp${i}`" :class="f.kind" :x="f.x" :y="f.y" :width="f.w" :height="f.h" :fill="f.color"
             :style="{ animationDelay: `${f.delay.toFixed(2)}s`, animationDuration: `${f.dur.toFixed(2)}s` }" />
     </g>
-    <template v-else>
-      <polygon :points="`20,74 500,${ROOF_PEAK} 980,74`" :fill="pal.roof" />
-      <polygon :points="`20,74 500,${ROOF_PEAK} 500,${ROOF_PEAK + 14} 44,74`" :fill="pal.roofEdge" />
-    </template>
     <!-- 다락방 (지붕 밑 공간) -->
     <polygon :points="atticPoints" :fill="roomFill('attic')" />
     <polygon :points="atticPoints" :fill="pal.texture" />
