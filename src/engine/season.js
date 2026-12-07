@@ -16,7 +16,9 @@
 
 export const SEASONS = ['봄', '여름', '가을', '겨울']
 export const HOLIDAYS = ['christmas', 'xmasDay', 'halloween']
-export const DECOR_KINDS = ['tree', 'snowman', 'presents', 'flowers', 'windchime', 'harvest', 'pumpkin']
+export const DECOR_KINDS = ['tree', 'snowman', 'presents', 'flowers', 'windchime', 'harvest', 'pumpkin', 'vase']
+// 정해진 시간이 지나면 치우는 장식 (분). 꽃병: 풀밭에서 꺾어 온 들꽃 (겨울엔 호랑가시 가지)
+export const DECOR_EXPIRE = { vase: 2 * 1440 }
 // 장식이 남아 있는 기간 (눈사람은 쌓인 눈이 다 녹을 때까지라 따로)
 const DECOR_KEEP = {
   tree: (cal) => cal.christmas,
@@ -113,6 +115,9 @@ export function stepDecor(decor, weather, cal, now) {
     out.push({ kind: 'snowman_melt' })
   }
   for (const k of DECOR_KINDS) if (decor[k] && !decor[k].ready && now - decor[k].at >= DECOR_READY_MIN) decor[k].ready = true
+  for (const [k, min] of Object.entries(DECOR_EXPIRE)) {
+    if (decor[k] && now - decor[k].at >= min) { decor[k] = null; out.push({ kind: `${k}_gone` }) }
+  }
   for (const [k, keep] of Object.entries(DECOR_KEEP)) {
     if (decor[k] && !keep(cal)) { decor[k] = null; out.push({ kind: `${k}_gone` }) }
   }
@@ -122,5 +127,6 @@ export function stepDecor(decor, weather, cal, now) {
 /** 화면용 요약 */
 export function decorView(decor) {
   const st = (d) => (d ? (d.ready ? 'done' : 'building') : null)
-  return { snow: snowOnGround(decor), snowAmount: Math.round(decor.snow), ...Object.fromEntries(DECOR_KINDS.map((k) => [k, st(decor[k])])) }
+  return { snow: snowOnGround(decor), snowAmount: Math.round(decor.snow), ...Object.fromEntries(DECOR_KINDS.map((k) => [k, st(decor[k])])),
+    vaseVariant: decor.vase?.variant ?? null }
 }

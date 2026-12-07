@@ -92,7 +92,7 @@ export function resolveDest(w, c, place) {
 
 function actionAvailable(w, c, def, info) {
   if (def.triggerOnly) return false
-  if (def.owner && def.owner !== c.id) return false
+  if (def.owner && ![].concat(def.owner).includes(c.id)) return false // owner: 'id' 또는 ['id', 'id']
   if (def.time && !def.time.includes(info.slot)) return false
   if (def.roomOwnersOnly && c.def.room !== def.place) return false
   if (def.requiresFlag && !c.flags[def.requiresFlag]) return false

@@ -16,9 +16,10 @@ export function collectLineKeys(data) {
   const ids = data.characters.characters.map((c) => c.id)
   const map = new Map()
   for (const a of data.actions) {
-    const who = a.owner ? [a.owner] : ids
+    const who = a.owner ? [].concat(a.owner) : ids
     add(map, a.lines, who, `행동 시작: ${a.label}`)
     add(map, a.returnLines, who, `외출 귀가: ${a.label}`)
+    add(map, a.returnLinesMiss, who, `외출 귀가 (빈손): ${a.label}`)
     if (a.multiDay) add(map, `${a.id}_done`, who, `완성: ${a.label}`)
   }
   for (const i of data.interactions) {

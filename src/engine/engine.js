@@ -7,7 +7,7 @@ import { buildGraph, buildHopMinutes, findPath, HOP_MINUTES, OUTSIDE, ENTRANCE }
 import { chooseNext, isNightFor, restoredNeeds, resolveDest, OVERWORK_ENERGY } from './brain.js'
 import * as social from './social.js'
 import { maybeEvent, eventList, eventsPerDay } from './events.js'
-import { calendarInfo, weatherWeights, emptyDecor, stepDecor, finishDecor, decorView } from './season.js'
+import { calendarInfo, weatherWeights, emptyDecor, stepDecor, placeDecor, finishDecor, decorView } from './season.js'
 import { makeEntry, pickHighlights } from './log.js'
 import { pickLine } from './lines.js'
 import { QUIRKS } from './quirks/index.js'
@@ -772,6 +772,11 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     } else if (def.episode) {
       talk.recordEpisode(w, def.episode, [c], { item: def.id, label: def.label, knownBy: def.episode === 'letter' ? [] : talk.witnesses(w, c) })
     }
+    if (def.placesDecor) {
+      placeDecor(w.decor, def.placesDecor, w.time, [c.id])
+      finishDecor(w.decor, def.placesDecor)
+      w.decor[def.placesDecor].variant = w.cal.season === '겨울' ? 'holly' : 'wild'
+    }
     if (def.requiresFlag) {
       c.flags[def.requiresFlag] = false
       if (def.id === 'write_letter_ryne') w.stat(c, 'letters')
@@ -791,13 +796,29 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (def?.cooldown) c.cooldowns[def.id] = w.time + def.cooldown
     if (a.partner && a.role === 'target') return
     talk.recordEpisode(w, def?.episode ?? 'outing', [c, ...(a.partner ? [w.chars[a.partner]] : [])], { item: a.id, label: a.label })
-    let key = def?.returnLines ?? idef?.lines?.return ?? 'return_default'
+    // 들고 온 걸로 이어서 할 일 (꽃병에 꽂기, 버섯 요리, 생선 굽기). 확률이 있으면 빈손으로 올 수도 있다
+    const after = def?.afterReturn ? w.actions.get(def.afterReturn) : null
+    const got = after && rng.chance(def.afterReturnChance ?? 1)
+    let key = (after && !got && def.returnLinesMiss) || (def?.returnLines ?? idef?.lines?.return ?? 'return_default')
     key = w.quirkChain(c, 'returnLines', key, a)
     const who = a.partner ? `{name}이(가) ${w.chars[a.partner].short}와(과) 함께` : '{name}이(가)'
     const item = def?.returnItem === 'food' ? ' 먹을 것을 잔뜩 들고' : ''
     w.log({ kind: 'return', importance: 2, actors: [c.id, ...(a.partner ? [a.partner] : [])], intensity: 1, key,
       rareKey: `return:${c.id}:${a.id}`, text: `${who}${item} 돌아왔다`, tokens: { name: c.short } })
     w.say(c, key, a.partner ? { target: w.chars[a.partner].short, _to: a.partner } : {}, 1)
+    if (got) begin(c, activityFromAction(c, after, resolveDest(w, c, after.place) ?? c.node))
+  }
+
+  // 한밤중에 깨서 잠깐 부엌에 다녀오기 (nightWake 행동). 혼자 자는 사람만, 하룻밤에 한 번까지
+  const NIGHT_WAKE_DEF = [...w.actions.values()].find((d) => d.nightWake)
+  function maybeNightWake(c, info) {
+    const a = c.activity
+    if (!NIGHT_WAKE_DEF || a?.kind !== 'sleep' || a.phase !== 'do' || a.partner || a.nightWoke) return
+    if (info.slot !== '밤' || w.time - a.startTick < 90 || a.endTick - w.time < 90) return
+    if (!rng.chance(NIGHT_WAKE_DEF.nightWake)) return
+    a.nightWoke = true
+    c.activity = null
+    begin(c, { ...activityFromAction(c, NIGHT_WAKE_DEF, resolveDest(w, c, NIGHT_WAKE_DEF.place)), backToBed: true })
   }
 
   // ─── 매 틱 ───
@@ -897,6 +918,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     flowers_gone: '시든 벚꽃 가지를 꽃병에서 뺐다',
     windchime_gone: '창가 풍경을 떼어 넣어 두었다',
     harvest_gone: '수확 바구니를 비웠다',
+    vase_gone: '식탁 꽃병의 꽃이 시들어서 치웠다',
   }
   function decorChanged(kind) {
     w.log({ kind: 'season', importance: kind === 'snowman_melt' || kind === 'snow_cover' ? 2 : 1, actors: [], key: `season_${kind}`, text: DECOR_LOG[kind] })
@@ -922,6 +944,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       w.quirk(c, 'onTick')
       if (!c.activity || c.activity.phase !== 'walk') readNotes(c)
       if (c.carrying && w.isAsleep(c)) stowCarrying(c) // 예전 저장본: 음식을 든 채 자고 있던 경우
+      maybeNightWake(c, info)
       const critical = checkCritical(c)
       mustJoinSleep(c, critical)
       const a = c.activity

@@ -129,3 +129,36 @@ test('계절마다 그 계절 사건만 일어날 수 있다', () => {
   assert.ok(!pool(new Date(2026, 9, 5)).includes('halloween'))
   assert.ok(pool(new Date(2026, 9, 30)).includes('halloween'))
 })
+
+test('들꽃 꺾기: 돌아와서 식탁 꽃병에 꽂고, 이틀 뒤 치운다 (겨울엔 호랑가시)', () => {
+  const w = createWorld({ data: loadData(), seed: 'vase', today: () => new Date(2026, 11, 7) })
+  const c = w.chars.khice
+  const def = w.actions.get('arrange_vase')
+  assert.ok(def?.triggerOnly && def.placesDecor === 'vase')
+  w.cancel(c, true)
+  c.activity = { kind: 'action', id: 'pick_flowers', label: '들꽃 꺾으러 가기', tags: ['외출'], phase: 'out', spot: 'meadow',
+    goesOut: true, startTick: w.time, endTick: w.time + 1, interruptible: true }
+  c.node = 'outside'; c.path = []
+  w.tick(1)
+  assert.equal(c.activity?.id, 'arrange_vase', '돌아오자마자 꽃병에 꽂으러 간다')
+  for (let i = 0; i < 120 && !w.decor.vase; i++) w.tick(1)
+  assert.equal(w.snapshot().decor.vase, 'done')
+  assert.equal(w.snapshot().decor.vaseVariant, 'holly')
+  w.tick(2 * 1440)
+  assert.equal(w.decor.vase, null)
+})
+
+test('한밤중에 깬 사람은 부엌에 다녀와서 다시 잔다', () => {
+  const data = loadData()
+  data.actions.find((a) => a.id === 'midnight_kitchen').nightWake = 1
+  const w = createWorld({ data, seed: 'night', today: null })
+  w.tick(1440 + 60 * 21) // 둘째 날 밤 9시 → 다들 잠들 때까지
+  let who = null
+  for (let i = 0; i < 600 && !who; i++) {
+    w.tick(1)
+    who = w.list.find((c) => c.activity?.id === 'midnight_kitchen') ?? null
+  }
+  assert.ok(who, '누군가 자다 깬다')
+  for (let i = 0; i < 120 && !w.isAsleep(who); i++) w.tick(1)
+  assert.ok(w.isAsleep(who), '부엌 다녀와서 다시 잔다')
+})
