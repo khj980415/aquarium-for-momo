@@ -152,7 +152,8 @@ test('한밤중에 깬 사람은 부엌에 다녀와서 다시 잔다', () => {
   const data = loadData()
   data.actions.find((a) => a.id === 'midnight_kitchen').nightWake = 1
   const w = createWorld({ data, seed: 'night', today: null })
-  w.tick(1440 + 60 * 21) // 둘째 날 밤 9시 → 다들 잠들 때까지
+  w.tick(1440)
+  while (w.clock().hour !== 21) w.tick(1) // 밤 9시부터 (게임은 아침에 시작한다)
   let who = null
   for (let i = 0; i < 600 && !who; i++) {
     w.tick(1)
@@ -161,4 +162,6 @@ test('한밤중에 깬 사람은 부엌에 다녀와서 다시 잔다', () => {
   assert.ok(who, '누군가 자다 깬다')
   for (let i = 0; i < 120 && !w.isAsleep(who); i++) w.tick(1)
   assert.ok(w.isAsleep(who), '부엌 다녀와서 다시 잔다')
+  // 하룻밤에 한 번만 깬다
+  for (let i = 0; i < 180; i++) { w.tick(1); assert.notEqual(who.activity?.id, 'midnight_kitchen', '같은 밤에 또 깨면 안 된다') }
 })
