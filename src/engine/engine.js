@@ -769,7 +769,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if ((idef.tags ?? []).includes('선물') && outcome !== 'fight') talk.recordEpisode(w, 'gift', [c, t], { item: idef.id, label: gift?.label ?? idef.label, gift: gift?.id ?? null, knownBy: seen })
     // 조건이 맞는 대화가 있으면 여러 턴으로 주고받고, 없으면 한 줄씩
     const conv = talk.pickConversation(w, c, t, idef, outcome, timeInfo(w.time).slot)
-    if (conv) opening.conv = { id: conv.conv.id, a: conv.a.id, b: conv.b.id, ep: conv.episode ? w.episodes.indexOf(conv.episode) : -1 }
+    if (conv) opening.conv = { id: conv.conv.id, a: conv.a.id, b: conv.b.id, ep: conv.episode?.id ?? null } // 걷는 사이 기억 목록이 밀려도 같은 기억을 찾게 id 로
     else {
       const lk = idef.lines ?? {}
       opening.lines = { start: lk.start ?? null, res: (outcome === 'great' ? lk.good : lk[outcome]) ?? null, item: gift?.label ?? '선물' }
@@ -813,7 +813,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (op.conv) {
       const conv = talk.conversationsOf(w.data).list.find((x) => x.id === op.conv.id)
       const a = w.chars[op.conv.a], b = w.chars[op.conv.b]
-      if (conv && a && b) talk.startConversation(w, { conv, a, b, episode: op.conv.ep >= 0 ? w.episodes[op.conv.ep] ?? null : null }, { slot: timeInfo(w.time).slot })
+      if (conv && a && b) talk.startConversation(w, { conv, a, b, episode: op.conv.ep != null ? w.episodes.find((e) => e.id === op.conv.ep) ?? null : null }, { slot: timeInfo(w.time).slot })
     } else if (op.lines) {
       const { start, res, item } = op.lines
       w.say(c, start, { target: t.short, item, _to: t.id }, 0.6)
