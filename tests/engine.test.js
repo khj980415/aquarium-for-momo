@@ -274,3 +274,23 @@ test('모모가 같이 가자고 조르면 산크레드는 따라가거나 거�
   }
   assert.ok(yes > 0 && no > 0, `수락 ${yes} / 거절 ${no}`)
 })
+
+test('같이 하던 걸 마치면 그 짝과는 잠깐 각자 지낸다 (키체·테이는 20분, 나머지는 40분)', () => {
+  const w = world({ seed: 'a' })
+  const ended = {}
+  const prev = {}
+  for (let i = 0; i < 1440 * 4; i++) {
+    w.tick(1)
+    for (const c of w.list) {
+      const a = c.activity
+      const key = a?.kind === 'interaction' ? [c.id, a.partner].sort().join('-') : null
+      if (prev[c.id] && prev[c.id] !== key) ended[prev[c.id]] = w.time
+      if (key && prev[c.id] !== key && ended[key] != null) {
+        const gap = w.time - ended[key]
+        const min = key === 'khice-tei' ? 20 : 40
+        if (!w.interactions.get(a.id)?.sleep && !w.interactions.get(a.id)?.fixedOutcome) assert.ok(gap >= min, `${key} ${a.id} ${gap}분 만에 또`)
+      }
+      prev[c.id] = key
+    }
+  }
+})

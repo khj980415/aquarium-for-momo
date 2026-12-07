@@ -144,8 +144,10 @@ test('들꽃 꺾기: 돌아와서 식탁 꽃병에 꽂고, 이틀 뒤 치운다 
   for (let i = 0; i < 120 && !w.decor.vase; i++) w.tick(1)
   assert.equal(w.snapshot().decor.vase, 'done')
   assert.equal(w.snapshot().decor.vaseVariant, 'holly')
+  const firstAt = w.decor.vase.at
   w.tick(2 * 1440)
-  assert.equal(w.decor.vase, null)
+  // 이틀 사이 누가 또 꽃을 꺾어 와 새로 꽂았을 수는 있다. 처음 꽂은 꽃병만 치워졌으면 된다
+  assert.ok(w.decor.vase == null || w.decor.vase.at > firstAt, JSON.stringify(w.decor.vase))
 })
 
 test('한밤중에 깬 사람은 부엌에 다녀와서 다시 잔다', () => {

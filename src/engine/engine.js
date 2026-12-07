@@ -844,6 +844,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     // 같이 자다 끊겼으면 바로 다시 따라 눕지 않는다 (눕기 ↔ 멈추기 반복 방지)
     if (a.kind === 'sleep' && a.partner) c.cooldowns[JOIN_SLEEP_CD] = w.time + JOIN_SLEEP_COOLDOWN
     if (a.kind === 'interaction' && a.partner) {
+      setApart(c, a.partner) // 중간에 끊겨도 마친 것처럼 잠깐 각자
       const p = w.chars[a.partner]
       if (p.activity?.kind === 'interaction' && p.activity.partner === c.id) p.activity = null
     }
@@ -901,6 +902,11 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   }
 
   // ─── 활동 종료 ───
+  const APART_MINUTES = 40
+  function setApart(c, otherId) {
+    const r = (w.data.characters.relations ?? []).find((x) => x.from === c.id && x.to === otherId)
+    c.cooldowns[`apart:${otherId}`] = w.time + (r?.apartMinutes ?? APART_MINUTES)
+  }
   function finish(c) {
     const a = c.activity
     c.activity = null
@@ -913,6 +919,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       return
     }
     if (a.kind === 'check') return finishCheck(c, a)
+    // 같이 하던 걸 마치면 그 짝과는 잠깐 각자 지낸다 (계속 붙어 다니지 않게). 짝마다 relations 의 apartMinutes
+    if (a.kind === 'interaction' && a.partner) setApart(c, a.partner)
     if (a.kind === 'react') {
       const ev = w.eventList.find((e) => e.id === a.id)
       if (ev?.decor) finishDecor(w.decor, ev.decor)
@@ -989,7 +997,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     a.nightWoke = true
     c.flags.nightWokeAt = w.time
     c.activity = null
-    begin(c, { ...activityFromAction(c, NIGHT_WAKE_DEF, resolveDest(w, c, NIGHT_WAKE_DEF.place)), backToBed: true })
+    begin(c, { ...activityFromAction(c, NIGHT_WAKE_DEF, resolveDest(w, c, NIGHT_WAKE_DEF.place)), backToBed: true, noDisturb: true }) // 비몽사몽인 사람에게는 말 걸지 않는다 (끌려가면 다시 못 잔다)
   }
 
   // ─── 매 틱 ───

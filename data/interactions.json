@@ -82,7 +82,7 @@
     "lines": { "start": "comb_hair_start", "good": "comb_hair_good", "awkward": "comb_hair_awkward", "refuse": "comb_hair_refuse" } },
   { "id": "tei_braid_hair", "label": "머리 땋아 주기", "targetJosa": "에게", "duration": [15, 25], "base": { "호감": 4, "친숙도": 1 },
     "effects": { "교류": 16, "즐거움": 12 }, "traits": {}, "tags": ["키체", "손 쓰기"], "place": "room_couple", "object": "sewing_table",
-    "time": ["아침", "낮", "저녁"], "weight": 1.3, "cooldown": 1440,
+    "time": ["아침", "낮", "저녁"], "weight": 2.2, "cooldown": 1440,
     "pair": ["tei", "khice"], "icon": "comb", "note": "테이가 키체 머리를 말없이 정성껏 땋아 준다",
     "log": { "good": "{name}이(가) {target}의 머리를 땋아 준다", "great": "{name}이(가) {target}의 머리를 반듯하게 땋아 줬다. {target}이(가) 거울을 보고 활짝 웃는다", "awkward": "{name}이(가) {target}의 머리를 땋다가 한 가닥이 삐져나왔다" },
     "lines": { "start": "tei_braid_hair_start", "good": "tei_braid_hair_good", "awkward": "tei_braid_hair_awkward", "refuse": "tei_braid_hair_refuse" } },
