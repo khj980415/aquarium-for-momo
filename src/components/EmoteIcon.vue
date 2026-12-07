@@ -8,13 +8,13 @@
 </template>
 
 <script>
-import { emoteRuns, EMOTE_CELLS } from '../stage/emotes.js'
+import { emoteRuns, EMOTE_CELLS, EMOTE_CELL_PX } from '../stage/emotes.js'
 
 export default {
   name: 'EmoteIcon',
   props: {
     kind: { type: String, required: true },
-    cell: { type: Number, default: 2 },
+    cell: { type: Number, default: EMOTE_CELL_PX }, // 무대에서 아이콘 1칸 = 몇 px (캐릭터 그림 1칸 = 1px)
     calm: { type: Boolean, default: false },
   },
   data: () => ({ N: EMOTE_CELLS }),
