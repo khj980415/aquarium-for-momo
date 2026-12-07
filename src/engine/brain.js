@@ -115,6 +115,21 @@ export function crewOptions(w, c, def) {
     && staysHome(w, crew))
 }
 
+/**
+ * 모임(gather)에 올 수 있는 사람들. 집에 깨어 있고, 끊으면 안 되는 일(둘이 하는 활동·외출 준비)이나
+ * 낮잠·다른 모임 중이 아닌 사람. 배가 너무 고프거나 지친 사람도 뺀다 (모임 중에 급한 욕구로 끊기지 않게)
+ */
+export function gatherJoiners(w, host, def) {
+  const g = def.gather ?? {}
+  return w.list.filter((o) => {
+    if (o === host || !canJoinCrew(w, o, host)) return false
+    const a = o.activity
+    if (a && (a.id === 'nap' || a.kind === 'react' || a.kind === 'check' || a.host || a.backToBed)) return false
+    if (o.needs.기력 < 15 || (o.needs.배부름 < 15 && !(g.feeds))) return false
+    return (g.chance?.[o.id] ?? g.chance?.default ?? 0.7) > 0
+  })
+}
+
 /** 이 사람들이 다 나가도 집에 누군가 남는가 (무대가 텅 비지 않게) */
 export function staysHome(w, going) {
   return w.list.some((o) => !going.includes(o.id) && w.isHome(o))
@@ -124,6 +139,9 @@ function actionAvailable(w, c, def, info) {
   if (def.triggerOnly) return false
   if (def.owner && ![].concat(def.owner).includes(c.id)) return false // owner: 'id' 또는 ['id', 'id']
   if (def.crews && !crewOptions(w, c, def).length) return false
+  if (def.gather?.min && gatherJoiners(w, c, def).length < def.gather.min) return false
+  // 모임·저녁 차리기는 누가 벌써 하고 있으면 또 시작하지 않는다 (둘이 동시에 저녁을 짓지 않게)
+  if ((def.gather || def.noDisturb) && w.list.some((o) => o !== c && o.activity?.id === def.id)) return false
   if (def.time && !def.time.includes(info.slot)) return false
   if (def.roomOwnersOnly && c.def.room !== def.place) return false
   if (def.requiresFlag && !c.flags[def.requiresFlag]) return false
@@ -154,6 +172,7 @@ function interactionAvailable(w, c, t, def, info, replaced) {
   if (rq.targetBusyTag && !(t.activity?.phase === 'do' && (t.activity.tags ?? []).includes(rq.targetBusyTag))) return false
   if (def.sleep && sleepFactor(t, info.hour) < 1) return false
   if (def.outside && w.outsideCount() > 0) return false
+  if (t.activity?.noDisturb) return false
   if (c.cooldowns[def.id] > w.time) return false
   return true
 }

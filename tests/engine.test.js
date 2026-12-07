@@ -59,15 +59,18 @@ test('관계 라벨 계산', () => {
   assert.equal(relationLabel({ familiarity: 0, affection: -90, label: '부부' }), '부부')
 })
 
-test('동시에 밖에 있는 사람은 1명 (같이 외출·따라나서기 제외)', () => {
+test('동시에 밖에 있는 사람은 1명 (같이 외출·따라나서기·정해 둔 일행 제외)', () => {
   const w = world()
   for (let i = 0; i < 1440 * 4; i++) {
     w.tick(1)
     const out = w.list.filter((c) => c.node === 'outside')
     if (out.length > 1) {
-      const together = out.length === 2 && out[0].activity?.partner === out[1].id && out[1].activity?.partner === out[0].id
+      // 둘이 나간 짝이거나, 같은 조합(crew)으로 같이 나간 일행 (버섯 따기 키체·테이·모모 등)
+      const party = (c) => [c.id, ...(c.activity?.crew ?? (c.activity?.partner ? [c.activity.partner] : []))].sort().join()
+      // 일행 중 아직 현관으로 걸어오는 사람이 있을 수 있으니 밖에 있는 사람이 모두 한 일행이기만 하면 된다
+      const together = out.every((c) => party(c) === party(out[0]) && party(out[0]).split(',').includes(c.id))
       assert.ok(together, `${w.clock().hhmm} 밖: ${out.map((c) => c.id)}`)
-      assert.equal(w.whereIs(out[0]), w.whereIs(out[1]), '같이 나가면 같은 장소')
+      for (const c of out) assert.equal(w.whereIs(c), w.whereIs(out[0]), '같이 나가면 같은 장소')
     }
   }
 })
@@ -207,10 +210,11 @@ test('테이→키체 상호작용에서 투닥거림이 나오지 않는다', (
   assert.equal(w.stats.chars.tei.initiated.khice?.fight ?? 0, 0)
 })
 
-test('1단계 완료 기준 (시드 3개 × 7일, 기준마다 2개 이상 통과)', () => {
-  // 린 편지처럼 하루 확률로 정해지는 기준은 시드 하나로는 운에 갈린다 (활동이 늘면 난수 순서가 바뀐다)
-  const runs = ['c', 'a', 'b'].map((seed) => checkCriteria(world({ seed }).tick(1440 * 7)))
-  const failed = runs[0].filter((_, i) => runs.filter((r) => !r[i].ok).length > 1)
+test('1단계 완료 기준 (시드 5개 × 7일, 기준마다 3개 이상 통과)', () => {
+  // 린 편지처럼 하루 확률로 정해지는 기준은 시드 하나로는 운에 갈린다 (활동이 늘면 난수 순서가 바뀐다).
+  // 24개 시드로 보면 기준 미달은 6판에 1판꼴이라, 시드 3개 중 2개는 운 나쁘면 같이 걸린다 → 5개 중 3개로
+  const runs = ['c', 'a', 'b', 'd', 'e'].map((seed) => checkCriteria(world({ seed }).tick(1440 * 7)))
+  const failed = runs[0].filter((_, i) => runs.filter((r) => !r[i].ok).length > 2)
   assert.deepEqual(failed, [], failed.map((f) => `${f.text} (${f.detail})`).join('\n'))
 })
 

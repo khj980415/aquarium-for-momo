@@ -18,7 +18,7 @@ const KEYS = {
   action: ['id', 'label', 'place', 'object', 'duration', 'effects', 'effectsPerMin', 'traits', 'tags', 'time', 'mods', 'interruptible', 'owner',
     'lines', 'log', 'icon', 'sleep', 'multiDay', 'progressGoal', 'roomOwnersOnly', 'returnLines', 'returnItem', 'virtual', 'requiresFlag',
     'requiresOverworker', 'whenTargetOut', 'listenerEffects', 'weight', 'cooldown', 'triggerOnly', 'episode', 'spot',
-    'afterReturn', 'afterReturnChance', 'returnLinesMiss', 'placesDecor', 'nightWake', 'crews'],
+    'afterReturn', 'afterReturnChance', 'returnLinesMiss', 'placesDecor', 'nightWake', 'crews', 'gather', 'then', 'noDisturb'],
   conversation: ['id', 'label', 'interactions', 'outcomes', 'a', 'b', 'either', 'chance', 'when', 'recall', 'turns', 'weight', 'cooldown', 'special', 'note'],
   when: ['time', 'weather', 'affectionMin', 'affectionMax', 'relation', 'mood', 'outfitMin'],
   recall: ['kind', 'involves', 'knownBy', 'item', 'only', 'ordered', 'withinMinutes'],
@@ -235,6 +235,18 @@ export function validateData(data) {
     if (a.crews != null) {
       if (a.place !== 'outside' || !Array.isArray(a.crews) || !a.crews.every((cr) => Array.isArray(cr) && cr.length)) err(`${where}.crews: 외출 행동에만, [[id, id], [id]] 형태`)
       else for (const id of a.crews.flat()) if (!charIds.has(id)) err(`${where}.crews: 없는 캐릭터 "${id}"`)
+    }
+    if (a.gather != null) {
+      const j = data.actions.find((x) => x.id === a.gather.join)
+      if (!j?.triggerOnly) err(`${where}.gather.join "${a.gather.join}"은(는) triggerOnly 행동이어야 합니다`)
+      for (const [k, v] of Object.entries(a.gather.chance ?? {})) {
+        if (k !== 'default' && !charIds.has(k)) err(`${where}.gather.chance: 없는 캐릭터 "${k}"`)
+        if (typeof v !== 'number' || v < 0 || v > 1) err(`${where}.gather.chance.${k}: 0~1`)
+      }
+    }
+    if (a.then != null) {
+      if (!data.actions.some((x) => x.id === a.then.id && x.triggerOnly)) err(`${where}.then "${a.then.id}"은(는) triggerOnly 행동이어야 합니다`)
+      checkSlots(a.then.time, `${where}.then.time`)
     }
     if (a.afterReturn != null && !data.actions.some((x) => x.id === a.afterReturn && x.triggerOnly)) err(`${where}: afterReturn "${a.afterReturn}"은(는) triggerOnly 행동이어야 합니다`)
     if (a.whenTargetOut && !charIds.has(a.whenTargetOut)) err(`${where}: whenTargetOut "${a.whenTargetOut}"은(는) 없는 캐릭터입니다`)
