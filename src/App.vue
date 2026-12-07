@@ -56,7 +56,7 @@ import { spreadOffsets } from './stage/overlap.js'
 import { gaitOf } from './stage/emotes.js'
 import { frameRoute, pointOnRoute, routeLength, remainingRoute, destOf, WALK_PX_PER_MIN } from './stage/routes.js'
 import { loadSave, writeSave, clearSave, exportSave, parseSave, storeSave } from './game/save.js'
-import { loadSettings, writeSettings, BUBBLE_PRESETS } from './game/settings.js'
+import { loadSettings, writeSettings, BUBBLE_PRESETS, tickMsOf } from './game/settings.js'
 import { createSpecialLines } from './game/specialLines.js'
 import StoneStage from './components/StoneStage.vue'
 import OutsideStage from './components/OutsideStage.vue'
@@ -65,7 +65,6 @@ import CharacterCard from './components/CharacterCard.vue'
 import CatchUpModal from './components/CatchUpModal.vue'
 import SettingsPanel from './components/SettingsPanel.vue'
 
-const TICK_MS = 1000
 const BUBBLE_MS = 3200
 const FEED_MAX = 400
 const SAVE_EVERY_MS = 60 * 1000
@@ -101,6 +100,10 @@ export default {
   computed: {
     // 움직임 줄이기: '기기 설정대로'면 브라우저 설정을 따른다
     realClock() { return this.settings.clock === 'real' },
+    // 1x 에서 게임 1분(1틱)이 현실 몇 ms 인지 (설정 > 시간 흐름). 느릴수록 길다
+    tickMs() { return tickMsOf(this.settings.pace) },
+    // 걸음걸이(발 바꾸기)도 시간 흐름에 맞춰 조금 느긋하게 — 미끄러지듯 보이지 않을 만큼만
+    gaitStretch() { return Math.sqrt(this.tickMs / 1000) },
     calm() { return this.settings.motion === 'auto' ? this.reducedMotion : this.settings.motion === 'reduce' },
     selected() { return this.snapshot?.chars.find((c) => c.id === this.selectedId) ?? null },
     placeTabs() {
@@ -178,7 +181,7 @@ export default {
       this.attach(world)
       // 현실 시각 모드: 지금 시각까지 맞춘다. 아니면 자리를 비운 만큼 따라잡는다
       if (this.realClock) this.syncReal()
-      else if (away > 60 * 1000) this.runCatchUp(away)
+      else if (away > 60 * 1000) this.runCatchUp(away, 1000 / this.tickMs)
     },
     attach(world) {
       this.world = world
@@ -195,10 +198,11 @@ export default {
       this.prev = this.cur
       this.positions = this.cur
     },
-    runCatchUp(ms) {
+    // ms: 현실로 비운 시간. tps: 현실 1초에 몇 틱 (시간 흐름이 느리면 1보다 작다)
+    runCatchUp(ms, tps = 1) {
       this.vis = {}
       this.muted = true
-      const res = this.world.catchUp(ms)
+      const res = this.world.catchUp(ms, { ticksPerSecond: tps })
       this.muted = false
       this.feed = this.world.logs.slice(-120)
       this.diary = [...this.world.diary]
@@ -248,16 +252,18 @@ export default {
         alpha = (now.getSeconds() * 1000 + now.getMilliseconds()) / 60000
       } else if (dt > 60 * 1000 && this.speed > 0) {
         // 탭이 오래 숨겨져 있었다면 부재 따라잡기
-        this.runCatchUp(dt * this.speed)
+        this.runCatchUp(dt * this.speed, 1000 / this.tickMs)
       } else if (this.speed > 0) {
+        const tickMs = this.tickMs
         this.acc += Math.min(dt, 1000) * this.speed
         let n = 0
-        while (this.acc >= TICK_MS && n < 10) { this.acc -= TICK_MS; this.step(); n++ }
-        if (this.acc > TICK_MS) this.acc = 0
+        while (this.acc >= tickMs && n < 10) { this.acc -= tickMs; this.step(); n++ }
+        if (this.acc > tickMs) this.acc = 0
       }
-      if (alpha == null) alpha = this.speed > 0 ? Math.min(1, this.acc / TICK_MS) : 1
+      if (alpha == null) alpha = this.speed > 0 ? Math.min(1, this.acc / this.tickMs) : 1
       this.walkFrame = Math.floor(ts / 260) % 2
       // 기분에 따라 발 바꾸는 빠르기가 다르다 (신나면 총총, 졸리면 느릿느릿)
+      const stretch = this.realClock ? 1 : this.gaitStretch
       const moodBy = {}
       for (const c of this.snapshot?.chars ?? []) moodBy[c.id] = c.mood
       const pos = {}
@@ -284,7 +290,7 @@ export default {
           baseY,
           pose,
           facing: Math.abs(dx) > 0.2 ? Math.sign(dx) : old?.facing ?? b.facing,
-          frame: pose === 'walk' ? Math.floor(ts / gaitOf(moodBy[id]).stepMs) % 2 : 0,
+          frame: pose === 'walk' ? Math.floor(ts / (gaitOf(moodBy[id]).stepMs * stretch)) % 2 : 0,
         }
       }
       this.spread(pos, dt)
@@ -386,6 +392,7 @@ export default {
       this.settings = { ...this.settings, [key]: v }
       writeSettings(this.settings)
       if (key === 'bubbles' && v === 'off') this.bubbles = []
+      if (key === 'pace') this.acc = 0
       if (key === 'clock') {
         this.acc = 0
         this.vis = {}
