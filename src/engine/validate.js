@@ -13,16 +13,17 @@ import { conversationsOf, EPISODE_KINDS } from './talk.js'
 const KEYS = {
   character: ['id', 'name', 'short', 'nameEn', 'realName', 'gender', 'room', 'traits', 'needRates', 'likes', 'dislikes', 'routine', 'quirks', 'signature', 'neverDo', 'nicknames'],
   routine: ['wake', 'sleep', 'wash'],
-  relation: ['from', 'to', 'affection', 'familiarity', 'label', 'initiateMul', 'followOutChance'],
+  relation: ['from', 'to', 'affection', 'familiarity', 'label', 'initiateMul', 'followOutChance', 'inviteOutChance', 'acceptInviteChance'],
   pairOverride: ['pair', 'compat'],
   action: ['id', 'label', 'place', 'object', 'duration', 'effects', 'effectsPerMin', 'traits', 'tags', 'time', 'mods', 'interruptible', 'owner',
     'lines', 'log', 'icon', 'sleep', 'multiDay', 'progressGoal', 'roomOwnersOnly', 'returnLines', 'returnItem', 'virtual', 'requiresFlag',
-    'requiresOverworker', 'whenTargetOut', 'listenerEffects', 'weight', 'cooldown', 'triggerOnly', 'episode', 'spot'],
+    'requiresOverworker', 'whenTargetOut', 'listenerEffects', 'weight', 'cooldown', 'triggerOnly', 'episode', 'spot',
+    'afterReturn', 'afterReturnChance', 'returnLinesMiss', 'placesDecor', 'nightWake', 'crews'],
   conversation: ['id', 'label', 'interactions', 'outcomes', 'a', 'b', 'either', 'chance', 'when', 'recall', 'turns', 'weight', 'cooldown', 'special', 'note'],
   when: ['time', 'weather', 'affectionMin', 'affectionMax', 'relation', 'mood', 'outfitMin'],
   recall: ['kind', 'involves', 'knownBy', 'item', 'only', 'ordered', 'withinMinutes'],
   interaction: ['id', 'label', 'duration', 'base', 'effects', 'traits', 'tags', 'pair', 'pairMode', 'lines', 'log', 'icon', 'place', 'object',
-    'time', 'requires', 'consumesCarrying', 'weight', 'cooldown', 'sleep', 'outside', 'fixedOutcome', 'replaces', 'triggerOnly', 'note', 'listenerEffects', 'forceAccept', 'joinChance', 'spot', 'targetJosa'],
+    'time', 'requires', 'consumesCarrying', 'weight', 'cooldown', 'sleep', 'outside', 'fixedOutcome', 'replaces', 'triggerOnly', 'note', 'listenerEffects', 'forceAccept', 'joinChance', 'spot', 'targetJosa', 'mods'],
   event: ['id', 'label', 'weight', 'time', 'weather', 'place', 'object', 'react', 'lines', 'log', 'icon', 'season', 'holiday', 'snowGround', 'decor', 'needsDecor'],
   react: ['traits', 'max', 'effects', 'duration', 'tags', 'lines', 'emote'],
   room: ['id', 'label', 'floor', 'objects'],
@@ -230,7 +231,12 @@ export function validateData(data) {
     checkNeedMap(a.listenerEffects, `${where}.listenerEffects`)
     checkTraitWeights(a.traits, `${where}.traits`)
     checkSlots(a.time, `${where}.time`)
-    if (a.owner != null && !charIds.has(a.owner)) err(`${where}: owner "${a.owner}"은(는) 없는 캐릭터입니다`)
+    for (const o of a.owner == null ? [] : [].concat(a.owner)) if (!charIds.has(o)) err(`${where}: owner "${o}"은(는) 없는 캐릭터입니다`)
+    if (a.crews != null) {
+      if (a.place !== 'outside' || !Array.isArray(a.crews) || !a.crews.every((cr) => Array.isArray(cr) && cr.length)) err(`${where}.crews: 외출 행동에만, [[id, id], [id]] 형태`)
+      else for (const id of a.crews.flat()) if (!charIds.has(id)) err(`${where}.crews: 없는 캐릭터 "${id}"`)
+    }
+    if (a.afterReturn != null && !data.actions.some((x) => x.id === a.afterReturn && x.triggerOnly)) err(`${where}: afterReturn "${a.afterReturn}"은(는) triggerOnly 행동이어야 합니다`)
     if (a.whenTargetOut && !charIds.has(a.whenTargetOut)) err(`${where}: whenTargetOut "${a.whenTargetOut}"은(는) 없는 캐릭터입니다`)
     if (a.mods) {
       checkKeys(a.mods, KEYS.mods, `${where}.mods`)
@@ -257,7 +263,7 @@ export function validateData(data) {
     for (const s of c.signature ?? []) {
       const a = data.actions.find((x) => x.id === s)
       if (!a) err(`characters.json (${c.id}).signature: 행동 "${s}"이(가) actions.json 에 없습니다`)
-      else if (a.owner !== c.id) err(`characters.json (${c.id}).signature: 행동 "${s}"의 owner 가 "${c.id}"이(가) 아닙니다 (현재: ${a.owner})`)
+      else if (![].concat(a.owner).includes(c.id)) err(`characters.json (${c.id}).signature: 행동 "${s}"의 owner 가 "${c.id}"이(가) 아닙니다 (현재: ${a.owner})`)
     }
   }
 

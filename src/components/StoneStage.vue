@@ -206,6 +206,8 @@
     <image v-if="decor.flowers" v-bind="DECO.flowers" :href="'deco/flowers.png'" class="pixel" />
     <image v-if="decor.windchime" v-bind="DECO.windchime" :href="'deco/windchime.png'" class="pixel chime" :class="{ calm: reducedMotion }" />
     <image v-if="decor.harvest" v-bind="DECO.harvest" :href="'deco/harvest.png'" class="pixel" />
+    <!-- 풀밭에서 꺾어 온 들꽃 꽃병 (겨울엔 호랑가시 가지), 이틀 뒤 치운다 -->
+    <image v-if="decor.vase" v-bind="DECO.vase" :href="decor.vaseVariant === 'holly' ? 'deco/vase-holly.png' : 'deco/vase-wild.png'" class="pixel" />
 
     <!-- 시간대 빛 (집 안) -->
     <rect x="40" y="70" width="920" height="350" :fill="timeOverlay" class="overlay" />

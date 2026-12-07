@@ -109,8 +109,8 @@
     { "from": "khice", "to": "momo", "affection": 80, "familiarity": 85, "label": "언니 동생" },
     { "from": "momo", "to": "tei", "affection": 55, "familiarity": 60 },
     { "from": "tei", "to": "momo", "affection": 55, "familiarity": 60 },
-    { "from": "momo", "to": "thancred", "affection": 80, "familiarity": 75, "label": "짝사랑" },
-    { "from": "thancred", "to": "momo", "affection": 70, "familiarity": 75, "label": "지킬 대상" }
+    { "from": "momo", "to": "thancred", "affection": 80, "familiarity": 75, "label": "짝사랑", "inviteOutChance": 0.7 },
+    { "from": "thancred", "to": "momo", "affection": 70, "familiarity": 75, "label": "지킬 대상", "acceptInviteChance": 0.5 }
   ],
   "pairOverrides": []
 }

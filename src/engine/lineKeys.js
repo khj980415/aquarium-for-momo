@@ -16,9 +16,10 @@ export function collectLineKeys(data) {
   const ids = data.characters.characters.map((c) => c.id)
   const map = new Map()
   for (const a of data.actions) {
-    const who = a.owner ? [a.owner] : ids
+    const who = a.crews ? [...new Set(a.crews.flat())] : a.owner ? [].concat(a.owner) : ids
     add(map, a.lines, who, `행동 시작: ${a.label}`)
     add(map, a.returnLines, who, `외출 귀가: ${a.label}`)
+    add(map, a.returnLinesMiss, who, `외출 귀가 (빈손): ${a.label}`)
     if (a.multiDay) add(map, `${a.id}_done`, who, `완성: ${a.label}`)
   }
   for (const i of data.interactions) {
@@ -59,6 +60,12 @@ export function collectLineKeys(data) {
   add(map, 'toy_given', ids, '플레이어가 장난감을 줌')
   add(map, 'woken', ids, '플레이어가 자는 걸 깨움')
   add(map, 'return_default', ids, '외출 귀가 (기본)')
+  for (const r of data.characters.relations ?? []) {
+    if (!r.inviteOutChance) continue
+    add(map, 'invite_out', [r.from], '나가면서 같이 가자고 조름 ({target}=조르는 상대, {item}=외출)')
+    add(map, 'invite_accept', [r.to], '같이 가자는 말에 수락')
+    add(map, 'invite_refuse', [r.to], '같이 가자는 말에 거절')
+  }
   for (const m of MOODS) add(map, `thought_${m}`, ids, `캐릭터 카드 속마음: ${m}`)
   return [...map.values()].map((e) => ({ key: e.key, speakers: [...e.speakers], why: [...e.why] }))
 }

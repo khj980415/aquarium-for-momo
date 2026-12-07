@@ -4,10 +4,10 @@ import { timeInfo, initWeather, stepWeather, MIN_PER_DAY } from './clock.js'
 import { NEEDS, baseDecay, addNeeds, moodOf, clamp } from './needs.js'
 import { EMOTE_KINDS, EMOTE_MINUTES, TOUCH_EMOTE, walkMinutesFor } from './emotes.js'
 import { buildGraph, buildHopMinutes, findPath, HOP_MINUTES, OUTSIDE, ENTRANCE } from './movement.js'
-import { chooseNext, isNightFor, restoredNeeds, resolveDest, OVERWORK_ENERGY } from './brain.js'
+import { chooseNext, isNightFor, restoredNeeds, resolveDest, crewOptions, canJoinCrew, staysHome, hasPlan, OVERWORK_ENERGY } from './brain.js'
 import * as social from './social.js'
 import { maybeEvent, eventList, eventsPerDay } from './events.js'
-import { calendarInfo, weatherWeights, emptyDecor, stepDecor, finishDecor, decorView } from './season.js'
+import { calendarInfo, weatherWeights, emptyDecor, stepDecor, placeDecor, finishDecor, decorView } from './season.js'
 import { makeEntry, pickHighlights } from './log.js'
 import { pickLine } from './lines.js'
 import { QUIRKS } from './quirks/index.js'
@@ -120,7 +120,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   w.stat = (c, key, sub) => {
     const s = w.stats.chars[c.id]
     if (sub) s[key][sub] = (s[key][sub] ?? 0) + 1
-    else s[key] += 1
+    else s[key] = (s[key] ?? 0) + 1
   }
 
   // ─── 로그 · 대사 ───
@@ -266,8 +266,73 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (def.sleep && trySleepTogether(c)) return
     const act = activityFromAction(c, def, dest)
     if (cand.target) act.target = cand.target.id
+    // 같이 갈 사람을 먼저 정한다 (현관에 서 있으면 begin 하자마자 나가 버리므로)
+    if (act.goesOut && def.crews) startCrew(c, act, def)
+    else if (act.goesOut) tryFollowOut(c, act)
+    if (act.goesOut) tryInviteOut(c, act)
     begin(c, act)
-    if (act.goesOut) tryFollowOut(c, act)
+  }
+
+  // ─── 여럿이 같이 나가기 (행동의 crews 조합 중 하나) ───
+  /** 같이 간 사람들 (나 빼고) */
+  const crewOf = (a) => a?.crew ?? (a?.partner ? [a.partner] : [])
+  /** '{name}이(가) 테이, 모모와(과) 함께' 의 뒷부분 */
+  const withWhom = (a) => crewOf(a).map((id) => w.chars[id].short).join(', ')
+  /** 나가려는 c 의 외출(act)에 f 를 붙인다. f 는 하던 일을 접는다 */
+  function joinOuting(c, act, f) {
+    const others = [...crewOf(act), f.id]
+    act.returnAt ??= w.time + 10 + act.duration
+    Object.assign(act, { partner: others[0], crew: others, role: 'initiator' })
+    const all = [c.id, ...others]
+    // 이미 같이 가기로 한 사람들의 일행 목록도 고친다
+    for (const id of others) {
+      const o = w.chars[id]
+      if (o === f) continue
+      if (o.activity?.role === 'target' && o.activity.partner === c.id) o.activity.crew = all.filter((x) => x !== id)
+    }
+    cancel(f, true)
+    begin(f, { ...act, partner: c.id, crew: all.filter((x) => x !== f.id), role: 'target', path: undefined, meet: undefined })
+  }
+  function startCrew(c, act, def) {
+    const crew = rng.pick(crewOptions(w, c, def))
+    const others = crew.filter((id) => id !== c.id)
+    if (!others.length) return
+    for (const id of others) {
+      joinOuting(c, act, w.chars[id])
+      w.say(w.chars[id], 'follow_out', { target: c.short, _to: c.id }, 0.5)
+    }
+    w.log({ kind: 'outing', importance: 1, actors: [c.id, ...others], key: `crew_${act.id}`,
+      text: `{name}이(가) ${others.map((id) => w.chars[id].short).join(', ')}와(과) 같이 ${act.label}`, tokens: { name: c.short } })
+  }
+
+  /**
+   * 나가면서 같이 가자고 조르기 (relations inviteOutChance: 모모 → 산크레드).
+   * 받는 쪽은 acceptInviteChance 확률로 따라나서고, 아니면 거절한다
+   */
+  function tryInviteOut(c, act) {
+    for (const r of w.data.characters.relations ?? []) {
+      if (r.from !== c.id || !r.inviteOutChance) continue
+      const f = w.chars[r.to]
+      if (!f || crewOf(act).includes(f.id) || !canJoinCrew(w, f, c) || !staysHome(w, [c.id, ...crewOf(act), f.id])) continue
+      if (!rng.chance(r.inviteOutChance)) continue
+      const back = (w.data.characters.relations ?? []).find((x) => x.from === f.id && x.to === c.id)
+      // 오늘 하기로 마음먹은 일(린 편지 등)이 있으면 잘 안 따라간다
+      const busy = hasPlan(w, f) ? 0.3 : 1
+      const yes = rng.chance((back?.acceptInviteChance ?? 0.5) * busy)
+      w.say(c, 'invite_out', { target: f.short, _to: f.id, item: act.label }, 1)
+      w.stat(c, yes ? 'invitesAccepted' : 'invitesRefused')
+      if (yes) {
+        joinOuting(c, act, f)
+        w.log({ kind: 'outing', importance: 2, actors: [c.id, f.id], intensity: 1.5, key: 'invite_accept',
+          text: `{name}이(가) 같이 가자고 조르자 {target}이(가) 못 이기는 척 따라나선다 (${act.label})`, tokens: { name: c.short, target: f.short } })
+        w.say(f, 'invite_accept', { target: c.short, _to: c.id }, 1)
+      } else {
+        w.log({ kind: 'refuse', importance: 2, actors: [c.id, f.id], intensity: 1, key: 'invite_refuse',
+          text: `{name}이(가) 같이 가자고 졸랐지만 {target}은(는) 이번엔 거절했다 (${act.label})`, tokens: { name: c.short, target: f.short } })
+        w.say(f, 'invite_refuse', { target: c.short, _to: c.id }, 1)
+        w.emote(c, 'gloom', { minutes: 6 })
+      }
+    }
   }
 
   // ─── 바깥 장소 ───
@@ -311,9 +376,9 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     w.stat(c, 'npcMeets')
     const npcMet = (w.stats.chars[c.id].npcMet ??= {})
     npcMet[n.id] = (npcMet[n.id] ?? 0) + 1
-    w.log({ kind: 'npc', importance: 2, actors: [c.id, ...(partner ? [partner.id] : [])], intensity: 1.5, key: `npc_${n.id}`,
+    w.log({ kind: 'npc', importance: 2, actors: [c.id, ...crewOf(a)], intensity: 1.5, key: `npc_${n.id}`,
       rareKey: `npc:${c.id}:${n.id}`, speech,
-      text: `{name}이(가) ${spot?.label ?? '밖'}에서 {target}을(를) 만났다`, tokens: { name: partner ? `${c.short}와(과) ${partner.short}` : c.short, target: n.short } })
+      text: `{name}이(가) ${spot?.label ?? '밖'}에서 {target}을(를) 만났다`, tokens: { name: partner ? `${c.short}와(과) ${withWhom(a)}` : c.short, target: n.short } })
     // 대꾸: "khice>estinien" 처럼 인물별 대사가 있으면 그것, 없으면 캐릭터 기본
     if (rng.chance(0.8)) {
       const reply = pickLine(w.data.lines, rng, 'npc_meet_reply', c.id, { name: c.short, target: n.short }, n.id)
@@ -488,9 +553,9 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       const ob = (w.stats.chars[c.id].outingsBy ??= {})
       ob[a.id] = (ob[a.id] ?? 0) + 1
       if (!a.partner || a.role === 'initiator') {
-        const who = a.partner ? `{name}이(가) ${w.chars[a.partner].short}와(과) 함께` : '{name}이(가)'
+        const who = a.partner ? `{name}이(가) ${withWhom(a)}와(과) 함께` : '{name}이(가)'
         const spot = SPOTS.find((x) => x.id === a.spot)
-        w.log({ kind: 'outing', importance: 2, actors: [c.id, ...(a.partner ? [a.partner] : [])], intensity: 1,
+        w.log({ kind: 'outing', importance: 2, actors: [c.id, ...crewOf(a)], intensity: 1,
           key: a.id, text: `${who} ${spot ? `${spot.label}(으)로` : '밖으로'} 나갔다 (${a.label})`, tokens: { name: c.short } })
       }
       return
@@ -569,6 +634,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const t = w.chars[a.target]
     const idef = w.interactions.get(a.interaction)
     if (!idef || !w.isHome(t) || w.isAsleep(t) || t.activity?.kind === 'approach') { c.activity = null; return }
+    // 다가가는 사이 다른 사람들이 먼저 나갔으면 같이 나가자는 건 접는다 (무대가 비지 않게)
+    if (idef.outside && w.outsideCount() > 0) { c.activity = null; return }
     if (t.node !== c.node || t.path.length > 0) {
       if (a.retries++ < 2) { a.dest = t.path.length ? t.path[t.path.length - 1] : t.node; walkTo(c, a.dest); if (c.path.length) return }
       if (t.node !== c.node) { c.activity = null; return }
@@ -772,11 +839,21 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     } else if (def.episode) {
       talk.recordEpisode(w, def.episode, [c], { item: def.id, label: def.label, knownBy: def.episode === 'letter' ? [] : talk.witnesses(w, c) })
     }
+    if (def.placesDecor) {
+      placeDecor(w.decor, def.placesDecor, w.time, [c.id])
+      finishDecor(w.decor, def.placesDecor)
+      w.decor[def.placesDecor].variant = w.cal.season === '겨울' ? 'holly' : 'wild'
+    }
     if (def.requiresFlag) {
       c.flags[def.requiresFlag] = false
       if (def.id === 'write_letter_ryne') w.stat(c, 'letters')
     }
     if (def.cooldown) c.cooldowns[def.id] = w.time + def.cooldown
+    // 한밤중에 깨서 부엌 다녀온 사람은 곧장 다시 자러 간다
+    if (a.backToBed) {
+      begin(c, { kind: 'sleep', id: 'sleep', label: '잠자기', icon: 'zzz', tags: ['잠'], phase: 'walk', dest: c.def.room,
+        object: resolveObject(c.def.room, 'bed'), interruptible: false, quiet: true, nightWoke: true }) // 하룻밤에 한 번만 깬다
+    }
   }
 
   function returnHome(c) {
@@ -790,14 +867,30 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (def?.returnItem) c.carrying = def.returnItem
     if (def?.cooldown) c.cooldowns[def.id] = w.time + def.cooldown
     if (a.partner && a.role === 'target') return
-    talk.recordEpisode(w, def?.episode ?? 'outing', [c, ...(a.partner ? [w.chars[a.partner]] : [])], { item: a.id, label: a.label })
-    let key = def?.returnLines ?? idef?.lines?.return ?? 'return_default'
+    talk.recordEpisode(w, def?.episode ?? 'outing', [c, ...crewOf(a).map((id) => w.chars[id])], { item: a.id, label: a.label })
+    // 들고 온 걸로 이어서 할 일 (꽃병에 꽂기, 버섯 요리, 생선 굽기). 확률이 있으면 빈손으로 올 수도 있다
+    const after = def?.afterReturn ? w.actions.get(def.afterReturn) : null
+    const got = after && rng.chance(def.afterReturnChance ?? 1)
+    let key = (after && !got && def.returnLinesMiss) || (def?.returnLines ?? idef?.lines?.return ?? 'return_default')
     key = w.quirkChain(c, 'returnLines', key, a)
-    const who = a.partner ? `{name}이(가) ${w.chars[a.partner].short}와(과) 함께` : '{name}이(가)'
+    const who = a.partner ? `{name}이(가) ${withWhom(a)}와(과) 함께` : '{name}이(가)'
     const item = def?.returnItem === 'food' ? ' 먹을 것을 잔뜩 들고' : ''
-    w.log({ kind: 'return', importance: 2, actors: [c.id, ...(a.partner ? [a.partner] : [])], intensity: 1, key,
+    w.log({ kind: 'return', importance: 2, actors: [c.id, ...crewOf(a)], intensity: 1, key,
       rareKey: `return:${c.id}:${a.id}`, text: `${who}${item} 돌아왔다`, tokens: { name: c.short } })
     w.say(c, key, a.partner ? { target: w.chars[a.partner].short, _to: a.partner } : {}, 1)
+    if (got) begin(c, activityFromAction(c, after, resolveDest(w, c, after.place) ?? c.node))
+  }
+
+  // 한밤중에 깨서 잠깐 부엌에 다녀오기 (nightWake 행동). 혼자 자는 사람만, 하룻밤에 한 번까지
+  const NIGHT_WAKE_DEF = [...w.actions.values()].find((d) => d.nightWake)
+  function maybeNightWake(c, info) {
+    const a = c.activity
+    if (!NIGHT_WAKE_DEF || a?.kind !== 'sleep' || a.phase !== 'do' || a.partner || a.nightWoke) return
+    if (info.slot !== '밤' || w.time - a.startTick < 90 || a.endTick - w.time < 90) return
+    if (!rng.chance(NIGHT_WAKE_DEF.nightWake)) return
+    a.nightWoke = true
+    c.activity = null
+    begin(c, { ...activityFromAction(c, NIGHT_WAKE_DEF, resolveDest(w, c, NIGHT_WAKE_DEF.place)), backToBed: true })
   }
 
   // ─── 매 틱 ───
@@ -897,6 +990,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     flowers_gone: '시든 벚꽃 가지를 꽃병에서 뺐다',
     windchime_gone: '창가 풍경을 떼어 넣어 두었다',
     harvest_gone: '수확 바구니를 비웠다',
+    vase_gone: '식탁 꽃병의 꽃이 시들어서 치웠다',
   }
   function decorChanged(kind) {
     w.log({ kind: 'season', importance: kind === 'snowman_melt' || kind === 'snow_cover' ? 2 : 1, actors: [], key: `season_${kind}`, text: DECOR_LOG[kind] })
@@ -922,6 +1016,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       w.quirk(c, 'onTick')
       if (!c.activity || c.activity.phase !== 'walk') readNotes(c)
       if (c.carrying && w.isAsleep(c)) stowCarrying(c) // 예전 저장본: 음식을 든 채 자고 있던 경우
+      maybeNightWake(c, info)
       const critical = checkCritical(c)
       mustJoinSleep(c, critical)
       const a = c.activity
@@ -991,7 +1086,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
           where: w.whereIs(c),
           moving: c.path.length ? { from: c.node, to: c.path[0], progress: 1 - c.hopLeft / (c.hopTotal || HOP_MINUTES), rest: c.path.slice(1) } : null,
           object: a?.phase === 'do' ? a.object : null,
-          activity: a ? { id: a.id, kind: a.kind, label: a.label, icon: a.icon, phase: a.phase, partner: a.partner ?? null, gift: a.gift ?? null } : null,
+          activity: a ? { id: a.id, kind: a.kind, label: a.label, icon: a.icon, phase: a.phase, partner: a.partner ?? null, crew: a.crew ?? null, gift: a.gift ?? null } : null,
           asleep: w.isAsleep(c),
           needs: Object.fromEntries(NEEDS.map((n) => [n, Math.round(c.needs[n])])),
           mood: mood.label, moodScore: mood.score,

@@ -62,6 +62,8 @@ export const DECOR_SPRITES = {
   snowmanBuilding: { x: 3, y: GROUND_Y - 33 + 2, w: 38, h: 33 },
   // 봄: 부엌 식탁 위 꽃병 / 여름: 홀 창문 왼쪽 위 풍경 / 가을: 창고 수확 바구니, 핼러윈 호박은 집 왼쪽 밖
   flowers: { x: 707, y: 370 - 27 + 1, w: 22, h: 27 },
+  // 풀밭에서 꺾어 온 꽃병 (봄 벚꽃 꽃병 오른쪽 옆, 같은 식탁)
+  vase: { x: 734, y: 370 - 28 + 1, w: 24, h: 28 },
   windchime: { x: 406, y: 268, w: 12, h: 34 },
   harvest: { x: 230, y: floorY('storage') - 29 + 1, w: 42, h: 29 },
   pumpkin: { x: 8, y: GROUND_Y - 26 + 2, w: 28, h: 26 },
