@@ -6,4 +6,5 @@ export const ICON_TEXT = {
   eye: '경계', letter: '편지', hand: '거듦', speech: '수다', gift: '선물', exclaim: '!',
   brush: '그림', magic: '마법', wave: '물가',
   wind: '환기', laundry: '빨래', sunset: '노을', star: '별', cup: '물', flower: '꽃', mushroom: '버섯', fish: '낚시',
+  comb: '머리', axe: '장작', cards: '놀이', dinner: '저녁',
 }
