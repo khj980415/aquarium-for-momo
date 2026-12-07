@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spreadOffsets, placeBubbles, MIN_GAP } from '../src/stage/overlap.js'
+import { spreadOffsets, placeBubbles, MIN_GAP, stageItem, fitOffset } from '../src/stage/overlap.js'
+import { ROOMS } from '../src/stage/layout.js'
 
 test('같은 자리에서 같이 걷는 두 사람은 간격을 두고 벌어진다', () => {
   const off = spreadOffsets([{ id: 'khice', x: 300, y: 400 }, { id: 'tei', x: 300, y: 400 }])
@@ -15,6 +16,35 @@ test('멀리 있거나 다른 층이면 건드리지 않는다, 셋이 붙어 �
   const off = spreadOffsets([{ id: 'a', x: 500, y: 400 }, { id: 'b', x: 505, y: 402 }, { id: 'c', x: 510, y: 398 }])
   const xs = ['a', 'b', 'c'].map((id, i) => [500, 505, 510][i] + off[id]).sort((p, q) => p - q)
   assert.ok(xs[1] - xs[0] >= MIN_GAP - 0.01 && xs[2] - xs[1] >= MIN_GAP - 0.01, xs.join(','))
+})
+
+test('지나가는 사람은 앉거나 누운 사람을 밀지 않는다 (걷는 사람끼리·멈춘 사람끼리만 벌린다)', () => {
+  const off = spreadOffsets([stageItem('sit', 312, 420, false), stageItem('walker', 315, 420, true)])
+  assert.deepEqual(off, { sit: 0, walker: 0 })
+  const two = spreadOffsets([stageItem('a', 312, 420, true), stageItem('b', 315, 420, true)])
+  assert.equal(Math.abs(315 + two.b - (312 + two.a)), MIN_GAP)
+})
+
+test('누운 사람은 제자리, 옆에 선 사람이 비켜 선다', () => {
+  const off = spreadOffsets([stageItem('lie', 312, 420, false, true), stageItem('stand', 320, 420, false)])
+  assert.equal(off.lie, 0)
+  assert.equal(320 + off.stand - 312, MIN_GAP)
+})
+
+test('벽 너머로 밀지 않는다: 다른 방끼리는 안 벌리고, 벽 쪽 무리는 방 안으로', () => {
+  // 부엌(560~780)과 회의실(780~960) 벽 양쪽
+  assert.deepEqual(spreadOffsets([stageItem('k', 775, 420, true), stageItem('m', 785, 420, true)]), { k: 0, m: 0 })
+  const off = spreadOffsets([stageItem('a', 565, 420, true), stageItem('b', 566, 420, true)])
+  for (const [id, x] of [['a', 565], ['b', 566]]) assert.ok(x + off[id] >= ROOMS.kitchen.x, `${id} ${x + off[id]}`)
+  assert.ok(fitOffset(565, 420, -30) >= ROOMS.kitchen.x - 565)
+})
+
+test('계단 위에서는 옆으로 밀지 않는다 (허공에 뜨지 않게)', () => {
+  const y = 330 // stairs_up 가운데
+  assert.deepEqual(spreadOffsets([stageItem('a', 520, y, true), stageItem('b', 521, y, true)]), { a: 0, b: 0 })
+  assert.equal(fitOffset(520, y, 17), 0)
+  // 계단 바로 앞 바닥: 계단 끝까지 남은 거리만큼만
+  assert.ok(Math.abs(fitOffset(480, 420, 17)) <= 6.01)
 })
 
 const overlaps = (p, q) => Math.abs(p.x - q.x) < (p.w + q.w) / 2 && p.bottom > q.bottom - q.h && p.bottom - p.h < q.bottom
