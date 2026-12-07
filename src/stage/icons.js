@@ -1,4 +1,4 @@
-// 아이콘 풍선에 넣을 짧은 글자 (그림 아이콘이 생기면 여기서 바꾼다)
+// 아이콘 풍선 글자: 픽셀 그림(stage/props.js)이 없는 아이콘만 이 글자로 나온다
 export const ICON_TEXT = {
   zzz: 'Zz', bowl: '밥', cookie: '간식', pot: '요리', book: '책', box: '정리', fire: '불', window: '창',
   drop: '씻기', sword: '훈련', stretch: '쭉', map: '지도', door: '외출', needle: '바느질', note: '♪', lute: '♫',

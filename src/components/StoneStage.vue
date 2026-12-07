@@ -277,6 +277,11 @@
         <PixelBubble :w="c.iconW" :h="GIFT_BUBBLE_H" :lines="[]" :tx="0" :ty="6" :base="0" transform="translate(0,7)" />
         <g :transform="`translate(0,${7 - GIFT_BUBBLE_H / 2})`"><GiftIcon :id="c.gift" :cell="2" /></g>
       </g>
+      <g v-else-if="c.prop && !c.bubble" :transform="`translate(${c.pose === 'lie' ? 18 : 0},${-c.h - 18 * uiScale}) scale(${uiScale})`" class="icon-bubble">
+        <!-- 활동: 글자 대신 픽셀 그림 (선물 풍선과 같은 크기) -->
+        <PixelBubble :w="c.iconW" :h="GIFT_BUBBLE_H" :lines="[]" :tx="0" :ty="6" :base="0" transform="translate(0,7)" />
+        <g :transform="`translate(0,${7 - GIFT_BUBBLE_H / 2})`"><PropIcon :icon="c.prop" :cell="2" /></g>
+      </g>
       <g v-else-if="c.icon && !c.bubble" :transform="`translate(${c.pose === 'lie' ? 18 : 0},${-c.h - 18 * uiScale}) scale(${uiScale})`" class="icon-bubble">
         <PixelBubble :w="c.iconW" :h="22" :lines="[c.icon]" :tx="0" :ty="6" :base="0" transform="translate(0,7)" />
       </g>
@@ -294,6 +299,8 @@
 <script>
 import { STAGE, STAIR, GROUND_Y, ROOMS, OBJECTS, DECOR_WINDOWS, BASEMENT, ROOF_PEAK, floorY } from '../stage/layout.js'
 import { ICON_TEXT } from '../stage/icons.js'
+import { propRuns } from '../stage/propIcons.js'
+import PropIcon from './PropIcon.vue'
 import { placeBubbles } from '../stage/overlap.js'
 import PixelBubble, { bubbleSize } from './PixelBubble.vue'
 import GiftIcon from './GiftIcon.vue'
@@ -352,7 +359,7 @@ function wrap(text, max = 16) {
 
 export default {
   name: 'StoneStage',
-  components: { PixelBubble, GiftIcon, EmoteIcon },
+  components: { PixelBubble, GiftIcon, EmoteIcon, PropIcon },
   mixins: [emoteMixin],
   props: {
     snapshot: { type: Object, required: true },
@@ -445,8 +452,8 @@ export default {
         id: c.id, ax: c.x, x: c.x, bottom: c.y - c.h - 14, w: c.bubble.w * s, h: c.bubble.h * s, bubble: c.bubble,
       }))
       // 아이콘 풍선(…, Zz 등)은 제자리에 두고 말풍선이 피해 간다
-      const fixed = this.actors.filter((c) => (c.icon || c.gift) && !c.bubble).map((c) => ({
-        id: `icon-${c.id}`, x: c.x + (c.pose === 'lie' ? 18 : 0), bottom: c.y - c.h - 3 * s, w: c.iconW * s, h: (c.gift ? GIFT_BUBBLE_H + 6 : 28) * s,
+      const fixed = this.actors.filter((c) => (c.icon || c.gift || c.prop) && !c.bubble).map((c) => ({
+        id: `icon-${c.id}`, x: c.x + (c.pose === 'lie' ? 18 : 0), bottom: c.y - c.h - 3 * s, w: c.iconW * s, h: (c.gift || c.prop ? GIFT_BUBBLE_H + 6 : 28) * s,
       }))
       return placeBubbles(list, { minX: 4, maxX: STAGE.w - 4, minY: STAGE.top + 4, pad: 4 * s, fixed }).map((b) => {
         const w = b.w / s
@@ -474,7 +481,9 @@ export default {
           const showIcon = a && a.phase !== 'walk' && !c.moving
           const gift = !c.asleep && showIcon && a.gift ? a.gift : null
           // 잠은 글자 풍선 대신 픽셀 감정 아이콘(zzz)으로 띄운다
-          const icon = c.asleep || gift ? null : showIcon ? ICON_TEXT[a.icon] ?? null : null
+          // 픽셀 그림이 있는 활동은 그림으로, 없으면 글자로
+          const prop = c.asleep || gift || !showIcon || !a.icon ? null : propRuns(a.icon) ? a.icon : null
+          const icon = c.asleep || gift || prop ? null : showIcon ? ICON_TEXT[a.icon] ?? null : null
           const b = this.bubbleBy[c.id]
           let bubble = null
           if (b) {
@@ -497,7 +506,7 @@ export default {
             sprite,
             acc: sprite ? accessoryRuns(c.id, pose, p.frame ?? 0, c.wearing) : [],
             label: c.asleep ? '자는 중' : a?.label ?? '쉬는 중',
-            icon, gift, iconW: gift ? 36 : icon ? Math.max(28, [...icon].length * 14 + 16) : 0,
+            icon, gift, prop, iconW: gift || prop ? 36 : icon ? Math.max(28, [...icon].length * 14 + 16) : 0,
             tagW: c.short.length * 14 + 18,
             bubble,
             breath, bodyStyle, gaitClass,
