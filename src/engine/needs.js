@@ -36,6 +36,9 @@ export function memoryMood(c, now) {
   return clamp(sum * swing, -20, 20)
 }
 
+/** 신남 기준 점수. 욕구가 거의 다 찼을 때만 신나고, 조금만 내려가도 평온으로 돌아온다 */
+export const HAPPY_SCORE_MIN = 92
+
 /** 기분 = 욕구 평균 + 최근 기억 보정 → 라벨 */
 export function moodOf(c, now) {
   const avg = NEEDS.reduce((s, n) => s + c.needs[n], 0) / NEEDS.length
@@ -46,7 +49,7 @@ export function moodOf(c, now) {
   let label
   if (mem <= -8 || score < 35) label = '언짢음'
   else if (c.needs[lowest] < 25) label = LOW_NEED_MOOD[lowest]
-  else if (score >= 72 && mem >= 0) label = '신남'
+  else if (score >= HAPPY_SCORE_MIN && mem >= 0) label = '신남'
   else label = '평온'
   return { score: Math.round(score), label }
 }
