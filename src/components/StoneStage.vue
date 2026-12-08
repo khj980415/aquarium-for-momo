@@ -249,6 +249,23 @@
           <g v-if="c.acc.length" transform="translate(-32,-96)" shape-rendering="crispEdges">
             <rect v-for="(r, i) in c.acc" :key="i" :x="r[0]" :y="r[1]" :width="r[2]" height="1" :fill="r[3]" />
           </g>
+          <!-- 손에 든 도구 (요리·저녁·쿠키·씻기, stage/tools.js) -->
+          <g v-if="c.tool.length" transform="translate(-32,-96)" shape-rendering="crispEdges">
+            <g class="tool-stir" :class="{ calm: reducedMotion }">
+              <rect v-for="(r, i) in c.tool" :key="i" :x="r[0]" :y="r[1]" :width="r[2]" height="1" :fill="r[3]" />
+            </g>
+          </g>
+          <!-- 비눗방울 퐁퐁 -->
+          <g v-if="c.bubbles" :transform="`translate(${c.bubbles.x - 32},${c.bubbles.y - 96})`" shape-rendering="crispEdges" class="soap-bubbles" :class="{ calm: reducedMotion }">
+            <g v-for="b in SOAP_BUBBLES" :key="b.i" class="soap-bubble" :style="{ animationDelay: `${b.delay}s`, '--bx': `${b.dx}px` }">
+              <g :transform="`translate(${b.x},0) scale(${b.s})`">
+                <rect x="1" y="0" width="3" height="1" fill="#e9f6ff" /><rect x="0" y="1" width="1" height="3" fill="#e9f6ff" />
+                <rect x="4" y="1" width="1" height="3" fill="#9fd3f0" /><rect x="1" y="4" width="3" height="1" fill="#9fd3f0" />
+                <rect x="1" y="1" width="1" height="1" fill="#ffffff" />
+                <rect x="1" y="1" width="3" height="3" fill="#cfeaff" opacity="0.35" />
+              </g>
+            </g>
+          </g>
         </g>
         <template v-else>
           <rect :x="c.box.x" :y="c.box.y" :width="c.box.w" :height="c.box.h" :rx="c.pose === 'lie' ? 8 : 9" :fill="c.color" />
@@ -305,6 +322,15 @@ import { roofSnow, groundSnow, roofLights, seasonParticles, skyClipPoints, DECOR
 const GIFT_BUBBLE_H = 32
 import { CHAR_COLORS, spriteFor } from '../sprites.js'
 import { accessoryRuns } from '../stage/accessories.js'
+import { toolRuns, bubblesFor, HANDS } from '../stage/tools.js'
+// 비눗방울: 손 근처에서 번갈아 올라온다 (x 시작, 흔들림, 크기, 시작 지연)
+const SOAP_BUBBLES = [
+  { i: 0, x: -2, dx: -4, s: 1, delay: 0 },
+  { i: 1, x: 3, dx: 3, s: 0.8, delay: 0.7 },
+  { i: 2, x: -6, dx: -2, s: 1.2, delay: 1.3 },
+  { i: 3, x: 6, dx: 5, s: 0.6, delay: 1.9 },
+  { i: 4, x: 0, dx: -5, s: 0.9, delay: 2.5 },
+]
 
 // 방 그림을 쓸지 (public/bg/house/<방 id>.png). false 면 예전 SVG 가구로 그린다
 const PIXEL_ROOMS = true
@@ -366,7 +392,7 @@ export default {
   },
   emits: ['select'],
   data() {
-    return { STAGE, STAIR, GROUND_Y, ROOMS, DECOR_WINDOWS, ROOF_PEAK, ATTIC_TOP, GIFT_BUBBLE_H, DECO: DECOR_SPRITES }
+    return { STAGE, STAIR, GROUND_Y, ROOMS, DECOR_WINDOWS, ROOF_PEAK, ATTIC_TOP, GIFT_BUBBLE_H, DECO: DECOR_SPRITES, SOAP_BUBBLES }
   },
   computed: {
     time() { return this.snapshot.time },
@@ -472,6 +498,7 @@ export default {
           const eye = pose === 'lie' ? { x: 14, y: -11 } : { x: facing * 3, y: box.y + 13 }
           const a = c.activity
           const showIcon = a && a.phase !== 'walk' && !c.moving
+          const doing = !c.asleep && a?.phase === 'do' && !c.moving
           const gift = !c.asleep && showIcon && a.gift ? a.gift : null
           // 잠은 글자 풍선 대신 픽셀 감정 아이콘(zzz)으로 띄운다
           const icon = c.asleep || gift ? null : showIcon ? ICON_TEXT[a.icon] ?? null : null
@@ -496,6 +523,8 @@ export default {
             box, h, eye, color: CHAR_COLORS[c.id] ?? '#e8e2d8',
             sprite,
             acc: sprite ? accessoryRuns(c.id, pose, p.frame ?? 0, c.wearing) : [],
+            tool: sprite && doing ? toolRuns(c.id, pose, a.id) : [],
+            bubbles: sprite && doing && bubblesFor(pose, a.id) ? { x: HANDS[c.id]?.[1][0] ?? 40, y: (HANDS[c.id]?.[1][1] ?? 80) - 4 } : null,
             label: c.asleep ? '자는 중' : a?.label ?? '쉬는 중',
             icon, gift, iconW: gift ? 36 : icon ? Math.max(28, [...icon].length * 14 + 16) : 0,
             tagW: c.short.length * 14 + 18,
@@ -573,6 +602,12 @@ export default {
 /* 풍경: 살랑살랑 */
 .chime { animation: chime 3s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 0; }
 .chime.calm { animation: none; }
+/* 도구: 살살 젓기 / 비눗방울: 퐁 올라가다 사라짐 */
+.tool-stir:not(.calm) { animation: stir 1.2s steps(2) infinite; }
+@keyframes stir { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(1px, -1px); } }
+.soap-bubble { opacity: 0; animation: bubble-rise 3.2s ease-out infinite; }
+.soap-bubbles.calm .soap-bubble { animation-duration: 6s; }
+@keyframes bubble-rise { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 1; } 70% { opacity: 0.9; } 100% { transform: translate(var(--bx, 0px), -26px); opacity: 0; } }
 @keyframes chime { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
 /* 전구: 두 무리가 번갈아 켜진다 */
 .twinkle .blink-a { animation: twinkle 1.6s steps(1) infinite; }
