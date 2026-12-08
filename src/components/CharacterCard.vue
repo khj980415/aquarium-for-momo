@@ -78,7 +78,7 @@ export default {
     color() { return CARD_COLORS[this.c.id] ?? CHAR_COLORS[this.c.id] ?? '#e8e2d8' },
     portrait() {
       if (this.portraitBroken) return null
-      return portraitPath(this.c.id, this.moodFaceBroken ? null : this.c.mood)
+      return this.moodFaceBroken ? portraitPath(this.c.id) : portraitPath(this.c.id, this.c.mood, this.c.emote?.kind)
     },
     doing() {
       const c = this.c

@@ -57,10 +57,13 @@ export function spriteFor(id, pose, frame, act = null) {
 // 없는 캐릭터는 정보창에서 색 사각형으로 대신한다.
 export const PORTRAITS = ['khice', 'tei', 'momo', 'thancred']
 // 기분별 표정: public/portraits/{id}-{표정}.png. 여기 없는 기분(평온·출출)은 기본 초상화를 쓴다.
+// 하트·음표·반짝 감정이 떠 있는 동안(쓰다듬기, 간식, 즐거운 대화 등)도 웃는 얼굴(excited).
 export const MOOD_PORTRAIT = { 신남: 'excited', 졸림: 'sleepy', 언짢음: 'grumpy', 외로움: 'lonely', 심심: 'bored' }
-export const portraitPath = (id, mood) => {
+export const HAPPY_EMOTES = ['heart', 'note', 'sparkle']
+export const portraitFace = (mood, emote) => (HAPPY_EMOTES.includes(emote) ? 'excited' : MOOD_PORTRAIT[mood] ?? null)
+export const portraitPath = (id, mood, emote) => {
   if (!PORTRAITS.includes(id)) return null
-  const face = MOOD_PORTRAIT[mood]
+  const face = portraitFace(mood, emote)
   return face ? `portraits/${id}-${face}.png` : `portraits/${id}.png`
 }
 
