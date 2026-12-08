@@ -9,6 +9,7 @@ import * as social from './social.js'
 import { maybeEvent, eventList, eventsPerDay } from './events.js'
 import { calendarInfo, weatherWeights, emptyDecor, stepDecor, placeDecor, finishDecor, decorView } from './season.js'
 import { makeEntry, pickHighlights } from './log.js'
+import { calStartFor, newDiaryDay, trackDiaryMinute, noteDiaryWeather, buildDiary, diaryRequest, WRITER } from './diary.js'
 import { pickLine } from './lines.js'
 import { QUIRKS } from './quirks/index.js'
 import * as talk from './talk.js'
@@ -40,6 +41,8 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     rarity: {},
     logs: [],
     diary: [],
+    diaryDay: null, // 오늘 일기 재료 (diary.js)
+    calStart: null, // 1일째의 에오르제아 날짜 { month, day }
     aiTalks: [], // 지나간 AI 대화 모음 (talk.js)
     maxLogs,
     weather: null,
@@ -116,6 +119,25 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   w.recordEpisode = (kind, who, opts) => talk.recordEpisode(w, kind, who, opts)
   /** 특별한 순간 AI 대사 훅 (App 이 넣는다. 저장하지 않음) — talk.js 참고 */
   w.onSpecial = null
+  // 키체 일기: w.onDiary(요청) 이 true 면 나중에 w.resolveDiary(day, text|null) 로 받는다. 없거나 false 면 그 날은 '피곤해서 정리만'
+  w.onDiary = null
+  w.diaryPending = new Set()
+  w.requestDiary = (entry) => {
+    if (!entry || entry.v !== 2 || entry.kiche || w.diaryPending.has(entry.day)) return false
+    if (!w.onDiary) return false // 부탁할 곳이 없다 (따라잡기 중 등) → 그대로 둔다. 화면은 '정리만'으로 보이고, 나중에 다시 부탁할 수 있다
+    let wants = false
+    try { wants = w.onDiary(diaryRequest(entry)) === true } catch { wants = false }
+    if (wants) w.diaryPending.add(entry.day)
+    else entry.kiche = { tired: true }
+    return wants
+  }
+  w.resolveDiary = (day, text) => {
+    w.diaryPending.delete(day)
+    const entry = w.diary.find((d) => d.day === day)
+    if (!entry || entry.kiche?.text) return false
+    entry.kiche = typeof text === 'string' && text.trim() ? { text: text.trim() } : { tired: true }
+    return !!entry.kiche.text
+  }
   w.resolveSpecial = (id, turns) => talk.resolveSpecial(w, id, turns)
   w.everyoneHome = () => talk.everyoneHome(w)
   w.stat = (c, key, sub) => {
@@ -127,6 +149,9 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
   // ─── 로그 · 대사 ───
   w.log = (opts) => {
     const e = makeEntry(w, opts)
+    // 키체가 밖에 나가 있는 동안 집에서 생긴 일 → 일기에는 '전해 들은 일'로
+    const k = w.chars[WRITER]
+    if (k && k.node === OUTSIDE && !e.actors.includes(WRITER)) e.heard = true
     w.logs.push(e)
     if (w.logs.length > w.maxLogs) w.logs.splice(0, w.logs.length - w.maxLogs)
     for (const fn of w.listeners) fn(e, 'log')
@@ -762,7 +787,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     // 기록 한 줄과 첫 대사는 두 사람이 활동 장소에 도착한 뒤에 (opening). 말하고 나서 걸어가면 어색하다
     const opening = {
       log: { kind: 'interaction', importance: outcome === 'fight' || outcome === 'great' ? 3 : 2, actors: [c.id, t.id], intensity,
-        key: idef.id, rareKey: `${c.id}>${t.id}:${idef.id}`, text: resultText, tokens: { name: c.short, target: t.short, item: gift?.label ?? '선물' },
+        key: idef.id, outcome, rareKey: `${c.id}>${t.id}:${idef.id}`, text: resultText, tokens: { name: c.short, target: t.short, item: gift?.label ?? '선물' },
         gift: gift?.id ?? null },
     }
     const seen = talk.witnesses(w, c, t)
@@ -1095,9 +1120,11 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     // 지난 하루의 일기
     if (day > 1) {
       const prev = w.logs.filter((e) => e.day === day - 1)
-      const items = pickHighlights(prev, 3)
-      if (items.length) w.diary.push({ day: day - 1, items: items.map((e) => ({ hhmm: e.hhmm, text: e.text, speech: e.speech, gift: e.gift })) })
+      const entry = buildDiary(w, day - 1, prev)
+      w.diary.push(entry)
+      w.requestDiary(entry)
     }
+    w.diaryDay = newDiaryDay(w, day)
     // 오래 안 만난 사이는 친숙도가 천천히 준다
     for (const a of w.list) for (const b of w.list) {
       if (a === b) continue
@@ -1158,6 +1185,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (info.minute === 0 && w.today) w.cal = calendarInfo(w.today()) // 현실 날짜는 한 시간에 한 번만 다시 본다
     if (stepWeather(w.weather, rng, w.time, weatherWeights(w.cal.season))) {
       w.log({ kind: 'weather', importance: 1, actors: [], text: `날씨가 바뀌었다: ${w.weather.current}`, key: `weather_${w.weather.current}` })
+      noteDiaryWeather(w, w.weather.current)
     }
     for (const ch of stepDecor(w.decor, w.weather.current, w.cal, w.time)) decorChanged(ch.kind)
     maybeEvent(w, info)
@@ -1186,10 +1214,13 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     }
     talk.stepTalks(w)
     accumulateStats(info)
+    trackDiaryMinute(w, info)
   }
 
   // 첫날도 하루 시작 훅을 돈다 (린 편지 굴림 등)
   for (const c of w.list) w.quirk(c, 'onDayStart')
+  w.diaryDay = newDiaryDay(w, timeInfo(w.time).day)
+  w.calStart = calStartFor(today ? today() : null, timeInfo(w.time).day)
 
   // 시작 시각이 밤잠 시간이면 침대에서 시작
   for (const c of w.list) {
@@ -1308,7 +1339,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
 
   w.exportState = () => JSON.parse(JSON.stringify({
     version: SAVE_VERSION, seed: w.seed, time: w.time, rng: rng.getState(), seq: w.seq, rarity: w.rarity,
-    weather: w.weather, relations: w.relations, logs: w.logs.slice(-500), diary: w.diary, aiTalks: w.aiTalks, stats: w.stats,
+    weather: w.weather, relations: w.relations, logs: w.logs.slice(-500), diary: w.diary, diaryDay: w.diaryDay, calStart: w.calStart, aiTalks: w.aiTalks, stats: w.stats,
     episodes: w.episodes, talks: w.talks, talkCooldowns: w.talkCooldowns, spotNpcs: w.spotNpcs, inbox: w.inbox, noteNext: w.noteNext, touches: w.touches, snackDay: w.snackDay, decor: w.decor,
     chars: w.list.map((c) => ({
       id: c.id, needs: c.needs, node: c.node, prevNode: c.prevNode, path: c.path, hopLeft: c.hopLeft, hopTotal: c.hopTotal, activity: c.activity,
@@ -1321,6 +1352,9 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (!s || s.version !== SAVE_VERSION) throw new Error(`저장 데이터 버전이 맞지 않습니다 (기대: ${SAVE_VERSION}, 받음: ${s?.version})`)
     w.time = s.time; rng.setState(s.rng); w.seq = s.seq; w.rarity = s.rarity
     w.weather = s.weather; w.logs = s.logs; w.diary = s.diary; w.stats = s.stats
+    w.diaryDay = s.diaryDay ?? null
+    // 날짜 기능 전 세이브: 오늘(현실)이 지금 게임 날짜가 되게 1일째를 거꾸로 정한다
+    w.calStart = s.calStart ?? calStartFor(w.today ? w.today() : null, timeInfo(s.time).day)
     w.aiTalks = s.aiTalks ?? talk.rebuildAiTalks(s.logs) // 모음 전 세이브는 남은 로그에서 되살린다
     w.episodes = s.episodes ?? []; w.talks = s.talks ?? []; w.talkCooldowns = s.talkCooldowns ?? {}; w.spotNpcs = s.spotNpcs ?? {}; w.inbox = s.inbox ?? []; w.noteNext = s.noteNext ?? null; w.touches = s.touches ?? {}; w.snackDay = s.snackDay ?? { day: 0, n: 0 }; w.decor = { ...emptyDecor(), ...(s.decor ?? {}) } // 대화 기능 전 세이브도 열린다
     // 저장 뒤에 새로 들어온 캐릭터·통계 항목은 빈 값으로 채운다
@@ -1350,8 +1384,10 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const listener = (e, kind) => { if (kind !== 'speech') collected.push(e) }
     w.listeners.push(listener)
     const hook = w.onSpecial
+    const diaryHook = w.onDiary
     w.onSpecial = null // 지나간 시간은 정해 둔 대사로만
-    try { w.tick(ticks) } finally { w.onSpecial = hook }
+    w.onDiary = null // 지나간 날 일기는 하이라이트로만 (돌아온 뒤 가장 최근 하루만 App 이 다시 부탁한다)
+    try { w.tick(ticks) } finally { w.onSpecial = hook; w.onDiary = diaryHook }
     w.listeners.splice(w.listeners.indexOf(listener), 1)
     const n = Math.max(3, Math.min(5, Math.round(ticks / 1440) + 3))
     return { ticks, capped: ms > MAX_CATCHUP_MS, highlights: pickHighlights(collected, n) }

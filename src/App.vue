@@ -37,7 +37,7 @@
       </p>
     </main>
 
-    <LogPanel :entries="feed" :diary="diary" :ai-talks="aiTalks" :names="charNames" :notes="snapshot?.inbox ?? []" :open="sheetOpen" :min-importance="settings.logDetail === 'important' ? 2 : 1"
+    <LogPanel :entries="feed" :diary="diary" :diary-pending="diaryPending" :ai-talks="aiTalks" :names="charNames" :notes="snapshot?.inbox ?? []" :open="sheetOpen" :min-importance="settings.logDetail === 'important' ? 2 : 1"
               @toggle="sheetOpen = !sheetOpen" />
 
     <CharacterCard v-if="selected" :c="selected" @close="selectedId = null" @touch="touch(selected.id, $event)" />
@@ -59,6 +59,7 @@ import { frameRoute, pointOnRoute, routeLength, remainingRoute, destOf, WALK_PX_
 import { loadSave, writeSave, clearSave, exportSave, parseSave, storeSave } from './game/save.js'
 import { loadSettings, writeSettings, BUBBLE_PRESETS, tickMsOf } from './game/settings.js'
 import { createSpecialLines } from './game/specialLines.js'
+import { createDiaryWriter } from './game/diaryWriter.js'
 import StoneStage from './components/StoneStage.vue'
 import OutsideStage from './components/OutsideStage.vue'
 import LogPanel from './components/LogPanel.vue'
@@ -73,6 +74,7 @@ const SAVE_EVERY_MS = 60 * 1000
 const FAST_WALK_PX_PER_S = WALK_PX_PER_MIN
 // 특별한 순간 AI 대사 서버 (같은 사이트의 Vercel 함수 api/line.js). 없으면 정해 둔 대사만 나온다
 const LINE_API = './api/line'
+const DIARY_API = './api/diary'
 
 export default {
   name: 'App',
@@ -85,6 +87,7 @@ export default {
       bubbles: [],
       feed: [],
       diary: [],
+      diaryPending: [], // 키체가 일기를 쓰는 중인 날
       aiTalks: [], // 지나간 AI 대화 (엔진의 w.aiTalks 를 베낀 것)
       speed: 1,
       speeds: [{ v: 0, label: '일시정지' }, { v: 1, label: '1x' }, { v: 3, label: '3x' }],
@@ -190,10 +193,13 @@ export default {
       this.world = world
       this.specialLines ??= createSpecialLines({ endpoint: LINE_API, enabled: () => this.settings.aiLines === 'on' })
       world.onSpecial = this.specialLines.hook(world)
+      this.diaryWriter ??= createDiaryWriter({ endpoint: DIARY_API, enabled: () => this.settings.aiLines === 'on', onDone: () => { this.syncDiary(); this.save() } })
+      world.onDiary = this.diaryWriter.hook(world)
       this.vis = {}
       this.realSynced = false
       this.feed = world.logs.slice(-120)
-      this.diary = [...world.diary]
+      this.syncDiary()
+      this.askLatestDiary()
       this.syncAiTalks(true)
       this.bubbles = []
       world.listeners.push((e, kind) => this.onLog(e, kind))
@@ -209,7 +215,8 @@ export default {
       const res = this.world.catchUp(ms, { ticksPerSecond: tps })
       this.muted = false
       this.feed = this.world.logs.slice(-120)
-      this.diary = [...this.world.diary]
+      this.syncDiary()
+      this.askLatestDiary() // 비운 동안 지나간 날 중 가장 최근 하루만 키체가 쓴다
       this.syncAiTalks(true)
       this.snapshot = this.world.snapshot()
       this.cur = this.prev = this.positions = this.targets(this.snapshot)
@@ -244,8 +251,17 @@ export default {
       this.prev = this.cur
       this.cur = this.targets(snap)
       this.snapshot = snap
-      if (this.diary.length !== this.world.diary.length) this.diary = [...this.world.diary]
+      if (this.diary.length !== this.world.diary.length) this.syncDiary()
       this.syncAiTalks()
+    },
+    // 일기 한 편은 엔진이 나중에 고친다 (키체 일기가 도착) → 얕게 베껴서 화면이 바뀐 걸 알게 한다
+    syncDiary() {
+      this.diary = (this.world?.diary ?? []).map((d) => ({ ...d }))
+      this.diaryPending = [...(this.world?.diaryPending ?? [])]
+    },
+    askLatestDiary() {
+      const last = this.world?.diary[this.world.diary.length - 1]
+      if (last && !last.kiche && this.world.requestDiary(last)) this.diaryPending = [...this.world.diaryPending]
     },
     // 엔진은 대화 묶음에 줄을 하나씩 더한다 (두 대화가 겹치면 앞 묶음에도) → 마지막 id 나 전체 줄 수가 바뀌면 새로 베낀다
     syncAiTalks(force = false) {
