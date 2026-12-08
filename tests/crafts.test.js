@@ -30,7 +30,8 @@ test('저장·불러오기에 작품 수가 남고, 작품 세기 전 세이브�
   assert.deepEqual(w2.chars.khice.crafts, w.chars.khice.crafts)
 
   const old = clone(s)
-  for (const c of old.chars) { delete c.crafts; if (c.id === 'khice') c.outfit = 3 }
+  for (const c of old.chars) { delete c.crafts; if (c.id === 'khice') { c.outfit = 3; c.progress = { sew_clothes: 200 } } }
   const w3 = world({ seed: 'a' }); w3.importState(old)
   assert.deepEqual(w3.chars.khice.crafts.counts, { clothes: 3 })
+  assert.equal(w3.chars.khice.crafts.next.sew_clothes, 'clothes') // 짓던 시간은 옷으로 이어서
 })

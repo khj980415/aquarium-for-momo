@@ -1332,7 +1332,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       const { id, ...rest } = cs
       Object.assign(c, rest)
       c.giftsGot ??= [] // 선물 모음 전 세이브
-      if (!cs.crafts) c.crafts = { counts: c.outfit ? { clothes: c.outfit } : {}, next: {} } // 작품 세기 전 세이브: 지은 옷 수는 옷으로
+      if (!cs.crafts) c.crafts = { counts: c.outfit ? { clothes: c.outfit } : {}, next: c.progress?.sew_clothes ? { sew_clothes: 'clothes' } : {} } // 작품 세기 전 세이브: 지은 옷 수·짓던 옷은 옷으로
       c.today ??= { day: 0, counts: {} } // 하루 횟수 세기 전 세이브
       // 걷는 시간이 거리별로 바뀌기 전 세이브: 지금 칸의 전체 시간을 채운다
       if (!c.hopTotal) c.hopTotal = Math.max(c.hopLeft, hopOf(c.node, c.path[0]))
