@@ -13,9 +13,35 @@ export const SPRITES = {
 
 export const spritePath = (id, pose) => `sprites/${id}/${pose}.png`
 
-export function spriteFor(id, pose, frame) {
+// 행동별 앉은 포즈: 활동 id → 포즈 이름. 그림은 public/sprites/{id}/{포즈}1.png, {포즈}2.png (두 장을 천천히 번갈아 보여준다)
+// 그 캐릭터 그림이 없으면 평소 앉기 그림을 쓴다. 조금씩 늘려 간다.
+export const ACT_POSES = {
+  read_book: 'read',
+  study_map: 'read',
+  draw_picture: 'draw',
+  sew_clothes: 'sew',
+  polish_gunblade: 'polish',
+}
+// 캐릭터마다 그려 둔 행동 포즈
+export const ACT_SPRITES = {
+  khice: ['read', 'sew'],
+  tei: ['read'],
+  momo: ['read', 'draw'],
+  thancred: ['read', 'polish'],
+}
+export const ACT_FRAME_MS = 900
+
+// 지금 활동에 맞는 행동 포즈 이름 (없으면 null). 앉아 있을 때만 쓴다.
+export function actPoseFor(id, pose, activityId) {
+  if (pose !== 'sit' || !activityId) return null
+  const act = ACT_POSES[activityId]
+  return act && ACT_SPRITES[id]?.includes(act) ? act : null
+}
+
+export function spriteFor(id, pose, frame, act = null) {
   const poses = SPRITES[id]
   if (!poses) return null
+  if (act) return spritePath(id, `${act}${(frame ?? 0) + 1}`)
   const name = pose === 'walk' ? `walk${frame + 1}` : pose
   return poses.includes(name) ? spritePath(id, name) : poses.includes('stand') ? spritePath(id, 'stand') : null
 }
