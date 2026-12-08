@@ -1,6 +1,7 @@
 // 엔진 스냅샷 → 무대 위 목표 좌표·포즈. 순수 함수.
 import { nodeAnchor, objectAnchor, SIT_OBJECTS, OBJECTS } from './layout.js'
 import { edgeRoute, pointOnRoute } from './routes.js'
+import { actPoseFor } from '../sprites.js'
 
 // 가구 위에 올라가는 높이 (눕기·앉기)
 const LIFT = { bed: { lie: 30 }, sofa: { lie: 22, sit: 14 } }
@@ -32,7 +33,8 @@ export function computeTargets(snapshot) {
     }
     const kind = c.object && !c.moving ? OBJECTS[`${c.node}:${c.object}`]?.kind : null
     const lift = (kind && LIFT[kind]?.[pose]) ?? 0
-    out[c.id] = { ...p, y: p.y - lift, baseY: p.y, pose, hidden: c.node === 'outside', move }
+    const act = c.activity?.phase === 'do' ? actPoseFor(c.id, pose, c.activity.id) : null
+    out[c.id] = { ...p, y: p.y - lift, baseY: p.y, pose, act, hidden: c.node === 'outside', move }
   }
   // 같은 자리에 겹치면 옆으로 벌린다
   for (const ids of Object.values(groups)) {

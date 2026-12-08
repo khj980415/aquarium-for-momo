@@ -465,7 +465,7 @@ export default {
           const p = this.positions[c.id] ?? { x: 0, y: 0, pose: 'stand', frame: 0, facing: 1 }
           const pose = p.pose
           const box = pose === 'lie' ? { x: -24, y: -20, w: 48, h: 20 } : pose === 'sit' ? { x: -13, y: -34, w: 26, h: 34 } : { x: -13, y: -46, w: 26, h: 46 }
-          const sprite = spriteFor(c.id, pose, p.frame ?? 0)
+          const sprite = spriteFor(c.id, pose, p.frame ?? 0, p.act)
           // 그림이 있으면 그림 속 머리 높이에 맞춘다 (64×96 캔버스, 발은 맨 아래)
           const h = sprite ? { stand: 58, walk: 58, sit: 52, lie: 38 }[pose] : -box.y
           const facing = p.facing ?? 1

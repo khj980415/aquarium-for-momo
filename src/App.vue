@@ -54,6 +54,7 @@ import { createWorld } from './engine/engine.js'
 import { computeTargets } from './stage/positions.js'
 import { spreadOffsets } from './stage/overlap.js'
 import { gaitOf } from './stage/emotes.js'
+import { ACT_FRAME_MS } from './sprites.js'
 import { frameRoute, pointOnRoute, routeLength, remainingRoute, destOf, WALK_PX_PER_MIN } from './stage/routes.js'
 import { loadSave, writeSave, clearSave, exportSave, parseSave, storeSave } from './game/save.js'
 import { loadSettings, writeSettings, BUBBLE_PRESETS, tickMsOf } from './game/settings.js'
@@ -290,7 +291,9 @@ export default {
           baseY,
           pose,
           facing: Math.abs(dx) > 0.2 ? Math.sign(dx) : old?.facing ?? b.facing,
-          frame: pose === 'walk' ? Math.floor(ts / (gaitOf(moodBy[id]).stepMs * stretch)) % 2 : 0,
+          act: pose === b.pose ? b.act : null,
+          frame: pose === 'walk' ? Math.floor(ts / (gaitOf(moodBy[id]).stepMs * stretch)) % 2
+            : b.act ? Math.floor(ts / ACT_FRAME_MS) % 2 : 0,
         }
       }
       this.spread(pos, dt)
