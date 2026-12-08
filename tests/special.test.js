@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { data, clone } from './helpers.js'
 import { createWorld } from '../src/engine/engine.js'
-import { pickConversation, startConversation, recordEpisode, TURN_GAP, SPECIAL_WAIT } from '../src/engine/talk.js'
+import { pickConversation, startConversation, recordEpisode, rebuildAiTalks, TURN_GAP, SPECIAL_WAIT } from '../src/engine/talk.js'
 import { readRequest, buildPrompt, readGemini, geminiRequest, makeDailyCap, DEFAULT_MODEL } from '../api/_lib/special.js'
 import { createSpecialLines } from '../src/game/specialLines.js'
 import { readFileSync } from 'node:fs'
@@ -48,6 +48,45 @@ test('AI 대사가 오면 그 문장을 차례로 말하고 ✦ 표시를 붙인
   assert.deepEqual(s.map((x) => [x.speaker, x.text, x.style, x.ai]), [['khice', '아까는 미안', 'say', true], ['momo', '손가락을 내민다', 'gesture', true]])
   assert.equal(w.logs.filter((e) => e.speech?.ai)[0].tick, t1)
   assert.equal(w.stats.aiTalks, 1)
+})
+
+test('AI 대화는 실제로 말한 줄만 모음(w.aiTalks)에 남고, 저장했다 불러도 그대로', () => {
+  const reqs = []
+  const { w, pick } = setup((r) => { reqs.push(r); return true })
+  startConversation(w, pick)
+  w.tick(1); hold(w)
+  w.resolveSpecial(reqs[0].id, [{ speaker: 'a', text: '아까는 미안' }, { speaker: 'b', text: '(손가락을 내민다)' }])
+  assert.equal(w.aiTalks.length, 1)
+  assert.deepEqual(w.aiTalks[0].lines, [{ who: 'khice', text: '아까는 미안', style: 'say' }], '아직 말하지 않은 줄은 없다')
+  for (let i = 0; i < TURN_GAP + 1; i++) { w.tick(1); hold(w) }
+  const t = w.aiTalks[0]
+  assert.equal(t.a, 'khice'); assert.equal(t.b, 'momo')
+  assert.deepEqual(t.lines.map((l) => [l.who, l.text, l.style]), [['khice', '아까는 미안', 'say'], ['momo', '손가락을 내민다', 'gesture']])
+  const w2 = createWorld({ today: null, data: w.data, seed: 'special' })
+  w2.importState(w.exportState())
+  assert.deepEqual(w2.aiTalks, w.aiTalks)
+})
+
+test('정해 둔 대사로 간 대화는 모음에 안 남는다', () => {
+  let id
+  const { w, pick } = setup((r) => { id = r.id; return true })
+  startConversation(w, pick)
+  w.resolveSpecial(id, null)
+  for (let i = 0; i < TURN_GAP + 1; i++) { w.tick(1); hold(w) }
+  assert.equal(w.aiTalks.length, 0)
+})
+
+test('모음 전 세이브: 남은 로그의 AI 대사를 짝·시간 간격으로 묶어 되살린다', () => {
+  const L = (tick, speaker, text, ai = true) => ({ tick, day: 2, hhmm: '10:00', speech: { speaker, text, style: 'say', ...(ai ? { ai } : {}) } })
+  const logs = [L(0, 'khice', '가'), L(3, 'tei', '나'), L(4, 'momo', '혼잣말', false), L(6, 'khice', '다'), L(40, 'momo', '라'), L(43, 'thancred', '마'), L(90, 'tei', '혼자')]
+  const got = rebuildAiTalks(logs)
+  assert.deepEqual(got.map((t) => [t.a, t.b, t.lines.map((l) => l.text).join('')]), [['khice', 'tei', '가나다'], ['momo', 'thancred', '라마']])
+  const s = createWorld({ today: null, data: data(), seed: 1 }).exportState()
+  delete s.aiTalks
+  s.logs = logs
+  const w = createWorld({ today: null, data: data(), seed: 1 })
+  w.importState(s)
+  assert.equal(w.aiTalks.length, 2)
 })
 
 test('실패(null)나 못 쓰는 응답이면 정해 둔 대사로 간다', () => {

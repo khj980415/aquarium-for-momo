@@ -33,6 +33,29 @@
       <p v-if="!diary.length" class="empty">하루가 끝나면 그날의 하이라이트 세 가지가 여기 적힌다.</p>
     </div>
 
+    <div v-show="tab === 'talks'" class="talks">
+      <section v-for="g in talksByDay" :key="g.day" class="talk-day">
+        <h3>{{ g.day }}일째</h3>
+        <article v-for="t in g.list" :key="t.id" class="talk-card">
+          <header>
+            <span class="who">{{ nameOf(t.a) }} · {{ nameOf(t.b) }}</span>
+            <span v-if="t.topic" class="topic">{{ t.topic }} 이야기</span>
+            <time>{{ t.hhmm }}</time>
+          </header>
+          <ol>
+            <li v-for="(l, i) in t.lines" :key="i" :style="{ '--who': colorOf(l.who) }">
+              <img class="face" :src="faceOf(l.who)" alt="" width="32" height="32" loading="lazy" @error="$event.target.style.visibility = 'hidden'">
+              <div>
+                <b>{{ nameOf(l.who) }}</b>
+                <p :class="l.style">{{ l.style === 'gesture' ? `(${l.text})` : l.text }}</p>
+              </div>
+            </li>
+          </ol>
+        </article>
+      </section>
+      <p v-if="!aiTalks.length" class="empty">AI 대사로 나눈 대화는 지나가도 여기 모인다. (설정에서 AI 대사가 켜져 있을 때)</p>
+    </div>
+
     <div v-show="tab === 'notes'" class="notes">
       <article v-for="n in notesDesc" :key="n.key" class="note-card">
         <h3>{{ n.from }} <span>→ {{ n.to }}</span></h3>
@@ -49,6 +72,7 @@
 <script>
 import { bundleEntries } from '../engine/log.js'
 import GiftIcon from './GiftIcon.vue'
+import { CHAR_COLORS, portraitPath } from '../sprites.js'
 
 const PAGE = 30 // 로그를 한 번에 보여 주는 줄 수 (더보기마다 이만큼 더)
 const DRAG_SLOP = 6 // 이만큼(px) 움직여야 끌기로 본다. 덜 움직이면 탭
@@ -61,6 +85,8 @@ export default {
     entries: { type: Array, required: true },
     diary: { type: Array, required: true },
     notes: { type: Array, default: () => [] },
+    aiTalks: { type: Array, default: () => [] }, // 지나간 AI 대화 [{ id, day, hhmm, a, b, topic, lines: [{ who, text, style }] }]
+    names: { type: Object, default: () => ({}) }, // id → 짧은 이름
     open: { type: Boolean, default: false },
     minImportance: { type: Number, default: 1 },
   },
@@ -68,7 +94,7 @@ export default {
   data() {
     return {
       tab: 'log',
-      tabs: [{ id: 'log', label: '로그' }, { id: 'diary', label: '일기' }, { id: 'notes', label: '쪽지' }],
+      tabs: [{ id: 'log', label: '로그' }, { id: 'diary', label: '일기' }, { id: 'talks', label: 'AI 대화' }, { id: 'notes', label: '쪽지' }],
       PAGE,
       limit: PAGE,
       announce: '',
@@ -85,6 +111,18 @@ export default {
     // 최신이 맨 위
     shown() { return this.bundled.slice(-this.limit).reverse() },
     diaryDesc() { return [...this.diary].reverse() },
+    // 날짜별로, 최신이 맨 위
+    talksByDay() {
+      const out = []
+      for (let i = this.aiTalks.length - 1; i >= 0; i--) {
+        const t = this.aiTalks[i]
+        if (!t.lines?.length) continue
+        const last = out[out.length - 1]
+        if (last?.day === t.day) last.list.push(t)
+        else out.push({ day: t.day, list: [t] })
+      }
+      return out
+    },
     peekText() {
       const last = [...this.entries].reverse().find((e) => e.kind !== 'speech')
       return last ? `${last.hhmm} ${last.text}` : '기록 펼치기'
@@ -171,6 +209,9 @@ export default {
       probe.remove()
       return { min, max: Math.max(min, document.documentElement.clientHeight * 0.62) }
     },
+    nameOf(id) { return this.names[id] ?? id },
+    colorOf(id) { return CHAR_COLORS[id] ?? 'currentColor' },
+    faceOf(id) { return portraitPath(id) },
     speechText(s) {
       if (s.style === 'note') return `✉ ${s.text}`
       return s.style === 'gesture' ? `(${s.text})` : `「${s.text}」`
