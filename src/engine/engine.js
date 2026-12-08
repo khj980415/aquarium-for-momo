@@ -1198,7 +1198,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
           where: w.whereIs(c),
           moving: c.path.length ? { from: c.node, to: c.path[0], progress: 1 - c.hopLeft / (c.hopTotal || HOP_MINUTES), rest: c.path.slice(1) } : null,
           object: a?.phase === 'do' ? a.object : null,
-          activity: a ? { id: a.id, kind: a.kind, label: a.label, icon: a.icon, phase: a.phase, partner: a.partner ?? null, crew: a.crew ?? null, gift: a.gift ?? null } : null,
+          activity: a ? { id: a.id, kind: a.kind, label: a.label, icon: a.icon, phase: a.phase, role: a.role ?? null, partner: a.partner ?? null, crew: a.crew ?? null, gift: a.gift ?? null } : null,
           asleep: w.isAsleep(c),
           needs: Object.fromEntries(NEEDS.map((n) => [n, Math.round(c.needs[n])])),
           mood: mood.label, moodScore: mood.score,
