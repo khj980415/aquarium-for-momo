@@ -21,13 +21,20 @@ export const ACT_POSES = {
   draw_picture: 'draw',
   sew_clothes: 'sew',
   polish_gunblade: 'polish',
+  eat_together: 'eat',
+  eat_meal: 'eat',
+  snack: 'eat',
+  share_food: 'eat',
+  join_dinner: 'eat',
+  family_dinner: 'eat',
+  snack_left: 'eat',
 }
 // 캐릭터마다 그려 둔 행동 포즈
 export const ACT_SPRITES = {
-  khice: ['read', 'sew'],
-  tei: ['read'],
-  momo: ['read', 'draw'],
-  thancred: ['read', 'polish'],
+  khice: ['read', 'sew', 'eat'],
+  tei: ['read', 'eat'],
+  momo: ['read', 'draw', 'eat'],
+  thancred: ['read', 'polish', 'eat'],
 }
 export const ACT_FRAME_MS = 900
 
