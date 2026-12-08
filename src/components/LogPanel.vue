@@ -53,7 +53,7 @@
           </ol>
         </article>
       </section>
-      <p v-if="!aiTalks.length" class="empty">AI 대사로 나눈 대화는 지나가도 여기 모인다. (설정에서 AI 대사가 켜져 있을 때)</p>
+      <p v-if="!aiTalks.length" class="empty">특별한 순간에 나눈 대화는 지나가도 여기 모인다. (설정에서 AI 대사가 켜져 있을 때)</p>
     </div>
 
     <div v-show="tab === 'notes'" class="notes">
@@ -94,7 +94,7 @@ export default {
   data() {
     return {
       tab: 'log',
-      tabs: [{ id: 'log', label: '로그' }, { id: 'diary', label: '일기' }, { id: 'talks', label: 'AI 대화' }, { id: 'notes', label: '쪽지' }],
+      tabs: [{ id: 'log', label: '로그' }, { id: 'diary', label: '일기' }, { id: 'talks', label: '대화' }, { id: 'notes', label: '쪽지' }],
       PAGE,
       limit: PAGE,
       announce: '',
