@@ -247,10 +247,12 @@ export default {
       if (this.diary.length !== this.world.diary.length) this.diary = [...this.world.diary]
       this.syncAiTalks()
     },
-    // 엔진은 대화 묶음에 줄을 하나씩 더한다 → 개수나 마지막 묶음의 줄 수가 바뀌면 새로 베낀다
+    // 엔진은 대화 묶음에 줄을 하나씩 더한다 (두 대화가 겹치면 앞 묶음에도) → 마지막 id 나 전체 줄 수가 바뀌면 새로 베낀다
     syncAiTalks(force = false) {
       const list = this.world?.aiTalks ?? []
-      const sig = `${list.length}:${list[list.length - 1]?.id ?? 0}:${list[list.length - 1]?.lines.length ?? 0}`
+      let lines = 0
+      for (const t of list) lines += t.lines.length
+      const sig = `${list.length}:${list[list.length - 1]?.id ?? 0}:${lines}`
       if (!force && sig === this.aiTalksSig) return
       this.aiTalksSig = sig
       this.aiTalks = list.map((t) => ({ ...t, lines: [...t.lines] }))
