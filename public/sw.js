@@ -20,7 +20,7 @@ self.addEventListener('fetch', (e) => {
       const res = await fetch(req)
       if (res.ok) {
         const copy = res.clone()
-        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {})
+        e.waitUntil(caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {}))
       }
       return res
     } catch (err) {
