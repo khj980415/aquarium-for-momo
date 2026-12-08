@@ -52,7 +52,7 @@
 import data from '../data/index.js'
 import { createWorld } from './engine/engine.js'
 import { computeTargets } from './stage/positions.js'
-import { spreadOffsets } from './stage/overlap.js'
+import { spreadOffsets, stageItem, fitOffset } from './stage/overlap.js'
 import { gaitOf } from './stage/emotes.js'
 import { frameRoute, pointOnRoute, routeLength, remainingRoute, destOf, WALK_PX_PER_MIN } from './stage/routes.js'
 import { loadSave, writeSave, clearSave, exportSave, parseSave, storeSave } from './game/save.js'
@@ -330,9 +330,11 @@ export default {
       if (t >= 1 && !a.move) { delete this.vis[id]; return null }
       return { ...pointOnRoute(v.settle.route, t), pose: t < 1 ? 'walk' : b.pose }
     },
-    // 같은 바닥에서 겹친 캐릭터를 옆으로 벌린다 (같이 걸어갈 때 한 명이 가려지지 않게). 화면 전용, 부드럽게 따라간다
+    // 같은 방에서 겹친 캐릭터를 옆으로 벌린다 (같이 걸어갈 때 한 명이 가려지지 않게). 화면 전용, 부드럽게 따라간다
+    // 걷는 사람끼리·멈춘 사람끼리만 벌리고(지나가는 사람이 자는 사람을 밀지 않게), 벽 너머·계단 허공으로는 밀지 않는다
     spread(pos, dt) {
-      const items = Object.entries(pos).filter(([, p]) => !p.hidden).map(([id, p]) => ({ id, x: p.x, y: p.baseY ?? p.y }))
+      const foot = (p) => (p.pose !== 'walk' && p.baseY != null && p.baseY - p.y >= 0 && p.baseY - p.y <= 31 ? p.baseY : p.y) // 침대·소파 위면 바닥 높이
+      const items = Object.entries(pos).filter(([, p]) => !p.hidden).map(([id, p]) => stageItem(id, p.x, foot(p), p.pose === 'walk', p.pose === 'lie'))
       const want = spreadOffsets(items)
       const k = Math.min(1, (dt || 16) / 140)
       const offs = (this.offs ??= {})
@@ -340,7 +342,7 @@ export default {
         const cur = offs[id] ?? 0
         const next = cur + ((want[id] ?? 0) - cur) * k
         offs[id] = Math.abs(next) < 0.05 ? 0 : next
-        pos[id].x += offs[id]
+        if (!pos[id].hidden) pos[id].x += fitOffset(pos[id].x, foot(pos[id]), offs[id])
       }
     },
     userPanned() { this.lastPan = performance.now(); this.camX = null },
