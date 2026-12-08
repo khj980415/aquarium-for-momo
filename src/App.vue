@@ -1,7 +1,7 @@
 <template>
   <div class="app" :class="[{ 'sheet-open': sheetOpen }, `ui-${settings.ui}`]">
     <header class="topbar">
-      <h1>돌의 집</h1>
+      <h1>멈무의 어항</h1>
       <p class="clock" aria-label="게임 시각">
         <span class="day">{{ snapshot.time.day }}일째</span>
         <span class="hhmm">{{ snapshot.time.hhmm }}</span>
