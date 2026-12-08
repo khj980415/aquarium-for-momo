@@ -405,6 +405,13 @@ button { font: inherit; color: inherit; }
 }
 .gift-caption { margin: 8px 0 0; font-size: 14px; color: #3a2a20; }
 .gift-empty { margin: 0; color: #6d5e50; font-size: 14px; }
+.crafts {
+  display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none;
+  li { padding: 4px 10px; background: #f3ead9; box-shadow: px-ring(#cbbba2, 2px); font-size: 14px; }
+  .ck { color: #6d5e50; }
+  strong { font-variant-numeric: tabular-nums; }
+}
+.craft-making { margin: 8px 0 0; color: #6d5e50; font-size: 14px; }
 .rels li { border-bottom: 2px dotted #d8cbb6; }
 
 .modal {

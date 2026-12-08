@@ -130,10 +130,15 @@
   { "id": "chin_on_hand_window", "label": "창가에 턱 괴기", "place": "hall", "object": "window", "duration": [10, 25],
     "effects": { "즐거움": 10 }, "traits": { "호기심": 0.2 }, "tags": ["조용함"],
     "interruptible": true, "owner": "khice", "lines": "chin_on_hand_window", "icon": "window", "log": "{name}이(가) 창가에 턱을 괴고 밖을 본다" },
-  { "id": "sew_clothes", "label": "옷 짓기", "place": "room_couple", "object": "sewing_table", "duration": [40, 90],
+  { "id": "sew_clothes", "label": "바느질", "place": "room_couple", "object": "sewing_table", "duration": [40, 90],
     "effects": { "즐거움": 16, "기력": -4 }, "traits": { "성실함": 0.3, "호기심": 0.2 }, "tags": ["옷 짓기", "손 쓰기"],
-    "multiDay": true, "progressGoal": 600, "time": ["아침", "낮", "저녁"],
-    "interruptible": true, "owner": "khice", "episode": "made", "lines": "sew_clothes", "icon": "needle", "log": "{name}이(가) 재봉대에 앉아 옷을 짓는다" },
+    "multiDay": true, "time": ["아침", "낮", "저녁"], "weight": 1.7,
+    "crafts": [
+      { "id": "clothes", "label": "옷", "unit": "벌", "goal": 120, "weight": 1 },
+      { "id": "doll", "label": "인형", "unit": "개", "goal": 65, "weight": 1 },
+      { "id": "hanky", "label": "자수 손수건", "unit": "장", "goal": 40, "weight": 1.2 }
+    ],
+    "interruptible": true, "owner": "khice", "episode": "made", "lines": "sew_clothes", "icon": "needle", "log": "{name}이(가) 재봉대에 앉아 {item}을(를) 만든다" },
   { "id": "sing", "label": "노래하기", "place": "@here", "object": null, "duration": [10, 25],
     "effects": { "즐거움": 16, "교류": 10 }, "traits": { "사교성": 0.3 }, "tags": ["노래"], "listenerEffects": { "즐거움": 6 },
     "interruptible": true, "owner": "khice", "lines": "sing", "icon": "note", "log": "{name}이(가) 노래를 부른다" },

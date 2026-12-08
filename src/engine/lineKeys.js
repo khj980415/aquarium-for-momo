@@ -21,6 +21,7 @@ export function collectLineKeys(data) {
     add(map, a.returnLines, who, `외출 귀가: ${a.label}`)
     add(map, a.returnLinesMiss, who, `외출 귀가 (빈손): ${a.label}`)
     if (a.multiDay) add(map, `${a.id}_done`, who, `완성: ${a.label}`)
+    for (const k of a.crafts ?? []) add(map, `${a.id}_done_${k.id}`, who, `완성: ${k.label} (없으면 ${a.id}_done)`)
   }
   for (const i of data.interactions) {
     const who = i.pair ?? ids

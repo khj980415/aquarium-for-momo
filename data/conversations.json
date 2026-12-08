@@ -473,7 +473,7 @@
       ],
       "recall": {
         "kind": "made",
-        "item": "sew_clothes",
+        "item": "sew_clothes:clothes",
         "involves": [
           "b"
         ]
