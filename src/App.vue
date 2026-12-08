@@ -37,7 +37,7 @@
       </p>
     </main>
 
-    <LogPanel :entries="feed" :diary="diary" :notes="snapshot?.inbox ?? []" :open="sheetOpen" :min-importance="settings.logDetail === 'important' ? 2 : 1"
+    <LogPanel :entries="feed" :diary="diary" :ai-talks="aiTalks" :names="charNames" :notes="snapshot?.inbox ?? []" :open="sheetOpen" :min-importance="settings.logDetail === 'important' ? 2 : 1"
               @toggle="sheetOpen = !sheetOpen" />
 
     <CharacterCard v-if="selected" :c="selected" @close="selectedId = null" @touch="touch(selected.id, $event)" />
@@ -85,6 +85,7 @@ export default {
       bubbles: [],
       feed: [],
       diary: [],
+      aiTalks: [], // 지나간 AI 대화 (엔진의 w.aiTalks 를 베낀 것)
       speed: 1,
       speeds: [{ v: 0, label: '일시정지' }, { v: 1, label: '1x' }, { v: 3, label: '3x' }],
       selectedId: null,
@@ -99,6 +100,7 @@ export default {
     }
   },
   computed: {
+    charNames() { return Object.fromEntries((this.snapshot?.chars ?? []).map((c) => [c.id, c.short])) },
     // 움직임 줄이기: '기기 설정대로'면 브라우저 설정을 따른다
     realClock() { return this.settings.clock === 'real' },
     // 1x 에서 게임 1분(1틱)이 현실 몇 ms 인지 (설정 > 시간 흐름). 느릴수록 길다
@@ -192,6 +194,7 @@ export default {
       this.realSynced = false
       this.feed = world.logs.slice(-120)
       this.diary = [...world.diary]
+      this.syncAiTalks(true)
       this.bubbles = []
       world.listeners.push((e, kind) => this.onLog(e, kind))
       this.snapshot = world.snapshot()
@@ -207,6 +210,7 @@ export default {
       this.muted = false
       this.feed = this.world.logs.slice(-120)
       this.diary = [...this.world.diary]
+      this.syncAiTalks(true)
       this.snapshot = this.world.snapshot()
       this.cur = this.prev = this.positions = this.targets(this.snapshot)
       if (res.highlights.length) this.catchup = res
@@ -241,6 +245,15 @@ export default {
       this.cur = this.targets(snap)
       this.snapshot = snap
       if (this.diary.length !== this.world.diary.length) this.diary = [...this.world.diary]
+      this.syncAiTalks()
+    },
+    // 엔진은 대화 묶음에 줄을 하나씩 더한다 → 개수나 마지막 묶음의 줄 수가 바뀌면 새로 베낀다
+    syncAiTalks(force = false) {
+      const list = this.world?.aiTalks ?? []
+      const sig = `${list.length}:${list[list.length - 1]?.id ?? 0}:${list[list.length - 1]?.lines.length ?? 0}`
+      if (!force && sig === this.aiTalksSig) return
+      this.aiTalksSig = sig
+      this.aiTalks = list.map((t) => ({ ...t, lines: [...t.lines] }))
     },
     frame(ts) {
       const dt = this.lastTs ? ts - this.lastTs : 0

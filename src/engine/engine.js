@@ -40,6 +40,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     rarity: {},
     logs: [],
     diary: [],
+    aiTalks: [], // 지나간 AI 대화 모음 (talk.js)
     maxLogs,
     weather: null,
     today,
@@ -1307,7 +1308,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
 
   w.exportState = () => JSON.parse(JSON.stringify({
     version: SAVE_VERSION, seed: w.seed, time: w.time, rng: rng.getState(), seq: w.seq, rarity: w.rarity,
-    weather: w.weather, relations: w.relations, logs: w.logs.slice(-500), diary: w.diary, stats: w.stats,
+    weather: w.weather, relations: w.relations, logs: w.logs.slice(-500), diary: w.diary, aiTalks: w.aiTalks, stats: w.stats,
     episodes: w.episodes, talks: w.talks, talkCooldowns: w.talkCooldowns, spotNpcs: w.spotNpcs, inbox: w.inbox, noteNext: w.noteNext, touches: w.touches, snackDay: w.snackDay, decor: w.decor,
     chars: w.list.map((c) => ({
       id: c.id, needs: c.needs, node: c.node, prevNode: c.prevNode, path: c.path, hopLeft: c.hopLeft, hopTotal: c.hopTotal, activity: c.activity,
@@ -1320,6 +1321,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     if (!s || s.version !== SAVE_VERSION) throw new Error(`저장 데이터 버전이 맞지 않습니다 (기대: ${SAVE_VERSION}, 받음: ${s?.version})`)
     w.time = s.time; rng.setState(s.rng); w.seq = s.seq; w.rarity = s.rarity
     w.weather = s.weather; w.logs = s.logs; w.diary = s.diary; w.stats = s.stats
+    w.aiTalks = s.aiTalks ?? talk.rebuildAiTalks(s.logs) // 모음 전 세이브는 남은 로그에서 되살린다
     w.episodes = s.episodes ?? []; w.talks = s.talks ?? []; w.talkCooldowns = s.talkCooldowns ?? {}; w.spotNpcs = s.spotNpcs ?? {}; w.inbox = s.inbox ?? []; w.noteNext = s.noteNext ?? null; w.touches = s.touches ?? {}; w.snackDay = s.snackDay ?? { day: 0, n: 0 }; w.decor = { ...emptyDecor(), ...(s.decor ?? {}) } // 대화 기능 전 세이브도 열린다
     // 저장 뒤에 새로 들어온 캐릭터·통계 항목은 빈 값으로 채운다
     for (const c of w.list) w.stats.chars[c.id] = { ...emptyStats(), ...(w.stats.chars[c.id] ?? {}) }

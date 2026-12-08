@@ -12,7 +12,7 @@
 //   w.resolveSpecial(id, turns) 로 대사가 오면 그걸 말하고, null 이 오거나 SPECIAL_WAIT 분이 지나면 정해 둔 대사로 간다.
 //   엔진은 네트워크를 모른다. 요청·응답은 App.vue(src/game/specialLines.js)가 맡는다.
 import { moodOf } from './needs.js'
-import { MIN_PER_DAY } from './clock.js'
+import { MIN_PER_DAY, timeInfo } from './clock.js'
 import { rel, relationLabel } from './social.js'
 
 export const EPISODE_KINDS = ['fight', 'great', 'gift', 'refused', 'fall', 'event', 'outing', 'made', 'letter', 'gather']
@@ -233,6 +233,46 @@ export function resolveSpecial(w, id, turns) {
   return !!clean
 }
 
+// ─── 지나간 AI 대화 모음 ───
+// AI 대사는 그 순간에만 나오고 로그에서도 밀려나서, 실제로 말한 줄만 따로 모아 둔다 (기록 → '대화' 탭).
+export const AI_ARCHIVE_MAX = 300
+
+/** AI 대화의 한 줄을 모음에 적는다. 대화의 첫 줄이면 새 묶음을 연다 */
+export function archiveLine(w, talk, sp, speech) {
+  if (!speech) return
+  const list = (w.aiTalks ??= [])
+  let rec = talk.archive != null ? list.find((r) => r.id === talk.archive) : null
+  if (!rec) {
+    const info = timeInfo(w.time)
+    rec = { id: (list[list.length - 1]?.id ?? 0) + 1, day: info.day, hhmm: info.hhmm, a: talk.a, b: talk.b, topic: talk.item ?? null, conv: talk.conv, lines: [] }
+    talk.archive = rec.id
+    list.push(rec)
+    if (list.length > AI_ARCHIVE_MAX) list.splice(0, list.length - AI_ARCHIVE_MAX)
+  }
+  rec.lines.push({ who: sp.id, text: speech.text, style: speech.style })
+}
+
+/**
+ * 모음이 생기기 전 세이브: 남아 있는 로그의 AI 대사로 되살린다.
+ * 같은 두 사람이 TURN_GAP*3 분 안에 이어 말한 AI 대사를 한 대화로 본다.
+ */
+export function rebuildAiTalks(logs = []) {
+  const out = []
+  let cur = null
+  for (const e of logs) {
+    const s = e.speech
+    if (!s?.ai) continue
+    const pair = cur && (cur.b == null || cur.a === s.speaker || cur.b === s.speaker)
+    if (!cur || !pair || e.tick - cur.lastTick > TURN_GAP * 3) {
+      cur = { id: out.length + 1, day: e.day, hhmm: e.hhmm, a: s.speaker, b: null, topic: null, conv: null, lines: [], lastTick: e.tick }
+      out.push(cur)
+    } else if (cur.b == null && s.speaker !== cur.a) cur.b = s.speaker
+    cur.lines.push({ who: s.speaker, text: s.text, style: s.style })
+    cur.lastTick = e.tick
+  }
+  return out.filter((t) => t.b != null).map(({ lastTick, ...t }) => t)
+}
+
 /** 매 틱: 차례가 된 턴을 말한다. 한쪽이 자리를 뜨거나 잠들면 대화는 거기서 끝 */
 export function stepTalks(w) {
   if (!w.talks?.length) return
@@ -250,7 +290,10 @@ export function stepTalks(w) {
     while (talk.turns.length && talk.turns[0].at <= w.time) {
       const t = talk.turns.shift()
       const [sp, to] = t.who === 'a' ? [a, b] : [b, a]
-      if (t.text != null) w.speak(sp, t.text, { raw: true, ai: true })
+      if (t.text != null) {
+        const speech = w.speak(sp, t.text, { raw: true, ai: true })
+        archiveLine(w, talk, sp, speech)
+      }
       else w.say(sp, t.key, { target: to.short, _to: to.id, item: talk.item ?? '' }, 1, { raw: true, variant: talk.variant })
     }
   }
