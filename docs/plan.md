@@ -434,11 +434,11 @@ public/deco/*.png       PixelLab create_image_pro (style = hall.png): 트리(빈
 무릎베개    ~1.6h/일  lap_pillow (키체+테이)
             둘이 겹치는 포즈라 새 그림 필요: 앉은 사람 sit + 누운 사람 lie 를 무릎 위치에 겹쳐 그리기 (전용 오프셋)
             누운 쪽에 작은 zzz 감정 아이콘 가끔
-수다        ~2.4h/일  chat · sister_chat · tease · tease_tei
+수다        ~2.9h/일  chat · sister_chat · tease · tease_tei
             서 있는 그림 그대로, 말하는 쪽만 몸을 1px 들썩 (말풍선 뜰 때). 장난(tease)은 상대 쪽으로 2px 기울기
 장작 패기   ~0.6h/일  chop_wood (산크레드+테이, B 묶음)
             서 있는 그림 + 도끼 도트, 내려칠 때 나무 조각 픽셀 2~3개 튀기 (비눗방울과 같은 방식)
-노래        ~0.8h/일  sing · sing_for_all · listen_song
+노래        ~1.2h/일  sing · sing_for_all · listen_song
             부르는 쪽: 음표 픽셀이 머리 위로 둥실 (비눗방울 방식), 듣는 쪽: 고개 까딱 = 1px 좌우 흔들림
 ```
 
