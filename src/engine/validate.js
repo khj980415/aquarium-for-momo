@@ -16,7 +16,7 @@ const KEYS = {
   relation: ['from', 'to', 'affection', 'familiarity', 'label', 'initiateMul', 'followOutChance', 'inviteOutChance', 'acceptInviteChance', 'apartMinutes'],
   pairOverride: ['pair', 'compat'],
   action: ['id', 'label', 'place', 'object', 'duration', 'effects', 'effectsPerMin', 'traits', 'tags', 'time', 'mods', 'interruptible', 'owner',
-    'lines', 'log', 'icon', 'sleep', 'multiDay', 'progressGoal', 'roomOwnersOnly', 'returnLines', 'returnItem', 'virtual', 'requiresFlag',
+    'lines', 'log', 'icon', 'sleep', 'multiDay', 'progressGoal', 'crafts', 'roomOwnersOnly', 'returnLines', 'returnItem', 'virtual', 'requiresFlag',
     'requiresOverworker', 'whenTargetOut', 'listenerEffects', 'weight', 'cooldown', 'triggerOnly', 'episode', 'spot',
     'afterReturn', 'afterReturnChance', 'returnLinesMiss', 'placesDecor', 'nightWake', 'crews', 'gather', 'then', 'noDisturb', 'dailyMax', 'repeatDecay'],
   conversation: ['id', 'label', 'interactions', 'outcomes', 'a', 'b', 'either', 'chance', 'when', 'recall', 'turns', 'weight', 'cooldown', 'special', 'note'],

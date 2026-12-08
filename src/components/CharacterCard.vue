@@ -38,6 +38,14 @@
         </li>
       </ul>
 
+      <template v-if="c.crafts">
+        <h3>만든 작품 <span class="gift-count">모두 {{ c.crafts.total }}점</span></h3>
+        <ul class="crafts">
+          <li v-for="k in c.crafts.items" :key="k.id"><span class="ck">{{ k.label }}</span> <strong>{{ k.n }}</strong>{{ k.unit }}</li>
+        </ul>
+        <p v-if="c.crafts.making" class="craft-making">지금 만드는 중: {{ c.crafts.making.label }} ({{ c.crafts.making.pct }}%)</p>
+      </template>
+
       <h3>받은 선물 <span class="gift-count">{{ gifts.length }} / {{ giftTotal }}</span></h3>
       <ul v-if="gifts.length" class="gift-shelf">
         <li v-for="g in gifts" :key="g.id">
@@ -91,7 +99,6 @@ export default {
       const out = []
       if (this.c.obsession) out.push(`요즘 '${this.c.obsession}'에 꽂혀 있다`)
       if (this.c.carrying === 'food') out.push('사 온 음식을 들고 있다')
-      if (this.c.outfit) out.push(`직접 지은 옷 ${this.c.outfit}벌째`)
       if (this.c.wearing) {
         const name = giftById(this.c.wearing)?.label ?? this.c.wearing
         const josa = (name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '을' : '를'

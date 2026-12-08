@@ -176,7 +176,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       needs: { 기력: 70 + rng.int(0, 25), 배부름: 55 + rng.int(0, 30), 즐거움: 55 + rng.int(0, 30), 교류: 55 + rng.int(0, 30) },
       node: def.room, prevNode: def.room, path: [], hopLeft: 0, hopTotal: 0,
       activity: null, history: [], lastTags: [], memories: [], tried: [], obsession: null,
-      carrying: null, outfit: 0, progress: {}, flags: {}, cooldowns: {}, today: { day: 0, counts: {} }, bubble: null, emote: null, listening: false, lastWake: null,
+      carrying: null, outfit: 0, progress: {}, crafts: { counts: {}, next: {} }, flags: {}, cooldowns: {}, today: { day: 0, counts: {} }, bubble: null, emote: null, listening: false, lastWake: null,
       giftsGot: [], // 받은 선물 모음 (종류마다 처음 받은 한 번만)
     }
     w.chars[def.id] = c
@@ -585,9 +585,10 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
         const h = w.chars[a.host]
         w.say(c, def.lines, { target: h.short, _to: h.id }, 0.45)
       } else {
+        const craft = craftOf(c, def)
         w.log({ kind: 'action', importance: def.gather || sig ? 2 : 1, actors: [c.id], intensity: sig || def.gather ? 0.5 : 0, key: def.lines ?? def.id,
-          rareKey: `${c.id}:${def.id}`, text: def.log ?? `{name} — ${def.label}`, tokens: { name: c.short } })
-        w.say(c, def.lines, {}, def.gather ? 0.7 : 0.3)
+          rareKey: `${c.id}:${def.id}`, text: def.log ?? `{name} — ${def.label}`, tokens: { name: c.short, item: craft?.label ?? def.label } })
+        w.say(c, def.lines, craft ? { item: craft.label } : {}, def.gather ? 0.7 : 0.3)
         if (def.gather) startGathering(c, def, a)
       }
     } else if (a.kind === 'interaction') {
@@ -852,6 +853,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       const p = w.chars[a.partner]
       if (p.activity?.kind === 'interaction' && p.activity.partner === c.id) p.activity = null
     }
+    if (a.kind === 'action' && a.phase === 'do' && w.actions.get(a.id)?.multiDay) addProgress(c, w.actions.get(a.id), a) // 하다 만 만큼도 이어서 만든다
     if (!silent && a.phase === 'do') {
       w.log({ kind: 'interrupt', importance: 1, actors: [c.id], text: `{name}이(가) ${a.label}을(를) 멈춘다`, tokens: { name: c.short } })
     }
@@ -911,6 +913,51 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const r = (w.data.characters.relations ?? []).find((x) => x.from === c.id && x.to === otherId)
     c.cooldowns[`apart:${otherId}`] = w.time + (r?.apartMinutes ?? APART_MINUTES)
   }
+  // ─── 여러 날 걸려 만드는 것 (바느질) ───
+  // crafts 가 있으면 다음에 만들 작품을 무게대로 하나 골라 두고, 다 만들면 종류별 개수를 하나 올린다.
+  function craftOf(c, def) {
+    if (!def.crafts?.length) return null
+    c.crafts ??= { counts: {}, next: {} }
+    let k = def.crafts.find((x) => x.id === c.crafts.next[def.id])
+    if (!k) {
+      k = w.rng.weighted(def.crafts, (x) => x.weight ?? 1)
+      c.crafts.next[def.id] = k.id
+    }
+    return k
+  }
+  // 캐릭터 카드용: 만드는 사람에게만 { total, items: [{ id, label, unit, n }], making: { label, pct } | null }
+  function craftsView(c) {
+    const defs = [...w.actions.values()].filter((d) => d.crafts?.length && [].concat(d.owner ?? []).includes(c.id))
+    if (!defs.length) return null
+    const items = defs.flatMap((d) => d.crafts.map((k) => ({ id: k.id, label: k.label, unit: k.unit ?? '개', n: c.crafts?.counts?.[k.id] ?? 0 })))
+    let making = null
+    for (const d of defs) {
+      const k = d.crafts.find((x) => x.id === c.crafts?.next?.[d.id])
+      const live = c.activity?.kind === 'action' && c.activity.id === d.id && c.activity.phase === 'do' ? w.time - c.activity.startTick : 0
+      const done = (c.progress[d.id] ?? 0) + live
+      if (k && done > 0) making = { label: k.label, pct: Math.min(99, Math.round((done / k.goal) * 100)) }
+    }
+    return { total: items.reduce((t, x) => t + x.n, 0), items, making }
+  }
+  function addProgress(c, def, a) {
+    c.progress[def.id] = (c.progress[def.id] ?? 0) + Math.max(0, w.time - a.startTick)
+    const craft = craftOf(c, def)
+    if (c.progress[def.id] < (craft?.goal ?? def.progressGoal ?? 600)) return
+    c.progress[def.id] = 0
+    let text = `{name}이(가) ${def.label}을(를) 마쳤다!`
+    if (craft) {
+      const n = (c.crafts.counts[craft.id] ?? 0) + 1
+      c.crafts.counts[craft.id] = n
+      delete c.crafts.next[def.id] // 다음 작품은 다음에 앉을 때 고른다
+      if (craft.id === 'clothes') c.outfit = n // 옷차림 조건(outfitMin)은 지은 옷 수
+      text = `{name}이(가) ${craft.label}을(를) 완성했다! (${craft.label} ${n}${craft.unit ?? '개'}째)`
+    } else c.outfit += 1
+    w.log({ kind: 'complete', importance: 3, actors: [c.id], intensity: 2.5, key: `${def.id}_done`, text, tokens: { name: c.short, item: craft?.label ?? def.label } })
+    const doneKey = craft && w.data.lines[`${def.id}_done_${craft.id}`] ? `${def.id}_done_${craft.id}` : `${def.id}_done`
+    w.say(c, doneKey, craft ? { item: craft.label } : {}, 1)
+    if (def.episode) talk.recordEpisode(w, def.episode, [c], { item: craft ? `${def.id}:${craft.id}` : def.id, label: craft?.label ?? def.label, knownBy: talk.everyoneHome(w) }) // 「새 옷」 대화는 옷일 때만
+  }
+
   function finish(c) {
     const a = c.activity
     c.activity = null
@@ -934,15 +981,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     const def = w.actions.get(a.id)
     if (!def) return
     if (def.multiDay) {
-      c.progress[def.id] = (c.progress[def.id] ?? 0) + (w.time - a.startTick)
-      if (c.progress[def.id] >= (def.progressGoal ?? 600)) {
-        c.progress[def.id] = 0
-        c.outfit += 1
-        w.log({ kind: 'complete', importance: 3, actors: [c.id], intensity: 2.5, key: `${def.id}_done`,
-          text: `{name}이(가) ${def.label}을(를) 마쳤다! (옷차림 ${c.outfit}번)`, tokens: { name: c.short } })
-        w.say(c, `${def.id}_done`, {}, 1)
-        if (def.episode) talk.recordEpisode(w, def.episode, [c], { item: def.id, label: def.label, knownBy: talk.everyoneHome(w) })
-      }
+      addProgress(c, def, a)
     } else if (def.episode) {
       talk.recordEpisode(w, def.episode, [c], { item: def.id, label: def.label, knownBy: def.episode === 'letter' ? [] : talk.witnesses(w, c) })
     }
@@ -1207,7 +1246,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
             const r = w.relations[c.id][o.id]
             return { to: o.id, name: o.short, affection: Math.round(r.affection), familiarity: Math.round(r.familiarity), label: social.relationLabel(r) }
           }),
-          outfit: c.outfit, carrying: c.carrying,
+          outfit: c.outfit, carrying: c.carrying, crafts: craftsView(c),
           giftsGot: c.giftsGot.map((g) => ({ ...g, fromName: w.chars[g.from]?.short ?? g.from })),
           wearing: wearingFor(c.id, c.giftsGot, timeInfo(w.time).day),
           bubble: c.bubble ? { ...c.bubble } : null,
@@ -1273,7 +1312,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
     chars: w.list.map((c) => ({
       id: c.id, needs: c.needs, node: c.node, prevNode: c.prevNode, path: c.path, hopLeft: c.hopLeft, hopTotal: c.hopTotal, activity: c.activity,
       history: c.history, lastTags: c.lastTags, memories: c.memories, tried: c.tried, obsession: c.obsession, carrying: c.carrying,
-      outfit: c.outfit, progress: c.progress, flags: c.flags, cooldowns: c.cooldowns, today: c.today, lastWake: c.lastWake, giftsGot: c.giftsGot,
+      outfit: c.outfit, progress: c.progress, crafts: c.crafts, flags: c.flags, cooldowns: c.cooldowns, today: c.today, lastWake: c.lastWake, giftsGot: c.giftsGot,
     })),
   }))
 
@@ -1293,6 +1332,7 @@ export function createWorld({ data, seed = 1, startTime = 6 * 60 + 30, maxLogs =
       const { id, ...rest } = cs
       Object.assign(c, rest)
       c.giftsGot ??= [] // 선물 모음 전 세이브
+      if (!cs.crafts) c.crafts = { counts: c.outfit ? { clothes: c.outfit } : {}, next: {} } // 작품 세기 전 세이브: 지은 옷 수는 옷으로
       c.today ??= { day: 0, counts: {} } // 하루 횟수 세기 전 세이브
       // 걷는 시간이 거리별로 바뀌기 전 세이브: 지금 칸의 전체 시간을 채운다
       if (!c.hopTotal) c.hopTotal = Math.max(c.hopLeft, hopOf(c.node, c.path[0]))
