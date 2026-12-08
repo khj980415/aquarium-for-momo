@@ -230,7 +230,7 @@ export default {
       const t = computeTargets(snap)
       for (const id of Object.keys(t)) {
         const before = this.cur[id]
-        t[id].facing = before && Math.abs(t[id].x - before.x) > 0.5 ? Math.sign(t[id].x - before.x) : before?.facing ?? 1
+        t[id].facing = t[id].face ?? (before && Math.abs(t[id].x - before.x) > 0.5 ? Math.sign(t[id].x - before.x) : before?.facing ?? 1)
       }
       return t
     },
@@ -290,7 +290,7 @@ export default {
           y: p.y,
           baseY,
           pose,
-          facing: Math.abs(dx) > 0.2 ? Math.sign(dx) : old?.facing ?? b.facing,
+          facing: b.face ?? (Math.abs(dx) > 0.2 ? Math.sign(dx) : old?.facing ?? b.facing),
           act: pose === b.pose ? b.act : null,
           frame: pose === 'walk' ? Math.floor(ts / (gaitOf(moodBy[id]).stepMs * stretch)) % 2
             : b.act ? Math.floor(ts / ACT_FRAME_MS) % 2 : 0,
@@ -338,6 +338,7 @@ export default {
     spread(pos, dt) {
       const foot = (p) => (p.pose !== 'walk' && p.baseY != null && p.baseY - p.y >= 0 && p.baseY - p.y <= 31 ? p.baseY : p.y) // 침대·소파 위면 바닥 높이
       const items = Object.entries(pos).filter(([, p]) => !p.hidden).map(([id, p]) => stageItem(id, p.x, foot(p), p.pose === 'walk', p.pose === 'lie'))
+        .map((it) => (pos[it.id].lap ? { ...it, group: null } : it)) // 무릎베개 두 사람은 붙어 있어야 하니 벌리지 않는다
       const want = spreadOffsets(items)
       const k = Math.min(1, (dt || 16) / 140)
       const offs = (this.offs ??= {})

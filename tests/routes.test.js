@@ -47,6 +47,22 @@ test('computeTargets: 이동 중인 캐릭터 좌표가 길 위에 있다', () =
   assert.equal(t.khice.pose, 'walk')
 })
 
+test('computeTargets: 무릎베개는 베는 사람이 누워 앉은 사람 쪽으로 머리를 둔다', () => {
+  const act = (role, partner) => ({ id: 'lap_pillow', kind: 'interaction', phase: 'do', role, partner })
+  const snap = { chars: [
+    { id: 'khice', node: 'hall', object: 'sofa', activity: act('initiator', 'tei') },
+    { id: 'tei', node: 'hall', object: 'sofa', activity: act('target', 'khice') },
+  ] }
+  const t = computeTargets(snap)
+  assert.equal(t.khice.pose, 'lie')
+  assert.equal(t.tei.pose, 'sit')
+  assert.equal(t.khice.face, Math.sign(t.tei.x - t.khice.x), '머리(누운 그림 오른쪽)가 무릎 쪽')
+  assert.ok(Math.abs(t.tei.x - t.khice.x) < 30, '붙어 있다')
+  // 아직 걸어오는 중이면 평소처럼
+  snap.chars[0].activity.phase = 'walk'
+  assert.notEqual(computeTargets(snap).khice.pose, 'lie')
+})
+
 test('틱 사이 보간: 소파에서 내려와 걸을 때 비스듬히 가로지르지 않는다', () => {
   const a = { x: 290, y: 398, baseY: 420 } // 소파 위
   const b = { x: 200, y: 420, baseY: 420 }
