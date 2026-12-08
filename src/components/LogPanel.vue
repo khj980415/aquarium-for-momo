@@ -26,11 +26,20 @@
     </ol>
 
     <div v-show="tab === 'diary'" class="diary">
-      <article v-for="d in diaryDesc" :key="d.day">
-        <h3>{{ d.day }}일째의 일기</h3>
-        <ul><li v-for="(it, i) in d.items" :key="i"><time>{{ it.hhmm }}</time> <GiftIcon v-if="it.gift" :id="it.gift" standalone :size="24" />{{ it.text }}</li></ul>
+      <article v-for="(d, di) in diaryDesc" :key="d.day">
+        <h3>{{ d.date ?? `${d.day}일째` }}<small v-if="d.date"> · {{ d.day }}일째</small><small v-if="d.weather?.length"> · {{ d.weather.join(' → ') }}</small></h3>
+        <template v-if="d.v === 2">
+          <p v-if="d.kiche?.text" class="kiche-diary">{{ d.kiche.text }}</p>
+          <p v-else-if="diaryPending.includes(d.day)" class="kiche-diary writing">키체가 일기를 쓰는 중…</p>
+          <p v-else class="kiche-diary tired">오늘은 피곤해서 정리만.</p>
+          <details :open="!d.kiche?.text && !diaryPending.includes(d.day)">
+            <summary>그날 있었던 일 {{ d.items.length }}가지</summary>
+            <ul><li v-for="(it, i) in d.items" :key="i"><time>{{ it.hhmm }}</time> <GiftIcon v-if="it.gift" :id="it.gift" standalone :size="24" />{{ it.text }}</li></ul>
+          </details>
+        </template>
+        <ul v-else><li v-for="(it, i) in d.items" :key="i"><time>{{ it.hhmm }}</time> <GiftIcon v-if="it.gift" :id="it.gift" standalone :size="24" />{{ it.text }}</li></ul>
       </article>
-      <p v-if="!diary.length" class="empty">하루가 끝나면 그날의 하이라이트 세 가지가 여기 적힌다.</p>
+      <p v-if="!diary.length" class="empty">하루가 끝나면 키체가 그날 일기를 쓴다.</p>
     </div>
 
     <div v-show="tab === 'talks'" class="talks">
@@ -84,6 +93,7 @@ export default {
   props: {
     entries: { type: Array, required: true },
     diary: { type: Array, required: true },
+    diaryPending: { type: Array, default: () => [] }, // 키체가 일기를 쓰는 중인 날
     notes: { type: Array, default: () => [] },
     aiTalks: { type: Array, default: () => [] }, // 지나간 AI 대화 [{ id, day, hhmm, a, b, topic, lines: [{ who, text, style }] }]
     names: { type: Object, default: () => ({}) }, // id → 짧은 이름

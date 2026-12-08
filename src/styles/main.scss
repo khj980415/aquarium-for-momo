@@ -226,6 +226,18 @@ button { font: inherit; color: inherit; }
   ul { margin: 0; padding-left: 0; list-style: none; }
   li { padding: 3px 0; font-size: 15px; }
   time { color: $ink-dim; font-variant-numeric: tabular-nums; margin-right: 6px; }
+  h3 small { font-size: 13px; font-weight: 400; color: $ink-dim; }
+  .kiche-diary {
+    margin: 8px 3px 10px; padding: 12px 14px; white-space: pre-line;
+    font: 400 16px/1.8 'Gowun Batang', serif; color: #2a221c;
+    @include px-box(#efe6d4, #6a5440);
+    background-image: repeating-linear-gradient(transparent 0 calc(1.8em - 1px), #d8c8aa calc(1.8em - 1px) 1.8em);
+    background-position: 0 12px;
+    &.tired, &.writing { color: #6a5a48; }
+    &.writing { font-style: italic; }
+  }
+  details { margin: 2px 0 4px; }
+  summary { cursor: pointer; color: $ink-dim; font-size: 14px; padding: 4px 0; min-height: 32px; &:focus-visible { outline: 2px solid $lamp; } }
 }
 .empty { color: $ink-dim; font-size: 15px; padding: 12px 0; }
 .ghost {
