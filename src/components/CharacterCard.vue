@@ -2,7 +2,7 @@
   <div class="card-wrap" @click.self="$emit('close')">
     <article class="card" role="dialog" aria-modal="false" :aria-label="`${c.short} 상태`" :style="{ '--who': color }">
       <header :class="{ 'has-portrait': portrait }">
-        <img v-if="portrait" class="portrait" :src="portrait" alt="" width="128" height="128" @error="portraitBroken = true">
+        <img v-if="portrait" class="portrait" :src="portrait" alt="" width="128" height="128" @error="onPortraitError">
         <span v-else class="swatch" aria-hidden="true"></span>
         <div>
           <h2>{{ c.name }}</h2>
@@ -63,12 +63,15 @@ export default {
   components: { GiftIcon },
   props: { c: { type: Object, required: true } },
   emits: ['close', 'touch'],
-  data: () => ({ portraitBroken: false, giftPick: null, giftTotal: GIFT_IDS.length }),
+  data: () => ({ portraitBroken: false, moodFaceBroken: false, giftPick: null, giftTotal: GIFT_IDS.length }),
   computed: {
     gifts() { return this.c.giftsGot ?? [] },
     picked() { return this.gifts.find((g) => g.id === this.giftPick) ?? null },
     color() { return CARD_COLORS[this.c.id] ?? CHAR_COLORS[this.c.id] ?? '#e8e2d8' },
-    portrait() { return this.portraitBroken ? null : portraitPath(this.c.id) },
+    portrait() {
+      if (this.portraitBroken) return null
+      return portraitPath(this.c.id, this.moodFaceBroken ? null : this.c.mood)
+    },
     doing() {
       const c = this.c
       if (c.node === 'outside') return `지금 밖에 나가 있다 (${c.activity?.label ?? '외출'})`
@@ -101,6 +104,11 @@ export default {
     },
   },
   methods: {
+    // 기분 표정 그림이 없으면 기본 초상화로, 기본도 없으면 색 사각형으로
+    onPortraitError() {
+      if (!this.moodFaceBroken && this.portrait !== portraitPath(this.c.id)) this.moodFaceBroken = true
+      else this.portraitBroken = true
+    },
     giftCaption(g) { return `${giftById(g.id)?.label ?? g.id} · ${g.fromName}에게서 · ${g.day}일째` },
   },
   mounted() {
