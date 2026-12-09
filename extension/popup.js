@@ -2,6 +2,8 @@ const P = globalThis.MOMO_PET
 const enabledBox = document.getElementById('enabled')
 const charsBox = document.getElementById('chars')
 const bubblesBox = document.getElementById('bubbles')
+const opBox = document.getElementById('opacity')
+const opVal = document.getElementById('opVal')
 let state = P.defaults()
 
 const save = () => chrome.storage.local.set({ [P.KEY]: state })
@@ -11,6 +13,9 @@ function render() {
   charsBox.classList.toggle('off', !state.enabled)
   bubblesBox.checked = state.bubbles
   bubblesBox.parentElement.classList.toggle('off', !state.enabled)
+  opBox.value = state.opacity
+  opVal.textContent = state.opacity + '%'
+  opBox.parentElement.classList.toggle('off', !state.enabled)
   charsBox.replaceChildren(...P.CHARS.map((c) => {
     const label = document.createElement('label')
     const box = document.createElement('input')
@@ -22,6 +27,14 @@ function render() {
   }))
 }
 
+// 끄는 동안 바로바로 반영 (input), 너무 자주 저장하지 않게 짧게 모아서
+let opTimer = 0
+opBox.addEventListener('input', () => {
+  state.opacity = Number(opBox.value)
+  opVal.textContent = state.opacity + '%'
+  clearTimeout(opTimer)
+  opTimer = setTimeout(save, 60)
+})
 bubblesBox.addEventListener('change', () => { state.bubbles = bubblesBox.checked; save() })
 enabledBox.addEventListener('change', () => { state.enabled = enabledBox.checked; save(); render() })
 

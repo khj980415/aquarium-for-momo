@@ -295,6 +295,7 @@
   // ---- 설정 반영 ----
   let settings = P.defaults()
   function apply() {
+    floor.style.opacity = String(settings.opacity / 100)
     if (!settings.bubbles) for (const pet of pets.values()) { pet.bubble?.remove(); pet.bubble = null }
     const want = settings.enabled ? P.CHARS.filter((c) => settings.chars[c.id]) : []
     for (const pet of [...pets.values()]) if (!want.some((c) => c.id === pet.id)) removePet(pet)
