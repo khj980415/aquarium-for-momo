@@ -163,7 +163,7 @@
 
   function say(pet, text, force = false) {
     const now = performance.now()
-    if (!text || (!force && now - lastLineAt < LINE_GAP)) return
+    if (!text || !settings.bubbles || (!force && now - lastLineAt < LINE_GAP)) return
     lastLineAt = now
     pet.bubble?.remove()
     const b = document.createElement('div')
@@ -224,6 +224,7 @@
   // ---- 설정 반영 ----
   let settings = P.defaults()
   function apply() {
+    if (!settings.bubbles) for (const pet of pets.values()) { pet.bubble?.remove(); pet.bubble = null }
     const want = settings.enabled ? P.CHARS.filter((c) => settings.chars[c.id]) : []
     for (const pet of [...pets.values()]) if (!want.some((c) => c.id === pet.id)) removePet(pet)
     for (const c of want) if (!pets.has(c.id)) pets.set(c.id, makePet(c))

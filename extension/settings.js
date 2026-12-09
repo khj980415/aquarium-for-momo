@@ -9,13 +9,13 @@ globalThis.MOMO_PET = {
   ],
   KEY: 'momoPet',
   defaults() {
-    return { enabled: true, chars: { khice: true, tei: true, momo: true, thancred: true } }
+    return { enabled: true, bubbles: true, chars: { khice: true, tei: true, momo: true, thancred: true } }
   },
   normalize(raw) {
     const d = this.defaults()
     if (!raw || typeof raw !== 'object') return d
     const chars = { ...d.chars }
     for (const c of this.CHARS) if (typeof raw.chars?.[c.id] === 'boolean') chars[c.id] = raw.chars[c.id]
-    return { enabled: raw.enabled !== false, chars }
+    return { enabled: raw.enabled !== false, bubbles: raw.bubbles !== false, chars }
   },
 }

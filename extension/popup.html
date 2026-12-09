@@ -8,7 +8,8 @@
   h1 { font-size: 14px; margin: 0 0 8px; }
   label { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
   .main { padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid #3a332d; font-weight: 600; }
-  .chars.off { opacity: .45; }
+  .chars.off, .opt.off { opacity: .45; }
+  .opt { margin-top: 6px; padding-top: 6px; border-top: 1px solid #3a332d; }
   p { margin: 8px 0 0; font-size: 11px; color: #a89c8f; }
 </style>
 </head>
@@ -16,6 +17,7 @@
   <h1>멈무의 어항 · 산책</h1>
   <label class="main"><input type="checkbox" id="enabled"> 창 아래에 띄우기</label>
   <div class="chars" id="chars"></div>
+  <label class="opt"><input type="checkbox" id="bubbles"> 말풍선 보이기</label>
   <p>바꾸면 열려 있는 탭에 바로 반영돼요.</p>
   <script src="settings.js"></script>
   <script src="popup.js"></script>
