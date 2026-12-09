@@ -7,8 +7,9 @@
          font: 13px/1.5 system-ui, sans-serif; }
   h1 { font-size: 14px; margin: 0 0 8px; }
   label { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
-  .main { padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid #3a332d; font-weight: 600; }
-  .chars.off, .opt.off { opacity: .45; }
+  .main { font-weight: 600; }
+  .main.locked { opacity: .55; cursor: default; }
+  .all { padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid #3a332d; font-size: 12px; }
   .range { display: flex; align-items: center; gap: 6px; }
   .range input { flex: 1; min-width: 0; }
   #opVal { width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -18,11 +19,12 @@
 </head>
 <body>
   <h1>멈무의 어항 · 산책</h1>
-  <label class="main"><input type="checkbox" id="enabled"> 창 아래에 띄우기</label>
+  <label class="main"><input type="checkbox" id="tabOn"> 이 탭에 띄우기</label>
+  <label class="all"><input type="checkbox" id="allTabs"> 모든 탭에 띄우기</label>
   <div class="chars" id="chars"></div>
   <label class="opt"><input type="checkbox" id="bubbles"> 말풍선 보이기</label>
   <div class="opt range" id="opRow">진하기 <input type="range" id="opacity" min="20" max="100" step="5"> <span id="opVal"></span></div>
-  <p>바꾸면 열려 있는 탭에 바로 반영돼요.<br>단축키 <b id="key">Alt+Shift+M</b> 로 보이기 켜기·끄기.<br>캐릭터는 끌어서 옮길 수 있어요.</p>
+  <p>기본은 켠 탭에서만 보여요.<br>단축키 <b id="key">Alt+Shift+M</b> 로 지금 탭 켜기·끄기.<br>캐릭터는 끌어서 옮길 수 있어요.</p>
   <script src="settings.js"></script>
   <script src="popup.js"></script>
 </body>

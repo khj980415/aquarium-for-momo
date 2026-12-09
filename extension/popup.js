@@ -1,5 +1,6 @@
 const P = globalThis.MOMO_PET
-const enabledBox = document.getElementById('enabled')
+const tabBox = document.getElementById('tabOn')
+const allBox = document.getElementById('allTabs')
 const charsBox = document.getElementById('chars')
 const bubblesBox = document.getElementById('bubbles')
 const opBox = document.getElementById('opacity')
@@ -9,13 +10,14 @@ let state = P.defaults()
 const save = () => chrome.storage.local.set({ [P.KEY]: state })
 
 function render() {
-  enabledBox.checked = state.enabled
-  charsBox.classList.toggle('off', !state.enabled)
+  allBox.checked = state.allTabs
+  // 모든 탭 모드면 이 탭도 당연히 켜짐 → 체크된 채로 잠금
+  tabBox.checked = state.allTabs || tabOn
+  tabBox.disabled = state.allTabs || tabId == null
+  tabBox.parentElement.classList.toggle('locked', tabBox.disabled)
   bubblesBox.checked = state.bubbles
-  bubblesBox.parentElement.classList.toggle('off', !state.enabled)
   opBox.value = state.opacity
   opVal.textContent = state.opacity + '%'
-  opBox.parentElement.classList.toggle('off', !state.enabled)
   charsBox.replaceChildren(...P.CHARS.map((c) => {
     const label = document.createElement('label')
     const box = document.createElement('input')
@@ -36,9 +38,21 @@ opBox.addEventListener('input', () => {
   opTimer = setTimeout(save, 60)
 })
 bubblesBox.addEventListener('change', () => { state.bubbles = bubblesBox.checked; save() })
-enabledBox.addEventListener('change', () => { state.enabled = enabledBox.checked; save(); render() })
+allBox.addEventListener('change', () => { state.allTabs = allBox.checked; save(); render() })
+tabBox.addEventListener('change', () => {
+  tabOn = tabBox.checked
+  chrome.runtime.sendMessage({ type: 'set-tab', tabId, on: tabOn })
+})
 
-chrome.storage.local.get(P.KEY).then((got) => { state = P.normalize(got[P.KEY]); render() })
+let tabId = null
+let tabOn = false
+;(async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+  tabId = tab?.id ?? null
+  if (tabId != null) tabOn = !!(await chrome.runtime.sendMessage({ type: 'get-tab', tabId }))?.on
+  state = P.normalize((await chrome.storage.local.get(P.KEY))[P.KEY])
+  render()
+})()
 
 // 실제 지정된 단축키 표시 (사용자가 바꿨을 수 있음)
 chrome.commands?.getAll?.().then((cmds) => {
