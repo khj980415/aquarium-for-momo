@@ -294,16 +294,21 @@
 
   // ---- 설정 반영 ----
   let settings = P.defaults()
+  let tabOn = false // 이 탭에서 켰는지 (팝업·단축키)
   function apply() {
     floor.style.opacity = String(settings.opacity / 100)
     if (!settings.bubbles) for (const pet of pets.values()) { pet.bubble?.remove(); pet.bubble = null }
-    const want = settings.enabled ? P.CHARS.filter((c) => settings.chars[c.id]) : []
+    const want = settings.allTabs || tabOn ? P.CHARS.filter((c) => settings.chars[c.id]) : []
     for (const pet of [...pets.values()]) if (!want.some((c) => c.id === pet.id)) removePet(pet)
     for (const c of want) if (!pets.has(c.id)) pets.set(c.id, makePet(c))
     if (pets.size && !host.isConnected) document.documentElement.append(host)
     if (!pets.size) host.remove()
   }
   chrome.storage.local.get(P.KEY).then((got) => { settings = P.normalize(got[P.KEY]); apply() })
+  chrome.runtime.sendMessage({ type: 'get-tab' }).then((r) => { tabOn = !!r?.on; apply() }).catch(() => {})
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === 'tab') { tabOn = !!msg.on; apply() }
+  })
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area === 'local' && ch[P.KEY]) { settings = P.normalize(ch[P.KEY].newValue); apply() }
   })
