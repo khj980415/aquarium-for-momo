@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "멈무의 어항 · 산책",
+  "version": "0.2.0",
+  "description": "멈무의 어항 캐릭터들이 브라우저 창 아래를 걸어 다녀요.",
+  "icons": {
+    "32": "icons/favicon-32.png",
+    "192": "icons/icon-192.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "멈무의 어항 · 산책"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "settings.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "sprites/*",
+        "lines.json"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "commands": {
+    "toggle-pets": {
+      "suggested_key": {
+        "default": "Alt+Shift+M",
+        "mac": "Alt+Shift+M"
+      },
+      "description": "캐릭터 보이기 켜기·끄기"
+    }
+  }
+}
