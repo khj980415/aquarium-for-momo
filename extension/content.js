@@ -13,6 +13,8 @@
   const FRAME_MS = 260 // 걷기 그림 바꾸는 간격
   const LINE_GAP = 45_000 // 말풍선끼리 최소 간격 (모든 캐릭터 합쳐서)
   const POSES = ['stand', 'walk1', 'walk2', 'sit', 'lie']
+  const GRAVITY = 2200 // px/초², 들었다 놓으면 떨어지는 속도
+  const DRAG_START = 4 // px, 이만큼 움직여야 드래그 (그 전엔 클릭)
 
   // 상태별 대사 묶음 (data/lines.json 의 활동 id)
   const LINE_SETS = {
@@ -52,11 +54,12 @@
   host.style.cssText = 'all:initial;position:fixed;left:0;bottom:0;width:100vw;height:0;z-index:2147483647;pointer-events:none;'
   const root = host.attachShadow({ mode: 'closed' })
   root.innerHTML = `<style>
-    .floor { position: fixed; left: 0; bottom: 0; width: 100vw; height: ${H + 60}px; pointer-events: none; overflow: hidden; }
-    .pet { position: absolute; bottom: 0; width: ${W}px; height: ${H}px; }
+    .floor { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: hidden; }
+    .pet { position: absolute; bottom: 0; left: 0; width: ${W}px; height: ${H}px; }
     .pet img { width: ${W}px; height: ${H}px; image-rendering: pixelated; pointer-events: none;
                display: block; user-select: none; }
     .pet.flip img { transform: scaleX(-1); }
+    .pet.held img { filter: drop-shadow(0 3px 0 rgba(0,0,0,.18)); }
     .emote { position: absolute; left: ${W / 2 - 11}px; top: 16px; width: 22px; height: 22px; image-rendering: pixelated; }
     .bubble { position: absolute; bottom: ${H - 6}px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 170px;
               padding: 4px 8px; background: #fff8ee; color: #3a2a20; border: 2px solid #3a2a20; border-radius: 3px;
@@ -88,6 +91,10 @@
   const rand = (a, b) => a + Math.random() * (b - a)
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
   const floorWidth = () => document.documentElement.clientWidth || window.innerWidth
+  const floorHeight = () => window.innerHeight
+  const maxX = () => Math.max(0, floorWidth() - W)
+  const maxY = () => Math.max(0, floorHeight() - H) // 바닥에서 위로 몇 px 까지 (창 위쪽 끝)
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 
   function lineFor(id, set) {
     const pool = LINE_SETS[set].flatMap((act) => lines[act]?.[id] ?? [])
@@ -105,7 +112,7 @@
     img.draggable = false
     el.append(img)
     floor.append(el)
-    const pet = { id: c.id, name: c.name, el, img, x: rand(0, Math.max(0, floorWidth() - W)),
+    const pet = { id: c.id, name: c.name, el, img, x: rand(0, maxX()), y: 0, vy: 0,
       state: 'stand', until: 0, target: 0, frame: 0, frameAt: 0, flip: false, bubble: null, emote: null }
     startState(pet, pick(['stand', 'walk', 'sit']))
     return pet
@@ -130,25 +137,77 @@
     }
     return null
   }
-  // 캐릭터를 누른 클릭만 가로채고, 나머지는 페이지로 그대로 보낸다
-  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'contextmenu']) {
+  // 캐릭터를 누른 것만 가로채고(클릭·드래그), 나머지는 페이지로 그대로 보낸다
+  let drag = null // { pet, sx, sy, ox, oy, moved }
+  const swallow = (e) => { e.preventDefault(); e.stopImmediatePropagation() }
+  window.addEventListener('pointerdown', (e) => {
+    if (!pets.size || host.style.display === 'none' || e.button !== 0) return
+    const pet = petAt(e.clientX, e.clientY)
+    if (!pet) return
+    swallow(e)
+    const r = pet.img.getBoundingClientRect()
+    drag = { pet, sx: e.clientX, sy: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: false }
+  }, true)
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return
+    swallow(e)
+    const { pet } = drag
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_START) return
+    if (!drag.moved) { drag.moved = true; hold(pet) }
+    pet.x = clamp(e.clientX - drag.ox, 0, maxX())
+    pet.y = clamp(floorHeight() - (e.clientY - drag.oy) - H, 0, maxY())
+    draw(pet)
+  }, true)
+  function endDrag(e) {
+    if (!drag) return
+    if (e) swallow(e)
+    const { pet, moved } = drag
+    drag = null
+    if (moved) drop(pet)
+    else poke(pet)
+  }
+  window.addEventListener('pointerup', endDrag, true)
+  window.addEventListener('pointercancel', () => endDrag(), true)
+  window.addEventListener('blur', () => endDrag())
+  // 캐릭터 위에서 생기는 나머지 마우스 이벤트도 페이지로 안 가게
+  for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu']) {
     window.addEventListener(type, (e) => {
       if (!pets.size || host.style.display === 'none') return
-      const pet = petAt(e.clientX, e.clientY)
-      if (!pet) return
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      if (type === 'click') poke(pet)
+      if (petAt(e.clientX, e.clientY)) swallow(e)
     }, true)
   }
+
+  function hold(pet) {
+    pet.state = 'held'
+    pet.vy = 0
+    pet.el.style.zIndex = '1' // 든 캐릭터는 맨 앞에
+    document.documentElement.style.cursor = 'grabbing'
+    pet.el.classList.add('held')
+    pet.bubble?.remove(); pet.bubble = null
+    if (pet.emote) { pet.emote.remove(); pet.emote = null }
+  }
+  function drop(pet) {
+    pet.el.classList.remove('held')
+    document.documentElement.style.cursor = ''
+    pet.state = 'fall'
+    pet.vy = 0
+  }
+  function land(pet) {
+    pet.y = 0
+    pet.vy = 0
+    // 높은 데서 떨어졌으면 잠깐 주저앉았다 일어남
+    if (pet.fellFrom > 160) { pet.state = 'sit'; pet.until = performance.now() + rand(1500, 2500) }
+    else startState(pet, 'stand')
+  }
+
   // 커서: 캐릭터 위에서만 손가락
   let hoverPet = null
   window.addEventListener('mousemove', (e) => {
-    if (!pets.size) return
+    if (!pets.size || drag) return
     const pet = petAt(e.clientX, e.clientY)
     if (!!pet === !!hoverPet) { hoverPet = pet; return }
     hoverPet = pet
-    document.documentElement.style.cursor = pet ? 'pointer' : ''
+    document.documentElement.style.cursor = pet ? 'grab' : ''
   }, { passive: true })
 
   function removePet(pet) { pet.el.remove(); pets.delete(pet.id) }
@@ -171,6 +230,11 @@
     b.textContent = text
     pet.el.append(b)
     pet.bubble = b
+    // 창 끝에서 말풍선이 잘리지 않게 안쪽으로 밀기
+    const r = b.getBoundingClientRect()
+    const fw = floorWidth()
+    const dx = r.left < 4 ? 4 - r.left : r.right > fw - 4 ? fw - 4 - r.right : 0
+    if (dx) b.style.transform = `translateX(calc(-50% + ${Math.round(dx)}px))`
     setTimeout(() => { if (pet.bubble === b) { b.remove(); pet.bubble = null } }, 4500)
   }
 
@@ -184,12 +248,12 @@
 
   function startState(pet, state) {
     const now = performance.now()
+    pet.el.style.zIndex = ''
     pet.state = state
     if (pet.emote && state !== 'lie') { pet.emote.remove(); pet.emote = null }
     if (state === 'walk') {
-      const max = Math.max(0, floorWidth() - W)
       const dist = rand(80, 360) * (Math.random() < 0.5 ? -1 : 1)
-      pet.target = Math.min(max, Math.max(0, pet.x + dist))
+      pet.target = clamp(pet.x + dist, 0, maxX())
       pet.until = Infinity
     } else if (state === 'stand') pet.until = now + rand(3000, 9000)
     else if (state === 'sit') pet.until = now + rand(8000, 22000)
@@ -198,7 +262,13 @@
   }
 
   function step(pet, now, dt) {
-    if (pet.state === 'walk') {
+    if (pet.state === 'held') return
+    if (pet.state === 'fall') {
+      if (pet.vy === 0) pet.fellFrom = pet.y
+      pet.vy += GRAVITY * dt
+      pet.y -= pet.vy * dt
+      if (pet.y <= 0) land(pet)
+    } else if (pet.state === 'walk') {
       const d = pet.target - pet.x
       const move = WALK_SPEED * dt
       if (Math.abs(d) <= move) { pet.x = pet.target; const s = nextState(); startState(pet, s === 'walk' ? 'stand' : s) }
@@ -212,13 +282,14 @@
   }
 
   function draw(pet) {
-    const pose = pet.state === 'walk' ? (pet.frame ? 'walk2' : 'walk1') : pet.state
+    const pose = pet.state === 'walk' ? (pet.frame ? 'walk2' : 'walk1')
+      : pet.state === 'held' || pet.state === 'fall' ? 'stand' : pet.state
     pet.pose = pose
     const s = src[`${pet.id}/${pose}`]
     if (pet.img.getAttribute('src') !== s) pet.img.src = s
     // 앞을 보는 그림(서기·앉기)은 뒤집지 않음
     pet.el.classList.toggle('flip', pet.flip && (pet.state === 'walk' || pet.state === 'lie'))
-    pet.el.style.transform = `translateX(${Math.round(pet.x)}px)`
+    pet.el.style.transform = `translate(${Math.round(pet.x)}px, ${-Math.round(pet.y)}px)`
   }
 
   // ---- 설정 반영 ----
@@ -237,17 +308,23 @@
   })
 
   // ---- 돌리기 ----
+  // 평소엔 초당 10번, 들고 있거나 떨어지는 중엔 매 프레임 (부드럽게)
   let last = performance.now()
-  setInterval(() => {
-    const now = performance.now()
-    const dt = Math.min(0.5, (now - last) / 1000)
+  function loop(now) {
+    requestAnimationFrame(loop)
+    if (document.hidden || !pets.size) { last = now; return }
+    const busy = drag || [...pets.values()].some((p) => p.state === 'fall')
+    if (!busy && now - last < TICK) return
+    const dt = Math.min(0.1, (now - last) / 1000)
     last = now
-    if (document.hidden || !pets.size) return
     host.style.display = document.fullscreenElement ? 'none' : '' // 전체화면 동영상에서는 숨김
-    const max = Math.max(0, floorWidth() - W)
     for (const pet of pets.values()) {
-      if (pet.x > max) pet.x = max
+      // 창 크기가 바뀌어도 캐릭터가 창 밖으로 나가지 않게
+      pet.x = clamp(pet.x, 0, maxX())
+      pet.y = clamp(pet.y, 0, maxY())
+      if (pet.state === 'walk') pet.target = clamp(pet.target, 0, maxX())
       step(pet, now, dt)
     }
-  }, TICK)
+  }
+  requestAnimationFrame(loop)
 })()
